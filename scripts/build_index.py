@@ -158,6 +158,8 @@ def build_lean():
             vs = json.loads(vf.read_text()).get("data") or []
             if vs:
                 version, toolchain = vs[0].get("version") or "", vs[0].get("toolchain") or ""
+                if version == "0.0.0":  # lake 的預設值，套件沒有設版本
+                    version = ""
         pkgs[src["fullName"].lower()] = {
             "eco": "lean", "name": m["name"], "repo": src["fullName"],
             "description": (m.get("description") or "").strip(), "stars": m.get("stars", 0),

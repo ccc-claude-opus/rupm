@@ -1,6 +1,6 @@
 {
  "eco": "lean",
- "generated": "2026-12-09T23:33:43Z",
+ "generated": "2026-12-10T05:09:02Z",
  "count": 101,
  "packages": [
   {
@@ -14,7 +14,7 @@
    "topics": [],
    "branch": "master",
    "updated": "2026-12-09",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.37.0-rc2",
    "reservoir": true,
    "install": {
@@ -56,7 +56,7 @@
    "topics": [],
    "branch": "main",
    "updated": "2026-12-09",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.36.0",
    "reservoir": true,
    "install": {
@@ -99,7 +99,7 @@
    ],
    "branch": "main",
    "updated": "2026-12-09",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.33.1",
    "reservoir": true,
    "install": {
@@ -163,7 +163,7 @@
    "topics": [],
    "branch": "main",
    "updated": "2026-12-09",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.36.0",
    "reservoir": true,
    "install": {
@@ -184,7 +184,7 @@
    "topics": [],
    "branch": "main",
    "updated": "2026-12-01",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.33.1",
    "reservoir": true,
    "install": {
@@ -205,7 +205,7 @@
    "topics": [],
    "branch": "main",
    "updated": "2026-12-08",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.36.0-rc1",
    "reservoir": true,
    "install": {
@@ -226,7 +226,7 @@
    "topics": [],
    "branch": "master",
    "updated": "2026-12-09",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.36.0",
    "reservoir": true,
    "install": {
@@ -268,7 +268,7 @@
    "topics": [],
    "branch": "master",
    "updated": "2026-12-09",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.34.0",
    "reservoir": true,
    "install": {
@@ -309,7 +309,7 @@
    "topics": [],
    "branch": "main",
    "updated": "2026-12-09",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.29.1",
    "reservoir": true,
    "install": {
@@ -330,7 +330,7 @@
    "topics": [],
    "branch": "main",
    "updated": "2026-12-02",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.29.0-rc8",
    "reservoir": true,
    "install": {
@@ -351,7 +351,7 @@
    "topics": [],
    "branch": "master",
    "updated": "2026-12-08",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.28.0-rc1",
    "reservoir": true,
    "install": {
@@ -372,7 +372,7 @@
    "topics": [],
    "branch": "main",
    "updated": "2026-12-09",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.35.0",
    "reservoir": true,
    "install": {
@@ -393,7 +393,7 @@
    "topics": [],
    "branch": "master",
    "updated": "2026-12-08",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.27.0",
    "reservoir": true,
    "install": {
@@ -414,7 +414,7 @@
    "topics": [],
    "branch": "main",
    "updated": "2026-12-09",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.37.0-rc2",
    "reservoir": true,
    "install": {
@@ -435,7 +435,7 @@
    "topics": [],
    "branch": "main",
    "updated": "2026-12-09",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.37.0-rc2",
    "reservoir": true,
    "install": {
@@ -456,7 +456,7 @@
    "topics": [],
    "branch": "main",
    "updated": "2026-12-09",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.36.0",
    "reservoir": true,
    "install": {
@@ -477,7 +477,7 @@
    "topics": [],
    "branch": "master",
    "updated": "2026-12-09",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.37.0-rc2",
    "reservoir": true,
    "install": {
@@ -518,7 +518,7 @@
    "topics": [],
    "branch": "main",
    "updated": "2026-12-09",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.36.0",
    "reservoir": true,
    "install": {
@@ -539,7 +539,7 @@
    "topics": [],
    "branch": "main",
    "updated": "2026-12-09",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.36.0",
    "reservoir": true,
    "install": {
@@ -646,7 +646,7 @@
    "topics": [],
    "branch": "main",
    "updated": "2026-11-28",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.36.0",
    "reservoir": true,
    "install": {
@@ -697,7 +697,7 @@
    "topics": [],
    "branch": "master",
    "updated": "2026-12-08",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.36.0",
    "reservoir": true,
    "install": {
@@ -762,7 +762,7 @@
    "topics": [],
    "branch": "master",
    "updated": "2026-12-09",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.36.0",
    "reservoir": true,
    "install": {
@@ -783,7 +783,7 @@
    "topics": [],
    "branch": "master",
    "updated": "2026-12-07",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.36.0",
    "reservoir": true,
    "install": {
@@ -825,7 +825,7 @@
    "topics": [],
    "branch": "main",
    "updated": "2026-12-07",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:nightly-2025-12-01",
    "reservoir": true,
    "install": {
@@ -897,7 +897,7 @@
    "topics": [],
    "branch": "master",
    "updated": "2026-12-09",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "",
    "reservoir": true,
    "install": {
@@ -918,7 +918,7 @@
    "topics": [],
    "branch": "main",
    "updated": "2026-11-29",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.5.0-rc1",
    "reservoir": true,
    "install": {
@@ -939,7 +939,7 @@
    "topics": [],
    "branch": "main",
    "updated": "2026-11-01",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.36.0-rc1",
    "reservoir": true,
    "install": {
@@ -960,7 +960,7 @@
    "topics": [],
    "branch": "main",
    "updated": "2026-12-09",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.37.0-rc2",
    "reservoir": true,
    "install": {
@@ -1006,7 +1006,7 @@
    ],
    "branch": "master",
    "updated": "2026-12-07",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.37.0-rc1",
    "reservoir": true,
    "install": {
@@ -1027,7 +1027,7 @@
    "topics": [],
    "branch": "master",
    "updated": "2026-12-03",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.37.0-rc2",
    "reservoir": true,
    "install": {
@@ -1096,7 +1096,7 @@
    "topics": [],
    "branch": "main",
    "updated": "2026-12-09",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.37.0-rc2",
    "reservoir": true,
    "install": {
@@ -1117,7 +1117,7 @@
    "topics": [],
    "branch": "main",
    "updated": "2026-12-09",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.34.0",
    "reservoir": true,
    "install": {
@@ -1138,7 +1138,7 @@
    "topics": [],
    "branch": "master",
    "updated": "2026-11-22",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.35.0",
    "reservoir": true,
    "install": {
@@ -1159,7 +1159,7 @@
    "topics": [],
    "branch": "main",
    "updated": "2026-12-04",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.35.0",
    "reservoir": true,
    "install": {
@@ -1220,7 +1220,7 @@
    "topics": [],
    "branch": "main",
    "updated": "2026-12-08",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.35.0",
    "reservoir": true,
    "install": {
@@ -1286,7 +1286,7 @@
    ],
    "branch": "main",
    "updated": "2026-12-09",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.37.0-rc2",
    "reservoir": true,
    "install": {
@@ -1307,7 +1307,7 @@
    "topics": [],
    "branch": "main",
    "updated": "2026-12-07",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.36.0",
    "reservoir": true,
    "install": {
@@ -1348,7 +1348,7 @@
    "topics": [],
    "branch": "main",
    "updated": "2026-12-09",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.36.0",
    "reservoir": true,
    "install": {
@@ -1369,7 +1369,7 @@
    "topics": [],
    "branch": "master",
    "updated": "2026-12-09",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.31.0",
    "reservoir": true,
    "install": {
@@ -1410,7 +1410,7 @@
    "topics": [],
    "branch": "main",
    "updated": "2026-11-15",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:nightly-2023-06-10",
    "reservoir": true,
    "install": {
@@ -1458,7 +1458,7 @@
    "topics": [],
    "branch": "main",
    "updated": "2026-12-03",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.37.0-rc2",
    "reservoir": true,
    "install": {
@@ -1479,7 +1479,7 @@
    "topics": [],
    "branch": "main",
    "updated": "2026-12-09",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.34.0",
    "reservoir": true,
    "install": {
@@ -1500,7 +1500,7 @@
    "topics": [],
    "branch": "master",
    "updated": "2026-12-08",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.24.0",
    "reservoir": true,
    "install": {
@@ -1561,7 +1561,7 @@
    "topics": [],
    "branch": "master",
    "updated": "2026-12-03",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.30.0-rc1",
    "reservoir": true,
    "install": {
@@ -1668,7 +1668,7 @@
    ],
    "branch": "master",
    "updated": "2026-12-06",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.1.0",
    "reservoir": true,
    "install": {
@@ -1689,7 +1689,7 @@
    "topics": [],
    "branch": "main",
    "updated": "2026-12-07",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.28.0",
    "reservoir": true,
    "install": {
@@ -1731,7 +1731,7 @@
    "topics": [],
    "branch": "master",
    "updated": "2026-11-29",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.19.0",
    "reservoir": true,
    "install": {
@@ -1752,7 +1752,7 @@
    "topics": [],
    "branch": "main",
    "updated": "2026-11-12",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:nightly-2023-01-10",
    "reservoir": true,
    "install": {
@@ -1773,7 +1773,7 @@
    "topics": [],
    "branch": "main",
    "updated": "2026-12-07",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.32.0",
    "reservoir": true,
    "install": {
@@ -1796,7 +1796,7 @@
    ],
    "branch": "master",
    "updated": "2026-10-25",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.8.0-rc1",
    "reservoir": true,
    "install": {
@@ -1817,7 +1817,7 @@
    "topics": [],
    "branch": "main",
    "updated": "2026-12-09",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.37.0-rc2",
    "reservoir": true,
    "install": {
@@ -1838,7 +1838,7 @@
    "topics": [],
    "branch": "master",
    "updated": "2026-12-08",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.36.0",
    "reservoir": true,
    "install": {
@@ -1910,7 +1910,7 @@
    "topics": [],
    "branch": "main",
    "updated": "2026-12-02",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.34.1",
    "reservoir": true,
    "install": {
@@ -1971,7 +1971,7 @@
    "topics": [],
    "branch": "master",
    "updated": "2026-12-05",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.35.0",
    "reservoir": true,
    "install": {
@@ -1992,7 +1992,7 @@
    "topics": [],
    "branch": "main",
    "updated": "2026-12-09",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.37.0-rc2",
    "reservoir": true,
    "install": {
@@ -2034,7 +2034,7 @@
    "topics": [],
    "branch": "main",
    "updated": "2026-11-23",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.29.0",
    "reservoir": true,
    "install": {
@@ -2055,7 +2055,7 @@
    "topics": [],
    "branch": "main",
    "updated": "2026-12-05",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.35.0",
    "reservoir": true,
    "install": {
@@ -2096,7 +2096,7 @@
    "topics": [],
    "branch": "main",
    "updated": "2026-12-07",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.34.0-rc1",
    "reservoir": true,
    "install": {
@@ -2117,7 +2117,7 @@
    "topics": [],
    "branch": "main",
    "updated": "2026-10-19",
-   "version": "0.0.0",
+   "version": "",
    "toolchain": "leanprover/lean4:v4.28.0",
    "reservoir": true,
    "install": {
