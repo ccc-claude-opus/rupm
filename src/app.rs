@@ -60,56 +60,83 @@ pub fn has_wrangler(dir: &Path) -> bool {
     ["wrangler.jsonc", "wrangler.json", "wrangler.toml"].iter().any(|f| dir.join(f).exists())
 }
 
-fn git(args: &[&str]) -> Result<(), String> {
-    crate::tool_in(None, "git", args)
+fn git_out(dir: &Path, args: &[&str]) -> Result<String, String> {
+    let out = std::process::Command::new("git").arg("-C").arg(dir).args(args).env("GIT_TERMINAL_PROMPT", "0").output().map_err(|e| format!("無法執行 git：{e}"))?;
+    if !out.status.success() {
+        return Err(format!("git {} 失敗：{}", args.join(" "), String::from_utf8_lossy(&out.stderr).trim()));
+    }
+    Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 
 /// 下載應用資料夾到 dest；子資料夾用 sparse checkout，只抓需要的部分。
-pub fn download(git_url: &str, branch: &str, path: &str, dest: &Path) -> Result<(), String> {
+/// rev：分支、tag 或 commit SHA。回傳實際下載的 commit（dest 已經存在時回傳 None）。
+pub fn download(git_url: &str, rev: &str, path: &str, dest: &Path) -> Result<Option<String>, String> {
     if dest.exists() {
         if has_wrangler(dest) {
             println!("{} 已經存在，直接使用", dest.display());
-            return Ok(());
+            return Ok(None);
         }
         return Err(format!("{} 已經存在，而且不是 Cloudflare 應用（用 --to 換一個資料夾）", dest.display()));
     }
     let name = dest.file_name().and_then(|n| n.to_str()).unwrap_or("app");
     let tmp: PathBuf = dest.with_file_name(format!(".{name}.rupm-tmp"));
     let _ = fs::remove_dir_all(&tmp);
-    let tmp_s = tmp.to_string_lossy().to_string();
     let result = (|| {
-        if path.is_empty() {
-            git(&["clone", "--depth", "1", "--branch", branch, git_url, &tmp_s])?;
-            fs::rename(&tmp, dest).map_err(|e| format!("搬到 {} 失敗：{e}", dest.display()))
-        } else {
-            git(&["clone", "--depth", "1", "--filter=blob:none", "--sparse", "--branch", branch, git_url, &tmp_s])?;
-            git(&["-C", &tmp_s, "sparse-checkout", "set", path])?;
-            let sub = tmp.join(path);
-            if !sub.is_dir() {
-                return Err(format!("{git_url} 的 {branch} 分支沒有 {path} 資料夾"));
-            }
-            fs::rename(&sub, dest).map_err(|e| format!("搬到 {} 失敗：{e}", dest.display()))
+        fs::create_dir_all(&tmp).map_err(|e| format!("建立 {} 失敗：{e}", tmp.display()))?;
+        git_out(&tmp, &["init", "-q"])?;
+        git_out(&tmp, &["remote", "add", "origin", git_url])?;
+        if !path.is_empty() {
+            git_out(&tmp, &["sparse-checkout", "set", path])?;
         }
+        println!("\x1b[2m→ git fetch {git_url} {rev}\x1b[0m");
+        git_out(&tmp, &["fetch", "-q", "--depth", "1", "origin", rev]).map_err(|e| format!("{git_url} 抓不到 {rev}：{e}"))?;
+        git_out(&tmp, &["checkout", "-q", "FETCH_HEAD"])?;
+        let commit = git_out(&tmp, &["rev-parse", "HEAD"])?;
+        let sub = if path.is_empty() { tmp.clone() } else { tmp.join(path) };
+        if !sub.is_dir() {
+            return Err(format!("{git_url} 的 {rev} 沒有 {path} 資料夾"));
+        }
+        if path.is_empty() {
+            let _ = fs::remove_dir_all(tmp.join(".git"));
+        }
+        fs::rename(&sub, dest).map_err(|e| format!("搬到 {} 失敗：{e}", dest.display()))?;
+        Ok(commit)
     })();
     let _ = fs::remove_dir_all(&tmp);
-    result?;
+    let commit = result?;
     if !has_wrangler(dest) {
         let _ = fs::remove_dir_all(dest);
         return Err("這個資料夾沒有 wrangler.jsonc / wrangler.json / wrangler.toml，不是 Cloudflare 應用".into());
     }
-    Ok(())
+    Ok(Some(commit))
 }
 
-pub fn install(p: &Value, o: &AppOpts) -> Result<(), String> {
+/// want：使用者指定的版本（分支、tag 或 SHA）；commit：rupm.lock 記錄的版本（還原時用）
+pub fn install(p: &Value, o: &AppOpts, want: Option<&str>, commit: Option<&str>) -> Result<(), String> {
     let i = &p["install"];
     let name = p["name"].as_str().unwrap_or("app");
     let git_url = i["git"].as_str().ok_or("索引資料缺少 git 位址")?;
-    let branch = i["branch"].as_str().unwrap_or("main");
+    let branch = want.unwrap_or(i["branch"].as_str().unwrap_or("main"));
     let path = i["path"].as_str().unwrap_or("");
-    let dest = PathBuf::from(o.to.clone().unwrap_or_else(|| name.to_string()));
+    let dir = o.to.clone().unwrap_or_else(|| name.to_string());
+    let dest = PathBuf::from(&dir);
     let from = if path.is_empty() { git_url.to_string() } else { format!("{git_url}/tree/{branch}/{path}") };
     println!("下載 {from} → {}", dest.display());
-    download(git_url, branch, path, &dest)?;
+    if let Some(got) = download(git_url, commit.unwrap_or(branch), path, &dest)? {
+        crate::lock::record(crate::lock::Locked {
+            eco: "app".into(),
+            name: name.to_string(),
+            source: "git".into(),
+            git: Some(git_url.to_string()),
+            rev: Some(branch.to_string()),
+            commit: Some(got.clone()),
+            subdir: Some(path.to_string()).filter(|s| !s.is_empty()),
+            dir: Some(dir.clone()),
+            app: Some(o.app.clone().unwrap_or_else(|| i["app"].as_str().unwrap_or(name).to_string())),
+            ..Default::default()
+        })?;
+        println!("已記錄到 rupm.lock：app:{name} @ {branch}（{}）", &got[..12.min(got.len())]);
+    }
     if !o.sync {
         println!("已下載到 {}（--no-sync：沒有建置與部署）\n本機試跑：cd {} && rucloud dev .", dest.display(), dest.display());
         return Ok(());

@@ -1,8 +1,11 @@
 //! rupm：Lean（lake）與 C/C++（conan / CMake FetchContent）的套件管理器；
 //! Rust、npm、pip 已有完整的套件管理器，rupm 直接轉接 cargo / npm / pip。
 mod app;
+mod git;
+mod lock;
 mod manifest;
 mod net;
+mod project;
 mod publish;
 
 use manifest::*;
@@ -18,9 +21,18 @@ const HELP: &str = "rupm — 多語言套件管理器（Lean、C/C++、Cloudflar
 用法：
   rupm search <關鍵字> [-e 語言] [-n 筆數]   搜尋套件（預設搜全部語言，每種 10 筆）
   rupm info <套件>                          套件的詳細資料與安裝方式
-  rupm install <套件>... [--no-sync]        安裝（寫進專案的 manifest，再呼叫 lake / conan / cargo / npm / pip）
+  rupm install <套件>[@版本]... [--no-sync] 安裝（寫進專案的 manifest 與 rupm.lock，再呼叫 lake / conan / cargo / npm / pip）
+  rupm install                              照 rupm.lock 安裝（clone 專案後用這個，版本跟 lock 一樣）
   rupm remove <套件>... [--no-sync]         移除
   rupm list                                 列出目前專案的依賴
+  rupm outdated                             列出有新版的依賴
+  rupm update [套件...]                     升級（全部或指定的套件），並更新 rupm.lock
+  rupm tree                                 依賴樹（rupm.lock 與 lake 的間接依賴）
+  rupm doctor                               檢查需要的工具（lake、cmake、conan、npm、rucloud…）有沒有裝
+
+版本：Lean、C/C++ 預設裝最新的穩定版 tag（沒有 tag 就用預設分支），寫進 manifest 的同時把 commit 記在 rupm.lock；
+      C/C++ 的 FetchContent 直接用 commit（GIT_TAG <SHA>），之後上游改了也不影響。
+      lean:batteries@v4.15.0、cpp:fmt@11.0.2、app:friendbook@main、rust:serde@1.0、pip:requests@2.32.3
 
 收錄自己的專案（專案留在 GitHub，rupm 只登記位置）：
   rupm login [--token <GitHub token>]       登入（預設用 gh auth token，沒有 gh 就貼 personal access token）
@@ -127,7 +139,7 @@ fn run(args: &[String]) -> Result<(), String> {
         }
         "install" | "add" | "i" => {
             if positional.is_empty() {
-                return Err("用法：rupm install <套件>...".into());
+                return project::restore(&opts);
             }
             for p in &positional {
                 cmd_install(&parse_spec(p)?, &opts)?;
@@ -144,6 +156,10 @@ fn run(args: &[String]) -> Result<(), String> {
             Ok(())
         }
         "list" | "ls" => cmd_list(),
+        "outdated" => project::outdated(),
+        "update" | "up" | "upgrade" => project::update(&positional.iter().map(|s| s.to_string()).collect::<Vec<_>>(), sync),
+        "tree" => project::tree(),
+        "doctor" => project::doctor(),
         "login" => publish::login(opt("--token", "--token")),
         "logout" => publish::logout(),
         "whoami" => publish::whoami(),
@@ -187,10 +203,12 @@ struct Spec {
     github: Option<String>,
     /// Cloudflare 應用在 GitHub 上的位置（app:owner/repo/路徑 或網址）
     app: Option<app::Source>,
+    /// 名稱後面的 @版本（tag、分支、commit 或版本號）
+    version: Option<String>,
 }
 
 /// 依目前目錄的檔案判斷是哪一種專案
-fn detect_ecos(dir: &Path) -> Vec<&'static str> {
+pub(crate) fn detect_ecos(dir: &Path) -> Vec<&'static str> {
     let has = |f: &str| dir.join(f).exists();
     let mut v = vec![];
     if has("lakefile.toml") || has("lakefile.lean") {
@@ -221,11 +239,21 @@ fn guess_eco(what: &str, allowed: &[&str]) -> Result<String, String> {
 }
 
 fn parse_spec(s: &str) -> Result<Spec, String> {
+    // 名稱@版本（網址裡不會有 @）
+    if let Some((n, v)) = s.rsplit_once('@').filter(|(n, v)| !n.is_empty() && !v.is_empty() && !v.contains('/')) {
+        let mut spec = parse_spec_name(n)?;
+        spec.version = Some(v.to_string());
+        return Ok(spec);
+    }
+    parse_spec_name(s)
+}
+
+fn parse_spec_name(s: &str) -> Result<Spec, String> {
     // GitHub 上的子資料夾（…/tree/分支/路徑 或 github:owner/repo/路徑）一定是 Cloudflare 應用
     let is_url = s.starts_with("https://github.com/") || s.starts_with("github.com/") || s.starts_with("github:");
     if let Some(src) = s.strip_prefix("app:").map(|n| (n, true)).or(Some((s, is_url))).filter(|(_, ok)| *ok).and_then(|(n, _)| app::parse_source(n)) {
         if s.starts_with("app:") || !src.path.is_empty() || src.branch.is_some() {
-            return Ok(Spec { eco: "app".into(), name: s.strip_prefix("app:").unwrap_or(s).to_string(), github: None, app: Some(src) });
+            return Ok(Spec { eco: "app".into(), name: s.strip_prefix("app:").unwrap_or(s).to_string(), github: None, app: Some(src), version: None });
         }
     }
     let gh = s
@@ -238,14 +266,14 @@ fn parse_spec(s: &str) -> Result<Spec, String> {
             return Err(format!("GitHub 套件要寫成 github:owner/repo（收到 {s}）"));
         }
         let eco = guess_eco(full, &["lean", "cpp"])?;
-        return Ok(Spec { eco, name: full.to_string(), github: Some(full.to_string()), app: None });
+        return Ok(Spec { eco, name: full.to_string(), github: Some(full.to_string()), app: None, version: None });
     }
     if let Some((e, n)) = s.split_once(':') {
         if let Ok(eco) = check_eco(e) {
-            return Ok(Spec { eco, name: n.to_string(), github: None, app: None });
+            return Ok(Spec { eco, name: n.to_string(), github: None, app: None, version: None });
         }
     }
-    Ok(Spec { eco: guess_eco(s, &ECOS)?, name: s.to_string(), github: None, app: None })
+    Ok(Spec { eco: guess_eco(s, &ECOS)?, name: s.to_string(), github: None, app: None, version: None })
 }
 
 // ---------------------------------------------------------------- 指令
@@ -387,11 +415,11 @@ fn indent(s: &str) -> String {
     s.lines().map(|l| format!("    {l}")).collect::<Vec<_>>().join("\n")
 }
 
-fn read(path: &str) -> Option<String> {
+pub(crate) fn read(path: &str) -> Option<String> {
     fs::read_to_string(path).ok()
 }
 
-fn write(path: &str, text: &str) -> Result<(), String> {
+pub(crate) fn write(path: &str, text: &str) -> Result<(), String> {
     if let Some(dir) = Path::new(path).parent().filter(|d| !d.as_os_str().is_empty()) {
         fs::create_dir_all(dir).map_err(|e| format!("建立 {} 失敗：{e}", dir.display()))?;
     }
@@ -399,7 +427,7 @@ fn write(path: &str, text: &str) -> Result<(), String> {
 }
 
 /// 執行外部工具（lake、conan、cargo、npm、pip）
-fn tool(prog: &str, args: &[&str]) -> Result<(), String> {
+pub(crate) fn tool(prog: &str, args: &[&str]) -> Result<(), String> {
     tool_in(None, prog, args)
 }
 
@@ -428,12 +456,12 @@ fn python() -> String {
 fn cmd_install(spec: &Spec, opts: &app::AppOpts) -> Result<(), String> {
     let sync = opts.sync;
     match spec.eco.as_str() {
-        "app" => app::install(&fetch_pkg(spec)?, opts),
-        "rust" => tool("cargo", &["add", &spec.name]),
-        "npm" => tool("npm", &["install", &spec.name]),
+        "app" => app::install(&fetch_pkg(spec)?, opts, spec.version.as_deref(), None),
+        "rust" => tool("cargo", &["add", &with_version(&spec.name, spec.version.as_deref(), "@")]),
+        "npm" => tool("npm", &["install", &with_version(&spec.name, spec.version.as_deref(), "@")]),
         "pip" => {
             if sync {
-                tool(&python(), &["-m", "pip", "install", &spec.name])?;
+                tool(&python(), &["-m", "pip", "install", &with_version(&spec.name, spec.version.as_deref(), "==")])?;
             }
             if let Some(t) = read("requirements.txt") {
                 if let Some(t) = requirements_add(&t, &spec.name) {
@@ -443,93 +471,26 @@ fn cmd_install(spec: &Spec, opts: &app::AppOpts) -> Result<(), String> {
             }
             Ok(())
         }
-        "lean" => install_lean(&fetch_pkg(spec)?, sync),
-        "cpp" => install_cpp(&fetch_pkg(spec)?, sync),
+        "lean" => project::install_lean(&fetch_pkg(spec)?, sync, spec.version.as_deref()),
+        "cpp" => project::install_cpp(&fetch_pkg(spec)?, sync, spec.version.as_deref()),
         _ => unreachable!(),
     }
 }
 
-fn lean_dep(p: &Value) -> Result<LeanDep, String> {
-    let i = &p["install"];
-    let name = i["lake"].as_str().or(p["name"].as_str()).ok_or("索引資料缺少套件名稱")?.to_string();
-    Ok(match i["scope"].as_str() {
-        Some(scope) => LeanDep::Scope { name, scope: scope.to_string() },
-        None => LeanDep::Git {
-            name,
-            git: i["git"].as_str().ok_or("索引資料缺少 git 位址")?.to_string(),
-            rev: i["rev"].as_str().unwrap_or("main").to_string(),
-            sub_dir: i["subDir"].as_str().filter(|s| !s.is_empty()).map(String::from),
-        },
-    })
+fn with_version(name: &str, v: Option<&str>, sep: &str) -> String {
+    v.map(|v| format!("{name}{sep}{v}")).unwrap_or_else(|| name.to_string())
 }
 
-fn install_lean(p: &Value, sync: bool) -> Result<(), String> {
-    let dep = lean_dep(p)?;
-    let (file, new) = if let Some(t) = read("lakefile.toml") {
-        ("lakefile.toml", lakefile_toml_add(&t, &dep))
-    } else if let Some(t) = read("lakefile.lean") {
-        ("lakefile.lean", lakefile_lean_add(&t, &dep))
-    } else {
-        return Err("目前目錄沒有 lakefile.toml 或 lakefile.lean（先 lake new / lake init 建立 Lean 專案）".into());
-    };
-    match new {
-        None => println!("{file} 已經有 {}", dep.name()),
-        Some(t) => {
-            write(file, &t)?;
-            println!("已加到 {file}：{}", dep.name());
-        }
-    }
-    if sync { tool("lake", &["update", dep.name()]) } else { Ok(()) }
-}
-
-fn install_cpp(p: &Value, sync: bool) -> Result<(), String> {
-    let i = &p["install"];
-    let name = p["name"].as_str().unwrap_or("").to_string();
-    if let Some(reference) = i["conan"].as_str() {
-        if Path::new("conanfile.py").exists() && !Path::new("conanfile.txt").exists() {
-            println!("這個專案用 conanfile.py，請在 requirements() 裡加上：\n    self.requires(\"{reference}\")");
-            return Ok(());
-        }
-        let t = read("conanfile.txt").unwrap_or_else(|| CONANFILE_NEW.to_string());
-        match conanfile_add(&t, reference) {
-            None => println!("conanfile.txt 已經有 {name}"),
-            Some(t) => {
-                write("conanfile.txt", &t)?;
-                println!("已加到 conanfile.txt：{reference}");
-            }
-        }
-        if Path::new("CMakeLists.txt").exists() {
-            println!("在 CMakeLists.txt 用 find_package({name}) 與 target_link_libraries 連結（名稱見 conan 的輸出）");
-        }
-        return if sync { tool("conan", &["install", ".", "--build=missing"]) } else { Ok(()) };
-    }
-    // ConanCenter 沒有：CMake FetchContent
-    let git = i["git"].as_str().ok_or("索引資料缺少 git 位址")?;
-    let tag = i["tag"].as_str().unwrap_or("main");
-    let t = read(DEPS_CMAKE).unwrap_or_default();
-    match deps_cmake_add(&t, &name, git, tag, i["subdir"].as_str().unwrap_or("")) {
-        None => println!("{DEPS_CMAKE} 已經有 {name}"),
-        Some(t) => {
-            write(DEPS_CMAKE, &t)?;
-            println!("已加到 {DEPS_CMAKE}：{name}（{git} @ {tag}）");
-        }
-    }
-    if i["cmake"] == Value::Bool(false) {
-        println!("注意：{name} 沒有 CMakeLists.txt，FetchContent 只會下載原始碼（變數 {}_SOURCE_DIR）", cmake_id(&name));
-    }
-    match read("CMakeLists.txt") {
-        Some(c) => {
-            if let Some(c) = cmakelists_include(&c) {
-                write("CMakeLists.txt", &c)?;
-                println!("已在 CMakeLists.txt 加上 include(cmake/rupm-deps.cmake)");
-            }
-        }
-        None => println!("在 CMakeLists.txt 的 project(...) 後面加上 include(cmake/rupm-deps.cmake)"),
+fn cmd_remove(spec: &Spec, opts: &app::AppOpts) -> Result<(), String> {
+    cmd_remove_manifest(spec, opts)?;
+    if matches!(spec.eco.as_str(), "lean" | "cpp" | "app") {
+        let name = spec.github.as_deref().or(spec.app.as_ref().map(|_| spec.name.as_str())).map(|f| f.trim_end_matches('/').rsplit('/').next().unwrap_or(f)).unwrap_or(&spec.name);
+        lock::forget(&spec.eco, name)?;
     }
     Ok(())
 }
 
-fn cmd_remove(spec: &Spec, opts: &app::AppOpts) -> Result<(), String> {
+fn cmd_remove_manifest(spec: &Spec, opts: &app::AppOpts) -> Result<(), String> {
     let sync = opts.sync;
     let name = spec.github.as_deref().or(spec.app.as_ref().map(|_| spec.name.as_str())).map(|f| f.trim_end_matches('/').rsplit('/').next().unwrap_or(f)).unwrap_or(&spec.name);
     match spec.eco.as_str() {

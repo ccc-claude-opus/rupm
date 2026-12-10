@@ -37,6 +37,8 @@ site/                         網站（標準 wrangler 專案）
   src/watch.js                監控 GitHub、自動加入索引（cron）
   test/api.test.mjs           網站 API 測試
   test/watch.test.mjs         監控的單元測試（node:sqlite 模擬 D1，不連外網）
+.github/workflows/            ci.yml（每次 push 跑測試）、release.yml（推 v* tag 時編譯各平台執行檔放到 GitHub Release）
+site/public/install.sh        一行安裝腳本（從 GitHub Release 下載）
 data/extra.json               一定要收的 GitHub 套件 / 應用（不管星數、Reservoir 有沒有收錄）
 scripts/build_index.py        產生索引
 ```
@@ -44,7 +46,8 @@ scripts/build_index.py        產生索引
 ## rupm CLI
 
 ```bash
-cargo install rupm
+curl -fsSL https://rupm.rucloud.cc/install.sh | sh   # 預先編好的執行檔（macOS、Linux），裝到 ~/.local/bin
+cargo install rupm                                     # 或用 cargo 從原始碼編譯
 # 最新的開發版：cargo install --git https://github.com/ccc-claude-opus/rupm
 # 或在 repo 裡：cargo install --path .
 ```
@@ -59,6 +62,23 @@ rupm install cpp:fmt cpp:stb     # fmt 走 conan，stb 走 FetchContent
 rupm install rust:serde npm:react pip:requests
 rupm remove leanai
 rupm list                        # 列出目前專案各 manifest 的依賴
+```
+
+### 可重現的安裝：rupm.lock
+
+Lean、C/C++ 與 Cloudflare 應用的版本記在專案的 `rupm.lock`（請 commit 進 repo）。cargo、npm、pip 有自己的 lock 檔，rupm 不另外記。
+
+- **預設裝最新的穩定版 tag**（v1.2.3 這類；沒有 tag 才用預設分支），用 `名稱@版本` 指定：`rupm install lean:aesop@v4.20.0`、`cpp:fmt@11.0.2`。
+- Lean 的 lakefile 寫 tag，commit 記在 `rupm.lock`（lake 自己的 `lake-manifest.json` 也會固定 commit）。
+- C/C++ 的 FetchContent 直接寫 commit：`GIT_TAG <SHA>  # v1.2.3`，上游的 tag 被改掉也不影響。
+- 應用記下下載時的 commit 與資料夾。
+
+```bash
+rupm install          # 不帶參數：照 rupm.lock 補上 manifest 缺的依賴、下載缺的應用，並提醒跟 lock 不一致的地方
+rupm outdated         # 列出有新版的依賴（釘在 tag 上的看有沒有更新的穩定版；跟著分支的看有沒有新 commit）
+rupm update           # 全部升級並更新 rupm.lock；rupm update cpp:fmt 只升級一個
+rupm tree             # rupm.lock 的依賴，加上 lake 的間接依賴
+rupm doctor           # 檢查 git、elan、lake、cmake、conan、node、rucloud… 有沒有裝，缺的給安裝方式
 ```
 
 ### Cloudflare 應用（Cloudflare Workers / rucloud）

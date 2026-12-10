@@ -1,0 +1,21 @@
+# 每次 push / PR：CLI 測試（cargo test）與網站的監控單元測試（不連外網）
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test test/watch.test.mjs
+        working-directory: site

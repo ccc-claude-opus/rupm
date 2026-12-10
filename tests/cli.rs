@@ -78,8 +78,46 @@ fn route(path: &str) -> (&'static str, String) {
             {"eco":"lean","name":"mathlib","version":"","stars":4809,"description":"The math library of Lean 4"}]}]})),
         "/api/pkg/app/hello" => ok(serde_json::json!({"eco":"app","name":"hello","repo":"x/monorepo","path":"apps/hello",
             "install":{"git": format!("file://{}", src_repo().display()),"branch":"main","path":"apps/hello","app":"hello"}})),
+        "/api/pkg/lean/foo" => ok(serde_json::json!({"eco":"lean","name":"foo","repo":"x/foo","reservoir":false,
+            "install":{"lake":"foo","git": format!("file://{}", tagged_repo().display()),"rev":"main"}})),
+        "/api/pkg/cpp/bar" => ok(serde_json::json!({"eco":"cpp","name":"bar","repo":"x/bar","conan":false,
+            "install":{"conan":null,"git": format!("file://{}", tagged_repo().display()),"tag":"main","cmake":true}})),
         _ => ("404 Not Found", r#"{"error":"not found"}"#.to_string()),
     }
+}
+
+/// 有 tag 的本機 repo：v1.0.0、v1.1.0（測試中再加 v1.2.0）
+fn tagged_repo() -> PathBuf {
+    std::env::temp_dir().join(format!("rupm-test-tagged-{}", std::process::id()))
+}
+
+fn tagged_git(args: &[&str]) -> String {
+    let out = Command::new("git").args(args).current_dir(tagged_repo()).output().unwrap();
+    assert!(out.status.success(), "git {args:?}");
+    String::from_utf8_lossy(&out.stdout).trim().to_string()
+}
+
+fn tag_commit(tag: &str) -> String {
+    tagged_git(&["rev-parse", &format!("{tag}^{{commit}}")])
+}
+
+fn add_release(tag: &str) {
+    let d = tagged_repo();
+    fs::write(d.join("VERSION"), tag).unwrap();
+    tagged_git(&["add", "."]);
+    tagged_git(&["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", tag]);
+    tagged_git(&["tag", "-a", tag, "-m", tag]);
+}
+
+fn make_tagged_repo() {
+    let d = tagged_repo();
+    let _ = fs::remove_dir_all(&d);
+    fs::create_dir_all(&d).unwrap();
+    fs::write(d.join("lakefile.toml"), "name = \"foo\"\n").unwrap();
+    fs::write(d.join("CMakeLists.txt"), "project(bar)\n").unwrap();
+    tagged_git(&["init", "-q", "-b", "main"]);
+    add_release("v1.0.0");
+    add_release("v1.1.0");
 }
 
 /// 本機的「monorepo」：apps/hello 是一個 Cloudflare 應用，apps/other 是別的
@@ -111,7 +149,8 @@ fn tmpdir(tag: &str) -> PathBuf {
 }
 
 fn rupm(dir: &PathBuf, reg: &str, args: &[&str]) -> (bool, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_rupm")).args(args).current_dir(dir).env("RUPM_REGISTRY", reg).output().unwrap();
+    // 只允許 file:// 的 git，測試不連外網（https 的 ls-remote 會立刻失敗，rupm 沿用索引的設定）
+    let out = Command::new(env!("CARGO_BIN_EXE_rupm")).args(args).current_dir(dir).env("RUPM_REGISTRY", reg).env("GIT_ALLOW_PROTOCOL", "file").output().unwrap();
     let text = String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
     (out.status.success(), text)
 }
@@ -212,6 +251,12 @@ fn app_install_and_remove() {
     let (ok, out) = run(&["install", "app:hello", "--to", "h3", "--no-sync"]);
     assert!(ok && d.join("h3/wrangler.jsonc").exists(), "{out}");
     assert_eq!(fs::read_to_string(&log).unwrap().lines().count(), 3, "--no-sync 不呼叫 rucloud");
+    // rupm.lock 記下下載的 commit；資料夾不見了，rupm install 照 lock 重新下載
+    let lock = fs::read_to_string(d.join("rupm.lock")).unwrap();
+    assert!(lock.contains("eco = \"app\"") && lock.contains("dir = \"h3\"") && lock.contains("commit = "), "{lock}");
+    fs::remove_dir_all(d.join("h3")).unwrap();
+    let (ok, out) = run(&["install", "--no-sync"]);
+    assert!(ok && d.join("h3/wrangler.jsonc").exists(), "{out}");
 }
 
 #[test]
@@ -263,4 +308,75 @@ fn login_publish_unpublish() {
     assert!(ok && out.contains("已移除 lean:mylib"), "{out}");
     let (ok, _) = run(&d, &["logout"]);
     assert!(ok && !cred.exists());
+}
+
+#[test]
+fn lock_outdated_update_restore() {
+    make_tagged_repo();
+    let reg = fake_registry();
+    let d = tmpdir("lock");
+    fs::write(d.join("lakefile.toml"), "name = \"demo\"\n").unwrap();
+    fs::write(d.join("CMakeLists.txt"), "cmake_minimum_required(VERSION 3.20)\nproject(demo)\n").unwrap();
+    let (v11, v10) = (tag_commit("v1.1.0"), tag_commit("v1.0.0"));
+
+    // 預設裝最新的穩定版 tag，commit 記在 rupm.lock
+    let (ok, out) = rupm(&d, &reg, &["install", "lean:foo", "--no-sync"]);
+    assert!(ok, "{out}");
+    let lake = fs::read_to_string(d.join("lakefile.toml")).unwrap();
+    assert!(lake.contains("rev = \"v1.1.0\""), "{lake}");
+    let lock = fs::read_to_string(d.join("rupm.lock")).unwrap();
+    assert!(lock.contains(&format!("commit = \"{v11}\"")), "{lock}");
+
+    // 指定版本；FetchContent 用 commit
+    let (ok, out) = rupm(&d, &reg, &["install", "cpp:bar@v1.0.0", "--no-sync"]);
+    assert!(ok, "{out}");
+    let deps = fs::read_to_string(d.join("cmake/rupm-deps.cmake")).unwrap();
+    assert!(deps.contains(&format!("GIT_TAG {v10}  # v1.0.0")), "{deps}");
+    let (ok, out) = rupm(&d, &reg, &["install", "cpp:nope@v1.0.0", "--no-sync"]);
+    assert!(!ok, "{out}");
+    fs::remove_file(d.join("cmake/rupm-deps.cmake")).unwrap();
+    fs::write(d.join("cmake/rupm-deps.cmake"), "").unwrap();
+    let (ok, out) = rupm(&d, &reg, &["install", "cpp:bar@v9.9.9", "--no-sync"]);
+    assert!(!ok && out.contains("v1.1.0"), "找不到版本時列出可用的 tag：{out}");
+    let (ok, out) = rupm(&d, &reg, &["install", "cpp:bar@v1.0.0", "--no-sync"]);
+    assert!(ok, "{out}");
+
+    // outdated：cpp:bar v1.0.0 → v1.1.0；上游出 v1.2.0 後兩個都有新版
+    let (ok, out) = rupm(&d, &reg, &["outdated"]);
+    assert!(ok && out.contains("cpp:bar") && out.contains("v1.1.0") && !out.contains("lean:foo"), "{out}");
+    add_release("v1.2.0");
+    let v12 = tag_commit("v1.2.0");
+    let (_, out) = rupm(&d, &reg, &["outdated"]);
+    assert!(out.contains("lean:foo") && out.contains("v1.2.0"), "{out}");
+
+    // update 只升級指定的套件
+    let (ok, out) = rupm(&d, &reg, &["update", "cpp:bar", "--no-sync"]);
+    assert!(ok, "{out}");
+    let deps = fs::read_to_string(d.join("cmake/rupm-deps.cmake")).unwrap();
+    assert!(deps.contains(&format!("GIT_TAG {v12}  # v1.2.0")) && deps.matches("rupm:begin bar").count() == 1, "{deps}");
+    assert!(fs::read_to_string(d.join("lakefile.toml")).unwrap().contains("v1.1.0"));
+    let (ok, out) = rupm(&d, &reg, &["update", "--no-sync"]);
+    assert!(ok, "{out}");
+    assert!(fs::read_to_string(d.join("lakefile.toml")).unwrap().contains("rev = \"v1.2.0\""));
+    let (_, out) = rupm(&d, &reg, &["outdated"]);
+    assert!(out.contains("都是最新的"), "{out}");
+
+    // 照 rupm.lock 還原（像是剛 clone 下來、manifest 沒有依賴）
+    fs::write(d.join("lakefile.toml"), "name = \"demo\"\n").unwrap();
+    fs::remove_file(d.join("cmake/rupm-deps.cmake")).unwrap();
+    let (ok, out) = rupm(&d, &reg, &["install", "--no-sync"]);
+    assert!(ok && out.contains("補上 2 個"), "{out}");
+    assert!(fs::read_to_string(d.join("lakefile.toml")).unwrap().contains("rev = \"v1.2.0\""));
+    assert!(fs::read_to_string(d.join("cmake/rupm-deps.cmake")).unwrap().contains(&v12));
+    let (ok, out) = rupm(&d, &reg, &["install", "--no-sync"]);
+    assert!(ok && out.contains("補上 0 個") && out.contains("一致"), "{out}");
+
+    let (ok, out) = rupm(&d, &reg, &["tree"]);
+    assert!(ok && out.contains("foo v1.2.0") && out.contains("bar v1.2.0"), "{out}");
+
+    // remove 也從 rupm.lock 拿掉
+    let (ok, out) = rupm(&d, &reg, &["remove", "lean:foo", "--no-sync"]);
+    assert!(ok, "{out}");
+    let lock = fs::read_to_string(d.join("rupm.lock")).unwrap();
+    assert!(!lock.contains("name = \"foo\"") && lock.contains("name = \"bar\""), "{lock}");
 }

@@ -1,0 +1,52 @@
+# 推 v* tag 時：編譯各平台的 rupm 執行檔，放到 GitHub Release（install.sh 從這裡下載）
+name: release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { target: x86_64-unknown-linux-musl, os: ubuntu-latest }
+          - { target: aarch64-unknown-linux-musl, os: ubuntu-latest }
+          - { target: x86_64-apple-darwin, os: macos-latest }
+          - { target: aarch64-apple-darwin, os: macos-latest }
+          - { target: x86_64-pc-windows-msvc, os: windows-latest }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: 安裝 cross（Linux 交叉編譯）
+        if: runner.os == 'Linux'
+        run: cargo install cross --locked
+      - name: 編譯
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then cross build --release --target ${{ matrix.target }}; else cargo build --release --target ${{ matrix.target }}; fi
+      - name: 打包
+        shell: bash
+        run: |
+          name=rupm-${{ matrix.target }}
+          mkdir "$name"
+          cp README.md LICENSE "$name/"
+          if [ "$RUNNER_OS" = Windows ]; then
+            cp target/${{ matrix.target }}/release/rupm.exe "$name/"
+            7z a "$name.zip" "$name" > /dev/null
+            echo "ASSET=$name.zip" >> "$GITHUB_ENV"
+          else
+            cp target/${{ matrix.target }}/release/rupm "$name/"
+            tar czf "$name.tar.gz" "$name"
+            echo "ASSET=$name.tar.gz" >> "$GITHUB_ENV"
+          fi
+      - name: 上傳到 Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "rupm $GITHUB_REF_NAME" --notes "安裝：curl -fsSL https://rupm.rucloud.cc/install.sh | sh" || true
+          gh release upload "$GITHUB_REF_NAME" "$ASSET" --clobber

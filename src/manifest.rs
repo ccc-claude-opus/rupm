@@ -254,17 +254,57 @@ pub fn deps_cmake_list(text: &str) -> Vec<String> {
     text.lines().filter_map(|l| l.trim().strip_prefix("# rupm:begin ")).map(|s| s.trim().to_string()).collect()
 }
 
-pub fn deps_cmake_add(text: &str, name: &str, git: &str, tag: &str, subdir: &str) -> Option<String> {
+/// tag 是 commit SHA 時寫成 `GIT_TAG <sha>  # <label>`（不能 GIT_SHALLOW）；否則照舊用 tag / 分支名稱
+pub fn deps_cmake_add(text: &str, name: &str, git: &str, tag: &str, label: &str, subdir: &str) -> Option<String> {
     if deps_cmake_list(text).iter().any(|n| n.eq_ignore_ascii_case(name)) {
         return None;
     }
     let id = cmake_id(name);
     let sub = if subdir.is_empty() { String::new() } else { format!("\n  SOURCE_SUBDIR {subdir}") };
+    let tag_line = if crate::git::is_sha(tag) {
+        let note = if label.is_empty() || label == tag { String::new() } else { format!("  # {label}") };
+        format!("GIT_TAG {tag}{note}")
+    } else {
+        format!("GIT_TAG {tag}\n  GIT_SHALLOW TRUE")
+    };
     let mut s = if text.trim().is_empty() { DEPS_HEADER.to_string() } else { text.trim_end().to_string() + "\n" };
     s.push_str(&format!(
-        "\n# rupm:begin {name}\nFetchContent_Declare({id}\n  GIT_REPOSITORY {git}\n  GIT_TAG {tag}\n  GIT_SHALLOW TRUE{sub})\nFetchContent_MakeAvailable({id})\n# rupm:end {name}\n"
+        "\n# rupm:begin {name}\nFetchContent_Declare({id}\n  GIT_REPOSITORY {git}\n  {tag_line}{sub})\nFetchContent_MakeAvailable({id})\n# rupm:end {name}\n"
     ));
     Some(s)
+}
+
+/// rupm-deps.cmake 裡某個依賴的 GIT_TAG（SHA 或 tag）
+pub fn deps_cmake_tag(text: &str, name: &str) -> Option<String> {
+    let lines: Vec<&str> = text.lines().collect();
+    let start = lines.iter().position(|l| l.trim().strip_prefix("# rupm:begin ").is_some_and(|n| n.trim().eq_ignore_ascii_case(name)))?;
+    lines[start..]
+        .iter()
+        .take_while(|l| !l.trim().starts_with("# rupm:end"))
+        .find_map(|l| l.trim().strip_prefix("GIT_TAG "))
+        .map(|v| v.split_whitespace().next().unwrap_or("").to_string())
+}
+
+/// lakefile.toml 某個 [[require]] 的 rev
+pub fn lakefile_toml_rev(text: &str, name: &str) -> Option<String> {
+    let (start, end, _) = toml_require_names(text).into_iter().find(|(_, _, n)| n.eq_ignore_ascii_case(name))?;
+    text.lines().skip(start).take(end - start).find_map(|l| {
+        let v = l.trim().strip_prefix("rev")?.trim_start().strip_prefix('=')?;
+        Some(v.trim().trim_matches('"').to_string())
+    })
+}
+
+/// lakefile.lean 某個 require 的 @ "rev"
+pub fn lakefile_lean_rev(text: &str, name: &str) -> Option<String> {
+    let (start, end, _) = lean_requires(text).into_iter().find(|(_, _, n)| n.eq_ignore_ascii_case(name))?;
+    let block = text.lines().skip(start).take(end - start).collect::<Vec<_>>().join("\n");
+    let after = block.split_once('@')?.1.trim_start();
+    after.strip_prefix('"')?.split('"').next().map(String::from)
+}
+
+/// conanfile.txt 裡某個套件的完整 reference
+pub fn conanfile_ref(text: &str, name: &str) -> Option<String> {
+    conan_requires(text).into_iter().map(|(_, r)| r).find(|r| conan_name(r).eq_ignore_ascii_case(name))
 }
 
 pub fn deps_cmake_remove(text: &str, name: &str) -> Option<String> {
@@ -440,14 +480,29 @@ mod tests {
     }
 
     #[test]
+    fn lean_revs() {
+        let dep = LeanDep::Git { name: "foo".into(), git: "https://x/foo".into(), rev: "v1.2".into(), sub_dir: None };
+        let t = lakefile_toml_add("name = \"demo\"\n", &dep).unwrap();
+        assert_eq!(lakefile_toml_rev(&t, "foo").as_deref(), Some("v1.2"));
+        let l = lakefile_lean_add("import Lake\nopen Lake DSL\n\npackage demo\n", &dep).unwrap();
+        assert_eq!(lakefile_lean_rev(&l, "foo").as_deref(), Some("v1.2"));
+        assert_eq!(conanfile_ref("[requires]\nfmt/1.0\n", "FMT").as_deref(), Some("fmt/1.0"));
+    }
+
+    #[test]
     fn deps_cmake_and_cmakelists() {
-        let a = deps_cmake_add("", "stb", "https://github.com/nothings/stb", "master", "").unwrap();
+        let a = deps_cmake_add("", "stb", "https://github.com/nothings/stb", "master", "", "").unwrap();
         assert!(a.starts_with("# 由 rupm 管理"));
-        let b = deps_cmake_add(&a, "json.h", "https://github.com/x/json.h", "v1", "lib").unwrap();
+        let b = deps_cmake_add(&a, "json.h", "https://github.com/x/json.h", "v1", "", "lib").unwrap();
         assert!(b.contains("FetchContent_Declare(json_h"));
         assert!(b.contains("GIT_SHALLOW TRUE\n  SOURCE_SUBDIR lib)"), "{b}");
         assert_eq!(deps_cmake_list(&b), ["stb", "json.h"]);
-        assert!(deps_cmake_add(&b, "stb", "x", "y", "").is_none());
+        assert!(deps_cmake_add(&b, "stb", "x", "y", "", "").is_none());
+        let sha = "a".repeat(40);
+        let p = deps_cmake_add(&b, "fmt", "https://github.com/fmtlib/fmt", &sha, "12.0.0", "").unwrap();
+        assert!(p.contains(&format!("GIT_TAG {sha}  # 12.0.0)")), "{p}");
+        assert_eq!(deps_cmake_tag(&p, "fmt").as_deref(), Some(sha.as_str()));
+        assert_eq!(deps_cmake_tag(&p, "json.h").as_deref(), Some("v1"));
         let c = deps_cmake_remove(&b, "stb").unwrap();
         assert_eq!(deps_cmake_list(&c), ["json.h"]);
         assert!(c.contains("include(FetchContent)") && !c.contains("nothings"));

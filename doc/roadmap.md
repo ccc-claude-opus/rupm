@@ -17,7 +17,7 @@ rupm 要補的是**缺好套件管理器的語言與生態**：
 ```mermaid
 flowchart LR
   v02["0.2 ✓<br/>搜尋、安裝、收錄<br/>監控 GitHub"]
-  v03["0.3<br/>可重現的安裝<br/>rupm.lock"]
+  v03["0.3 ✓<br/>可重現的安裝<br/>rupm.lock"]
   v04["0.4<br/>Lean 版本相容性"]
   v05["0.5<br/>可信的索引<br/>搜尋、統計、安全"]
   v06["0.6<br/>GitHub App<br/>建置驗證"]
@@ -31,7 +31,7 @@ flowchart LR
 | 版本 | 主題 | 重點 |
 |---|---|---|
 | 0.2 ✓ | 搜尋、安裝、收錄 | 六種語言搜尋；Lean、C/C++、應用的索引；login / publish；監控 GitHub 自動加入索引 |
-| 0.3 | 可重現的安裝 | `rupm.lock`、`outdated` / `update` / `tree` / `doctor`；預先編好的執行檔 |
+| 0.3 ✓ | 可重現的安裝 | `rupm.lock`、`outdated` / `update` / `tree` / `doctor`；預先編好的執行檔 |
 | 0.4 | Lean 版本相容性 | 索引記錄每個版本的 `lean-toolchain`；依專案的 toolchain 挑相容版本 |
 | 0.5 | 可信的索引 | 全文搜尋與排序、安裝次數、徽章、名稱仿冒檢查、回報、`rupm audit` |
 | 0.6 | GitHub App 與建置驗證 | webhook 即時更新取代輪詢；CI 實際建置，網站顯示通過與否 |
@@ -62,21 +62,22 @@ flowchart LR
 
 ---
 
-## 0.3：可重現的安裝
+## 0.3：可重現的安裝 ✓
 
 **目標**：同一份專案，今天裝和半年後裝，拿到的是同一份程式碼。
 
 目前 C/C++ 的 FetchContent 寫 `GIT_TAG main`、Lean 的 git 依賴寫分支名稱，上游一改就可能壞掉。
 
-- [ ] 安裝時把版本解析成 tag，再解析成 commit SHA；寫進專案的設定檔時用 SHA（或 tag 加註解）。
-- [ ] `rupm.lock`：記錄每個由 rupm 管理的依賴的語言、名稱、來源（registry / git）、版本、commit SHA、子資料夾。
-  - cargo、npm、pip 已經有自己的 lock 檔，`rupm.lock` 只記錄 rupm 自己管的（Lean git 依賴、C/C++、應用）。
-- [ ] `rupm install`（不帶參數）：照 `rupm.lock` 安裝；`rupm install <套件>` 才加新依賴並更新 lock。
-- [ ] `rupm outdated`：列出有新版的依賴（目前版本、最新相容版本、最新版本）。
-- [ ] `rupm update [套件]`：升級並更新 lock 檔。
-- [ ] `rupm tree`：依賴樹（Lean 讀 `lake-manifest.json`，C/C++ 讀 conan / FetchContent）。
-- [ ] `rupm doctor`：檢查 lake、elan、cmake、conan、npm、rucloud、wrangler 有沒有裝、版本夠不夠新，並給出安裝方式。
-- [ ] 發行：用 cargo-dist 在 GitHub Releases 放 macOS / Linux / Windows 的執行檔，加一行安裝腳本與 Homebrew tap，讓沒裝 Rust 的 Lean、C/C++ 使用者也能裝。
+- [x] 安裝時用 `git ls-remote` 把版本解析成 tag 與 commit：預設取最新的穩定版 tag（沒有 tag 才用預設分支），`名稱@版本` 指定版本，找不到時列出可用的 tag。
+- [x] C/C++ 的 FetchContent 寫 `GIT_TAG <SHA>  # <tag>`；Lean 的 lakefile 寫 tag（lake 的 `lake-manifest.json` 另外固定 commit）。
+- [x] `rupm.lock`（TOML）：記錄 Lean、C/C++、應用的來源、版本、commit、子資料夾；conan 記 reference。
+- [x] `rupm install`（不帶參數）：照 `rupm.lock` 補上 manifest 缺的依賴、下載缺的應用（照 commit），並提醒不一致的地方。
+- [x] `rupm outdated`、`rupm update [套件]`：釘在 tag 的看有沒有更新的穩定版，跟著分支的看有沒有新 commit；conan 對照索引的最新 reference。
+- [x] `rupm tree`：`rupm.lock` 加上 `lake-manifest.json` 的間接依賴（cargo / npm / pip 提示用它們自己的指令）。
+- [x] `rupm doctor`：檢查 git、elan、lake、cmake、conan、cargo、node、npm、python、rucloud、npx，以及能不能連到註冊網站。
+- [x] 發行：`.github/workflows/release.yml`（推 v* tag 時編譯 Linux musl、macOS、Windows 執行檔放到 GitHub Release）、`install.sh` 一行安裝；`ci.yml` 每次 push 跑測試。
+- [ ] 留到之後：Homebrew tap（要另外開 repo）；release workflow 要等第一次推 tag 才實際驗證。
+- [ ] 應用的升級移到 0.7（`rupm upgrade`，要保留資料）。
 
 **完成條件**：在乾淨的機器上，用 `rupm.lock` 重裝一個 Lean 專案和一個 C/C++ 專案，結果的 commit 完全相同；測試涵蓋 lock 的寫入、讀取與 `update`。
 

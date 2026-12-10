@@ -1,6 +1,6 @@
 [package]
 name = "rupm"
-version = "0.2.1"
+version = "0.3.0"
 edition = "2024"
 description = "Package manager for Lean (lake), C/C++ (conan / CMake FetchContent) and Cloudflare Workers / rucloud apps; delegates Rust, npm and pip to cargo, npm and pip"
 license = "MIT"
@@ -16,7 +16,9 @@ name = "rupm"
 path = "src/main.rs"
 
 [dependencies]
+serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1"
+toml = "1.2.3"
 ureq = { version = "3", features = ["json"] }
 
 [profile.release]
