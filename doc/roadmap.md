@@ -1,0 +1,203 @@
+# rupm 路線圖：從 0.2 到 1.0
+
+## 定位
+
+rupm 不跟 cargo、npm、pip 競爭：這些語言已經有很好的套件管理器，rupm 只轉接過去。
+rupm 要補的是**缺好套件管理器的語言與生態**：
+
+- **Lean**：有 lake 與 Reservoir，但版本（toolchain、mathlib）相容性是最大的痛點。
+- **C/C++**：有 conan、vcpkg、CMake FetchContent，但沒有統一的搜尋與一個指令就裝好的體驗。
+- **Cloudflare 應用**：Cloudflare Workers / rucloud 的應用沒有「應用商店」。
+- **硬體描述語言**（Veryl、Verilog、SystemVerilog）：幾乎沒有套件管理器。
+
+1.0 的目標：**在這些生態裡，安裝可重現、版本相容有把握、索引可信，而且一個 rupm 就能管跨語言的專案。**
+
+## 版本總覽
+
+```mermaid
+flowchart LR
+  v02["0.2 ✓<br/>搜尋、安裝、收錄<br/>監控 GitHub"]
+  v03["0.3<br/>可重現的安裝<br/>rupm.lock"]
+  v04["0.4<br/>Lean 版本相容性"]
+  v05["0.5<br/>可信的索引<br/>搜尋、統計、安全"]
+  v06["0.6<br/>GitHub App<br/>建置驗證"]
+  v07["0.7<br/>Cloudflare 應用商店"]
+  v08["0.8<br/>語言描述檔<br/>Veryl / Verilog / Zig"]
+  v09["0.9<br/>跨語言專案<br/>rupm.toml"]
+  v10["1.0<br/>格式凍結<br/>穩定承諾"]
+  v02 --> v03 --> v04 --> v05 --> v06 --> v07 --> v08 --> v09 --> v10
+```
+
+| 版本 | 主題 | 重點 |
+|---|---|---|
+| 0.2 ✓ | 搜尋、安裝、收錄 | 六種語言搜尋；Lean、C/C++、應用的索引；login / publish；監控 GitHub 自動加入索引 |
+| 0.3 | 可重現的安裝 | `rupm.lock`、`outdated` / `update` / `tree` / `doctor`；預先編好的執行檔 |
+| 0.4 | Lean 版本相容性 | 索引記錄每個版本的 `lean-toolchain`；依專案的 toolchain 挑相容版本 |
+| 0.5 | 可信的索引 | 全文搜尋與排序、安裝次數、徽章、名稱仿冒檢查、回報、`rupm audit` |
+| 0.6 | GitHub App 與建置驗證 | webhook 即時更新取代輪詢；CI 實際建置，網站顯示通過與否 |
+| 0.7 | Cloudflare 應用商店 | 安裝時自動建立 D1 / KV / secrets；`upgrade` 保留資料；網站一鍵安裝到 rucloud |
+| 0.8 | 語言描述檔與新語言 | 語言的處理改成資料描述；加入 Veryl、Verilog / SystemVerilog、Zig |
+| 0.9 | 跨語言專案與推廣 | `rupm.toml` 一份宣告各語言依賴、`rupm sync`；英文版網站與文件 |
+| 1.0 | 穩定 | 凍結 `rupm.toml`、`rupm.lock`、網站 API 的格式；相容性承諾；安全檢查 |
+
+每個版本完成時都要：CLI 與網站的測試全過、README 更新、發佈到 crates.io、部署 rupm.rucloud.cc。
+
+---
+
+## 已完成
+
+### 0.1：多語言搜尋與安裝
+
+- 網站 <https://rupm.rucloud.cc>：Lean、C/C++、Rust、npm、Python 搜尋，標準 wrangler 專案（Cloudflare 與 rucloud 都能跑）。
+- Lean：Reservoir 加上 Reservoir 沒收錄的 GitHub 套件，前 100 名；安裝時改 `lakefile.toml` / `lakefile.lean`。
+- C/C++：ConanCenter 優先，否則 CMake FetchContent。
+- Rust / npm / pip：轉接 cargo、npm、pip。
+
+### 0.2：Cloudflare 應用、收錄與監控
+
+- Cloudflare 應用：索引（可以在 repo 的子資料夾）、sparse checkout 下載、`rucloud deploy` 或 `wrangler deploy`。
+- `rupm login` / `publish` / `unpublish`：用 GitHub 身分收錄自己的專案，名稱重複時提示換名稱或用 GitHub 位址。
+- 0.2.1：「Workers 應用」改稱「Cloudflare 應用」。
+- 網站監控 GitHub（cron）：每小時輪流搜尋三種語言最近更新的專案，確認結構後自動加入索引；維護者可以接手或移除。
+
+---
+
+## 0.3：可重現的安裝
+
+**目標**：同一份專案，今天裝和半年後裝，拿到的是同一份程式碼。
+
+目前 C/C++ 的 FetchContent 寫 `GIT_TAG main`、Lean 的 git 依賴寫分支名稱，上游一改就可能壞掉。
+
+- [ ] 安裝時把版本解析成 tag，再解析成 commit SHA；寫進專案的設定檔時用 SHA（或 tag 加註解）。
+- [ ] `rupm.lock`：記錄每個由 rupm 管理的依賴的語言、名稱、來源（registry / git）、版本、commit SHA、子資料夾。
+  - cargo、npm、pip 已經有自己的 lock 檔，`rupm.lock` 只記錄 rupm 自己管的（Lean git 依賴、C/C++、應用）。
+- [ ] `rupm install`（不帶參數）：照 `rupm.lock` 安裝；`rupm install <套件>` 才加新依賴並更新 lock。
+- [ ] `rupm outdated`：列出有新版的依賴（目前版本、最新相容版本、最新版本）。
+- [ ] `rupm update [套件]`：升級並更新 lock 檔。
+- [ ] `rupm tree`：依賴樹（Lean 讀 `lake-manifest.json`，C/C++ 讀 conan / FetchContent）。
+- [ ] `rupm doctor`：檢查 lake、elan、cmake、conan、npm、rucloud、wrangler 有沒有裝、版本夠不夠新，並給出安裝方式。
+- [ ] 發行：用 cargo-dist 在 GitHub Releases 放 macOS / Linux / Windows 的執行檔，加一行安裝腳本與 Homebrew tap，讓沒裝 Rust 的 Lean、C/C++ 使用者也能裝。
+
+**完成條件**：在乾淨的機器上，用 `rupm.lock` 重裝一個 Lean 專案和一個 C/C++ 專案，結果的 commit 完全相同；測試涵蓋 lock 的寫入、讀取與 `update`。
+
+## 0.4：Lean 版本相容性
+
+**目標**：rupm 裝的 Lean 套件一定能跟你的 toolchain 一起編譯，不能的話事先說清楚原因。
+
+- [ ] 索引記錄每個套件各 tag（沒有 tag 就取最近的 commit）的 `lean-toolchain`，以及它依賴的 mathlib 版本。
+- [ ] 安裝時讀使用者專案的 `lean-toolchain`，挑出 toolchain 相同（或已知相容）的最新版本。
+- [ ] 找不到相容版本時列出選項：可用的 toolchain、要升級到哪一版、哪些套件會受影響。
+- [ ] 多個依賴的 mathlib 版本要一致；不一致時說明衝突在哪裡。
+- [ ] `rupm outdated` / `update` 對 Lean 依賴只建議相容的版本。
+- [ ] 網站的 Lean 套件頁顯示「支援 Lean v4.x～v4.y」以及相容的 mathlib 版本。
+- [ ] 選用：`rupm new lean <名稱>` 用目前最新、相依套件最齊的 toolchain 建立專案。
+
+**完成條件**：在 toolchain 不同的三個專案裡安裝同一個套件，各自拿到相容的版本；不相容時錯誤訊息講得出原因。
+
+## 0.5：可信的索引
+
+**目標**：搜尋結果排得好、有使用量資料，而且不容易被濫用。
+
+- [ ] 搜尋改用 D1 的 FTS5 全文檢索；排序綜合相關度、星數、最近更新、安裝次數。
+- [ ] 安裝次數：CLI 安裝時送一個匿名計數（不帶任何身分資料，可以用環境變數關掉）；網站顯示總數與近 30 天趨勢、「熱門」與「新上架」列表。
+- [ ] 徽章：`https://rupm.rucloud.cc/badge/<語言>/<名稱>.svg`，維護者放在 README。
+- [ ] 名稱仿冒檢查：收錄或自動加入時，名稱跟現有熱門套件很接近（編輯距離、大小寫、`-` 與 `_`）的就擋下或標示。
+- [ ] 網站加「回報問題套件」，回報累積到一定數量就暫時隱藏，等管理者確認。
+- [ ] `rupm audit`：用 OSV.dev 的漏洞資料庫檢查依賴（crates、npm、PyPI，以及 OSV 有收錄的 C/C++）。
+- [ ] 套件頁顯示授權（license），並標示沒有授權的專案。
+
+**完成條件**：常見查詢（json、http、matrix、todo app…）前 5 名都是合理的結果；仿冒名稱的測試案例會被擋下。
+
+## 0.6：GitHub App 與建置驗證
+
+**目標**：索引即時更新，而且知道每個套件到底能不能建置。
+
+- [ ] rupm GitHub App：維護者安裝後，每次 push 或發新版（tag / release）就透過 webhook 即時更新索引；
+  安裝 App 本身就證明了維護者身分，不必再貼 token。
+- [ ] 監控 GitHub 的 cron 降為補充：只找還沒安裝 App 的專案。
+- [ ] 伺服器端設定 `GITHUB_TOKEN`，請求時帶 ETag 減少用量。
+- [ ] 建置驗證：用 GitHub Actions（或 rucloud 主機上的佇列）定期實際建置索引裡的套件：
+  - Lean：`lake build`（用套件自己的 toolchain）
+  - C/C++：`cmake -B build && cmake --build build`（FetchContent 的方式）
+  - 應用：`npm install`、`npm run build`（有的話），以及 `wrangler deploy --dry-run`
+- [ ] 網站顯示建置結果與時間（例如「Lean v4.x 建置通過」），搜尋排序也算進去。
+
+**完成條件**：在測試 repo 推一個新 tag，一分鐘內網站就看得到；索引前 100 名都有建置結果。
+
+## 0.7：Cloudflare 應用商店
+
+**目標**：裝一個 Cloudflare 應用就像在手機上裝 App，所有資源都會自動準備好。
+
+- [ ] 安裝時依 wrangler 設定自動準備資源：
+  - D1：建立資料庫，有 `schema.sql` / migrations 就執行
+  - KV、R2、Queues：建立
+  - secrets：讀 `.dev.vars.example` 或 README，逐一詢問
+- [ ] `rupm upgrade app:<名稱>`：從上游拉新版重新部署，保留 D1、KV、R2 的資料，有新的 migrations 就套用。
+- [ ] `rupm list --apps`：列出已安裝的應用、版本、有沒有新版。
+- [ ] 網站「安裝到我的 rucloud」：輸入 rucloud 的管理網址與 token，透過管理 API 一鍵部署（token 只存在瀏覽器）。
+- [ ] 套件頁顯示截圖（README 裡的第一張圖）與線上示範網址（homepage）。
+- [ ] 部署到 Cloudflare（`--wrangler`）時同樣自動建立資源。
+
+**完成條件**：在空的 rucloud 上，一個指令裝好 friendbook（含 D1），不需要手動設定；`upgrade` 後資料還在。
+
+## 0.8：語言描述檔與新語言
+
+**目標**：加一種語言不必改 rupm 的核心程式。
+
+- [ ] 把每種語言的處理改成描述檔：manifest 檔名與格式、怎麼加 / 移除依賴、怎麼解析版本、怎麼搜尋、怎麼安裝。
+  CLI 與網站共用同一份描述檔。
+- [ ] 現有的 Lean、C/C++、應用、Rust、npm、pip 都改用描述檔，行為不變（測試不變）。
+- [ ] 新語言：
+  - **Veryl**：`Veryl.toml` 的 `[dependencies]`；索引 GitHub 上的 Veryl 專案（topic、`Veryl.toml`）。
+  - **Verilog / SystemVerilog**：索引 IP 核心（FuseSoC 的 `.core` 檔、常見的開源 IP）；安裝時下載到 `ip/` 並更新檔案清單。
+  - **Zig**：`build.zig.zon` 的依賴（Zig 有內建套件管理，但沒有中央索引）。
+- [ ] 轉接的語言（Go、Julia）只在描述檔裡設定，不寫新程式。
+- [ ] 文件：「怎麼替 rupm 加一種語言」。
+
+**完成條件**：用描述檔加入 Veryl，不改 Rust 程式；rueda、veryl2chip 的專案能用 rupm 裝 Veryl 套件。
+
+## 0.9：跨語言專案與推廣
+
+**目標**：一個專案用到好幾種語言時，一份設定、一個指令就裝好。
+
+- [ ] `rupm.toml`：一份檔案宣告各語言的依賴，例如：
+
+  ```toml
+  [lean]
+  mathlib = "*"
+
+  [cpp]
+  fmt = "^11"
+
+  [npm]
+  hono = "^4"
+
+  [app]
+  friendbook = { git = "github:ccc-claude-opus/rucloud/apps/friendbook" }
+  ```
+
+- [ ] `rupm sync`：依 `rupm.toml` 更新各語言自己的 manifest（lakefile、conanfile、package.json…）並安裝，寫出 `rupm.lock`。
+- [ ] 常見組合的範本：Lean 呼叫 C 函式庫（FFI）、Cloudflare 應用的前端用 npm、Rust 加 Python 綁定。
+- [ ] `rupm new`：用範本建立跨語言專案。
+- [ ] 英文版網站與 README（網站依瀏覽器語言切換）；在 Lean Zulip、Reddit 等社群介紹。
+
+**完成條件**：一個 Lean + C 的專案，clone 下來 `rupm sync` 就能 `lake build`。
+
+## 1.0：穩定
+
+**目標**：使用者可以放心在正式專案裡依賴 rupm。
+
+- [ ] 凍結格式並寫成規格文件：`rupm.toml`、`rupm.lock`、語言描述檔、網站 API（`/api/v1/...`）。
+- [ ] 相容性承諾：1.x 期間格式只增不改；舊版 CLI 仍能用新版網站。
+- [ ] 安全檢查：token 的儲存與傳送、網站的權限檢查、下載內容的驗證（commit SHA）、仿冒名稱。
+- [ ] 效能：搜尋在 200 ms 內回應；`rupm install` 有快取（同一個 git 依賴不重複下載）。
+- [ ] 完整文件：入門、每種語言的用法、維護者指南（收錄、GitHub App、徽章）、FAQ。
+- [ ] 錯誤訊息逐一檢查：每個錯誤都要說明原因和下一步怎麼做。
+
+---
+
+## 暫時不做
+
+- **不自己託管套件內容**：程式碼一律留在 GitHub（或各語言官方的 registry），rupm 只做索引與安裝。
+- **不取代 cargo、npm、pip**：這些語言只轉接，不另外做依賴解析。
+- **不做私有套件**：1.0 之前只收錄公開的專案。
