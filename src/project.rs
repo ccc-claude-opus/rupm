@@ -351,6 +351,11 @@ pub fn restore(opts: &crate::app::AppOpts) -> Result<(), String> {
                     }
                 }
             }
+            ("hf", _) => {
+                if crate::hf::restore(p, opts.sync)? {
+                    added += 1;
+                }
+            }
             ("app", _) => {
                 let dir = p.dir.clone().unwrap_or_else(|| p.name.clone());
                 if Path::new(&dir).exists() {
@@ -404,6 +409,13 @@ pub fn find_outdated(lock: &Lock, names: &[String]) -> Vec<Newer> {
     let mut out = vec![];
     for p in &lock.packages {
         if !names.is_empty() && !names.iter().any(|n| n.eq_ignore_ascii_case(&p.name) || n.eq_ignore_ascii_case(&format!("{}:{}", p.eco, p.name))) {
+            continue;
+        }
+        if p.eco == "hf" {
+            let cur = p.commit.as_deref().unwrap_or("").chars().take(12).collect::<String>();
+            if let Some(t) = crate::hf::newer(p) {
+                out.push(Newer { pkg: p.clone(), current: cur, latest: format!("{}（{}）", t.label, &t.commit[..12.min(t.commit.len())]), target: Some(t), reference: None });
+            }
             continue;
         }
         if p.source == "conan" {
@@ -519,6 +531,10 @@ pub fn update(names: &[String], opts: &crate::app::AppOpts) -> Result<(), String
             ("cpp", Some(t), _) => {
                 apply_cmake(&p.name, p.git.as_deref().unwrap_or(""), &t.commit, &t.label, p.subdir.as_deref().unwrap_or(""), true)?;
                 p.rev = Some(t.label.clone());
+                p.commit = Some(t.commit.clone());
+            }
+            ("hf", Some(t), _) => {
+                crate::hf::download(&p.name, &t.commit, p.dir.as_deref(), sync)?;
                 p.commit = Some(t.commit.clone());
             }
             ("app", Some(t), _) => {

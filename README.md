@@ -38,6 +38,7 @@ site/                         網站（標準 wrangler 專案）
   public/                     網頁（index.html、app.js、style.css）
   public/data/{lean,cpp,app}.json   索引（scripts/build_index.py 產生，commit 進 repo）
   src/publish.js              使用者收錄（rupm publish）
+  src/hf.js                   AI 模型：轉接 Hugging Face 的 API
   src/watch.js                監控 GitHub、自動加入索引（cron）
   test/api.test.mjs           網站 API 測試
   src/trust.js                搜尋排序、安裝次數、徽章、回報、名稱仿冒檢查
@@ -177,6 +178,24 @@ rupm remove ios:bark                             # 只從 rupm.lock 移除；資
 | Vue | `package.json` | 依賴 `vue` 與建置工具（Vite、Vue CLI、Nuxt、Quasar）；函式庫不算 |
 | 純前端（`html`） | `index.html` | 有 `<script>`；有 `package.json`（要建置）或 wrangler 設定的不算 |
 
+### AI 模型：Hugging Face（2.2）
+
+```bash
+rupm search qwen --area ai                       # 搜尋 Hugging Face 的模型（依下載數）
+rupm search whisper --task automatic-speech-recognition   # 只看某個任務（--task 會自動搜 AI 模型）
+rupm info hf:Qwen/Qwen3-0.6B                     # 任務、函式庫、參數量、大小、授權、是否要申請
+rupm install hf:Qwen/Qwen3-0.6B                  # hf download 到 Hugging Face 的共用快取，rupm.lock 記下 commit
+rupm install hf:Qwen/Qwen3-0.6B --to models/qwen # 改放進專案的資料夾
+rupm install hf:Qwen/Qwen3-0.6B@<commit 或分支>  # 指定版本
+rupm install                                     # 別人 clone 專案後，照 rupm.lock 下載同一個 commit
+rupm outdated / rupm update hf:Qwen/Qwen3-0.6B   # 跟著分支（預設 main）的模型有新 commit 就重新下載
+rupm remove hf:Qwen/Qwen3-0.6B                   # 只從 rupm.lock 移除；模型檔留著（hf cache delete 清快取）
+```
+
+- 模型不放進 rupm 索引：搜尋、熱門（Hugging Face 的 trending）與模型頁都直接查 Hugging Face。
+- 下載交給官方的 `hf`（`pip install -U huggingface_hub`）。要申請才能用的模型（例如 Llama），先在 Hugging Face 網站申請，再 `hf auth login`；rupm 不經手你的 token。
+- 網站的 AI 模型首頁有任務選單（文字生成、文字生成圖片、語音辨識……），搜尋與熱門清單都照它過濾。
+
 ### Cloudflare 應用（Cloudflare Workers / rucloud）
 
 ```bash
@@ -254,7 +273,8 @@ rupm logout
 |---|---|
 | `GET /api/ecosystems?area=` | 支援的語言，每個都帶 `area`（領域）；`area=lib\|app\|hw\|ai` 只列一個領域 |
 | `GET /api/search?q=&eco=all\|lean\|cpp\|rust\|npm\|pip\|app&limit=20&in=all\|name\|desc&area=lib\|app\|hw\|ai\|all` | 搜尋，每個語言一組結果；`eco=all` 只搜 `area` 指定的領域（沒寫等於 `all`，跟 1.x 一樣）；`in` 是範圍：`all` 名稱與說明（預設）、`name` 只搜名稱（套件名稱、repo 名稱）、`desc` 只搜說明（說明、topics）；PyPI 沒有搜尋 API，只查完全同名的套件 |
-| `GET /api/top?eco=lean\|cpp\|app` | rupm 索引的全部套件（依星數） |
+| `GET /api/top?eco=lean\|cpp\|app` | rupm 索引的全部套件（依星數）；`eco=hf&task=` 是 Hugging Face 的熱門模型 |
+| `GET /api/tasks` | AI 模型的任務（Hugging Face 的 `pipeline_tag`）；`/api/search` 加 `task=` 只搜那個任務的模型 |
 | `POST /api/publish` | 收錄：body `{eco, repo, path?, branch?, name? \| github: true}`，`Authorization: Bearer <GitHub token>`；名稱重複回 409（帶 `suggestion`） |
 | `DELETE /api/publish/<eco>/<name>` | 移除自己收錄的套件（收錄者或對 repo 有 push 權限的人） |
 | `GET /api/whoami` | token 對應的 GitHub 帳號與他收錄的套件 |

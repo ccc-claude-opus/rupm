@@ -255,7 +255,7 @@ flowchart LR
 |---|---|---|
 | 2.0 ✓ | 四大類架構 | `area` 欄位（描述檔與 API）；網站最上面的領域選單，每類各自的常用語言、更多語言選單、首頁與目錄；Cloudflare 移到應用類、Verilog 與 Veryl 移到硬體類；`rupm search --area` |
 | 2.1 ✓ | 應用類 | iOS（`*.xcodeproj`）、Android（`com.android.application`）、React、Vue（`package.json`）、純前端 HTML（`index.html`）：判斷規則、GitHub 收錄、`rupm install` 用 git clone 並提示怎麼跑 |
-| 2.2 | AI 模型 | Hugging Face：搜尋、任務過濾、模型頁（任務、函式庫、授權、大小、是否 gated）；`rupm install hf:…` 呼叫 `hf download`，預設放 Hugging Face 共用快取，`rupm.lock` 記 revision |
+| 2.2 ✓ | AI 模型 | Hugging Face：搜尋、任務過濾、模型頁（任務、函式庫、授權、大小、是否 gated）；`rupm install hf:…` 呼叫 `hf download`，預設放 Hugging Face 共用快取，`rupm.lock` 記 revision |
 | 2.3 | 硬體類 | Arduino（`arduino-cli lib install`）、PlatformIO（`pio pkg install`）；評估 VHDL、Chisel、FuseSoC |
 | 之後 | | Flutter、Electron、Tauri 等更多應用；資料集、Ollama；發現還沒發佈的套件；CLI 多國語言 |
 
@@ -282,6 +282,15 @@ flowchart LR
 - [x] 網站：應用類的語言列是 Cloudflare、React、iOS、Android；應用頁顯示手動下載與啟動方式、README 的截圖。
 - [x] 2.1.1：Vue（`vue` 加建置工具，函式庫不算）與純前端（`html`：`index.html` 有 `<script>`、沒有 `package.json`，不必建置）。試過：vue-element-admin、Geeker-Admin 收錄，vuejs/core、element-plus 不收；2048 收錄。純前端在熱門專案裡很少（多數網頁應用都有 package.json），主要靠作者自己 `rupm publish`。
 - 之後：Flutter、React Native、Electron、Tauri、Svelte 等（每種一個描述檔）；子資料夾裡的 iOS 專案（`ios/Runner.xcodeproj` 是 Flutter）。
+
+## 2.2：AI 模型（Hugging Face）
+
+- [x] 內建語言 `hf`（`area = "ai"`，別名 `huggingface`、`model`）。模型不放進 rupm 索引：網站代查 Hugging Face 的 API（搜尋依下載數、熱門用 trending、單一模型含檔案大小）。
+- [x] 任務過濾：`/api/v1/search?task=`、`/api/v1/top?eco=hf&task=`、`/api/v1/tasks`；網站的 AI 模型區有任務選單，CLI 是 `rupm search … --task`。
+- [x] 模型頁：任務、函式庫、參數量、大小與檔案數、授權、是否需要申請、下載數與按讚數；手動下載的 `hf download` 指令（帶 commit）。
+- [x] CLI：`rupm install hf:owner/name[@版本] [--to 資料夾]` 先問 Hugging Face 那個版本的 commit，再 `hf download --revision <commit>`；`rupm.lock` 記 `rev` 與 `commit`；`rupm install` 照 lock 還原、`outdated` / `update` 看分支有沒有新 commit、`remove` 只改 lock、`list` 列出。
+- [x] token 一律交給 `hf auth login`，rupm 不碰；要申請的模型安裝時提醒。
+- 之後：資料集（`hf download --repo-type dataset`）、Ollama、GGUF 檔案挑選（`--include`）。
 
 ## 之後：發現還沒發佈的套件（npm、Rust、Python 等）
 

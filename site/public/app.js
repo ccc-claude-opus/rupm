@@ -14,13 +14,33 @@
   const AREAS = [['lib', '軟體套件'], ['app', '應用'], ['hw', '硬體專案'], ['ai', 'AI 模型']];
   const AREA_LABEL = Object.fromEntries(AREAS);
   const HOT = { lib: '熱門套件', app: '熱門應用', hw: '熱門專案', ai: '熱門模型' };
-  const PRIMARY = { lib: ['lean', 'cpp'], app: ['app', 'react', 'vue', 'html', 'ios', 'android'], hw: ['verilog', 'veryl'], ai: [] };
+  const PRIMARY = { lib: ['lean', 'cpp'], app: ['app', 'react', 'vue', 'html', 'ios', 'android'], hw: ['verilog', 'veryl'], ai: ['hf'] };
+  // 不在 rupm 索引、但有熱門清單（/api/top）的來源
+  const TOP_EXTRA = ['hf'];
+  // AI 模型的任務（Hugging Face 的 pipeline_tag；跟 site/src/hf.js 的 TASKS 一致）
+  const TASKS = [
+    ['text-generation', '文字生成'], ['image-text-to-text', '圖文對話（多模態）'], ['text-to-image', '文字生成圖片'],
+    ['image-to-image', '圖片轉圖片'], ['text-to-video', '文字生成影片'], ['text-to-speech', '文字轉語音'],
+    ['automatic-speech-recognition', '語音辨識'], ['feature-extraction', '特徵擷取（嵌入）'], ['sentence-similarity', '句子相似度'],
+    ['text-classification', '文字分類'], ['token-classification', '詞元分類（命名實體）'], ['translation', '翻譯'],
+    ['summarization', '摘要'], ['fill-mask', '填空'], ['zero-shot-classification', '零樣本分類'],
+    ['image-classification', '圖片分類'], ['object-detection', '物體偵測'], ['image-segmentation', '影像分割'],
+    ['depth-estimation', '深度估計'], ['image-to-text', '圖片轉文字'], ['audio-classification', '聲音分類'],
+  ];
+  const TASK_LABEL = Object.fromEntries(TASKS);
+  const taskSelect = document.getElementById('task-select');
+  let currentTask = '';
+  if (taskSelect) for (const [id, label] of TASKS) taskSelect.append(new Option(label, id));
+  const AI_CODE = `rupm search qwen --area ai                 # 搜尋模型（--task text-generation 只看某個任務）
+rupm install hf:Qwen/Qwen3-0.6B            # hf download 到 Hugging Face 快取，rupm.lock 記下 commit
+rupm install hf:Qwen/Qwen3-0.6B --to models/qwen   # 改放進專案的資料夾
+rupm install                               # 別人 clone 專案後，照 rupm.lock 下載同一個版本`;
   const POPULAR = { lib: ['rust', 'npm', 'pip'] };
   const HERO = {
     lib: ['rupm 多語言套件搜尋', 'rupm 替 Lean（lake）與 C/C++（conan / CMake）整理 GitHub 上最重要的前 100 個套件；Rust、npm、pip、Go、Ruby 等直接轉接官方 registry。'],
     app: ['應用', '可以直接跑、部署或改寫的完整專案：Cloudflare Workers / rucloud 應用（rupm install 直接部署）、React 與 Vue 網頁應用、純前端（HTML + CSS + JavaScript）應用、iOS 與 Android 應用（rupm install 下載並告訴你怎麼跑起來）。'],
     hw: ['硬體專案', '晶片設計、FPGA 與嵌入式。目前收錄 Verilog / SystemVerilog 與 Veryl；Arduino、PlatformIO 即將加入（2.3）。'],
-    ai: ['AI 模型', 'Hugging Face 的模型即將加入（2.2）：依任務搜尋，模型頁顯示授權與大小，rupm install 下載並在 rupm.lock 記下版本。'],
+    ai: ['AI 模型', '搜尋 Hugging Face 上的模型：依任務過濾，模型頁顯示參數量、大小、授權與是否需要申請；rupm install 用 hf download 下載，並在 rupm.lock 記下版本，讓整個團隊用同一個模型。'],
   };
   const areaSelect = document.getElementById('area-select');
   const ecoButtons = document.getElementById('eco-buttons');
@@ -29,7 +49,7 @@
   const primary = () => PRIMARY[currentArea] || [];
   const CATEGORIES = [
     ['proof', '證明與數學'], ['systems', '系統程式'], ['web', '網頁與伺服器'], ['general', '應用程式'],
-    ['functional', '函數式'], ['science', '科學計算'], ['hardware', '硬體描述'], ['mobile', '行動應用'],
+    ['functional', '函數式'], ['science', '科學計算'], ['hardware', '硬體描述'], ['mobile', '行動應用'], ['ml', '機器學習'],
   ];
   const moreLangs = document.getElementById('more-langs');
   const INSTALL_CODE = `cargo install rupm
@@ -59,6 +79,11 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
       if (Math.abs(number) >= size) return `${parseFloat((number / size).toFixed(1))}${suffix}`;
     }
     return String(Math.round(number));
+  };
+  const bytes = (n) => {
+    if (!numeric(n)) return '—';
+    for (const [size, unit] of [[1e12, 'TB'], [1e9, 'GB'], [1e6, 'MB'], [1e3, 'KB']]) if (n >= size) return `${(n / size).toFixed(1)} ${unit}`;
+    return `${n} B`;
   };
   const exact = (value) => numeric(value) ? Number(value).toLocaleString('zh-TW') : '—';
   const safeUrl = (value) => {
@@ -146,7 +171,7 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
     return `<button type="button" class="copy-button" data-copy="${esc(command)}">複製</button>`;
   }
   function hotItem(pkg, eco) {
-    const stars = numeric(pkg.stars) ? `<span class="hot-stars">★ ${compact(pkg.stars)}</span>` : '';
+    const stars = numeric(pkg.stars) ? `<span class="hot-stars">${eco === 'hf' ? '♥' : '★'} ${compact(pkg.stars)}</span>` : '';
     return `<li class="hot-item">
       <div class="hot-item-header"><a class="hot-name" href="${pkgHref(eco, pkg.name)}">${esc(pkg.name)}</a>${stars}</div>
       <p class="hot-description">${esc(pkg.description || '暫無描述')}</p>
@@ -165,7 +190,10 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
     const eco = isEco(pkg.eco) ? pkg.eco : fallbackEco;
     const label = ECO[eco]?.label || eco;
     const version = pkg.version ? `<span class="result-version">${esc(pkg.version)}</span>` : '';
-    const metric = numeric(pkg.stars)
+    // AI 模型：下載數比按讚數有意義，兩個都顯示
+    const metric = eco === 'hf'
+      ? `<span class="result-stat">↓ ${compact(pkg.downloads || 0)} 下載 · ♥ ${compact(pkg.stars || 0)}</span>`
+      : numeric(pkg.stars)
       ? `<span class="result-stat">★ ${compact(pkg.stars)}</span>`
       : numeric(pkg.downloads)
         ? `<span class="result-stat">↓ ${compact(pkg.downloads)} 下載</span>` : '';
@@ -214,7 +242,7 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
     const [title, intro] = HERO[area];
     // 照語言列的順序（常用的在前），其餘照原本的順序
     const order = (eco) => { const i = (PRIMARY[area] || []).indexOf(eco); return i < 0 ? 99 : i; };
-    const indexed = INDEXED.filter((eco) => areaOf(eco) === area).sort((a, b) => order(a) - order(b));
+    const indexed = [...INDEXED, ...TOP_EXTRA].filter((eco) => areaOf(eco) === area).sort((a, b) => order(a) - order(b));
     if (!indexed.length) {
       // 這個領域還沒有收錄任何來源（AI 模型在 2.2 加入）
       app.innerHTML = `<section class="hero"><h1>${esc(title)}</h1><p>${esc(intro)}</p></section>
@@ -223,10 +251,10 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
       return;
     }
     const tops = await Promise.all(indexed.map(async (eco) => {
-      try { return { eco, data: await api(`/api/top?eco=${eco}`) }; }
+      try { return { eco, data: await api(`/api/top?eco=${eco}${eco === 'hf' && currentTask ? `&task=${currentTask}` : ''}`) }; }
       catch (error) { return { eco, error: error.message }; }
     }));
-    const news = await Promise.all(indexed.map(async (eco) => {
+    const news = await Promise.all(indexed.filter((eco) => INDEXED.includes(eco)).map(async (eco) => {
       try { return { eco, data: await api(`/api/new?eco=${eco}&limit=8`) }; }
       catch (error) { return { eco, error: error.message }; }
     }));
@@ -236,11 +264,16 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
       return `<div class="hot-column">
         <h2>${esc(ECO[eco].label)} ${HOT[areaOf(eco)] || '熱門套件'}</h2>
         ${error ? `<p class="group-error" role="alert">${esc(error)}</p>` : hotList(packages, eco)}
-        <a class="see-all" href="#eco=${eco}">看全部 100 個 →</a>
+        <a class="see-all" href="${eco === 'hf' ? searchHash('', 'hf') : `#eco=${eco}`}">${eco === 'hf' ? '看更多 →' : '看全部 100 個 →'}</a>
       </div>`;
     }).join('');
     document.title = area === 'lib' ? 'rupm — 多語言套件搜尋' : `rupm — ${title}`;
-    app.innerHTML = `<section class="hero"><h1>${esc(title)}</h1><p>${esc(intro)}</p></section>
+    const publish = area === 'ai'
+      ? `<section class="section"><h2 class="section-title">下載模型</h2><div class="install-panel">
+        <p>需要先安裝 Hugging Face 的 CLI（<code>pip install -U huggingface_hub</code>）；要申請才能用的模型（例如 Llama），先在 Hugging Face 網站申請，再用 <code>hf auth login</code> 登入。rupm 不經手你的 token。</p>
+        <div class="code-block"><div class="code-heading"><span>Terminal</span>${copyButton(AI_CODE)}</div><pre>${esc(AI_CODE)}</pre></div></div></section>`
+      : '';
+    app.innerHTML = `<section class="hero"><h1>${esc(title)}</h1><p>${esc(intro)}</p></section>${publish}${area === 'ai' ? '' : `
       <section class="section"><h2 class="section-title">收錄你的專案</h2><div class="install-panel">
         <p>你的專案（Lean、C/C++、Cloudflare、React、Vue、HTML、iOS、Android、Verilog……）已經放在 GitHub 上？在 repo（或它的子資料夾）裡執行下面的指令就能收錄進 rupm。rupm 用你的 GitHub 身分確認你對那個 repo 有 push 權限；名稱重複時可以換名稱，或用 GitHub 位址當名稱（<code>--github</code>）。</p>
         <div class="code-block"><div class="code-heading"><span>Terminal</span>${copyButton(PUBLISH_CODE)}</div><pre>${esc(PUBLISH_CODE)}</pre></div>
@@ -249,19 +282,19 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
       <section class="section"><h2 class="section-title">安裝 rupm CLI</h2><div class="install-panel">
         <p>安裝後即可跨語言搜尋與安裝套件：</p>
         <div class="code-block"><div class="code-heading"><span>Terminal</span>${copyButton(INSTALL_CODE)}</div><pre>${esc(INSTALL_CODE)}</pre></div>
-      </div></section>
+      </div></section>`}
       <section class="section hot-grid">${columns}</section>
-      <section class="section"><h2 class="section-title">新上架</h2><p class="muted">最近用 rupm publish 收錄、或 rupm 監控 GitHub 時自動發現的套件</p>
+      ${news.length ? `<section class="section"><h2 class="section-title">新上架</h2><p class="muted">最近用 rupm publish 收錄、或 rupm 監控 GitHub 時自動發現的套件</p>
         <div class="hot-grid">${news.map(({ eco, data, error }) => `<div class="hot-column"><h2>${esc(ECO[eco].label)}</h2>${error ? `<p class="group-error">${esc(error)}</p>` : hotList(Array.isArray(data?.results) ? data.results : [], eco)}</div>`).join('')}</div>
-      </section>`;
+      </section>` : ''}`;
   }
   async function renderHot(eco, token) {
     app.innerHTML = '<div class="loading" role="status">搜尋中…</div>';
     try {
-      const data = await api(`/api/top?eco=${eco}`);
+      const data = await api(`/api/top?eco=${eco}${eco === 'hf' && currentTask ? `&task=${currentTask}` : ''}`);
       if (token !== renderToken) return;
       const packages = Array.isArray(data.results) ? data.results.slice(0, 100) : [];
-      app.innerHTML = `<section class="section hot-page"><div class="hot-page-header"><h1 class="section-title">${esc(ECO[eco].label)} ${HOT[areaOf(eco)] || '熱門套件'}</h1><span class="result-count">共 ${packages.length} 個</span></div>${hotList(packages, eco, true)}</section>`;
+      app.innerHTML = `<section class="section hot-page"><div class="hot-page-header"><h1 class="section-title">${esc(ECO[eco].label)} ${HOT[areaOf(eco)] || '熱門套件'}${eco === 'hf' && currentTask ? ` · ${esc(TASK_LABEL[currentTask])}` : ''}</h1><span class="result-count">共 ${packages.length} 個</span></div>${hotList(packages, eco, true)}</section>`;
     } catch (error) {
       if (token === renderToken) app.innerHTML = errorHtml('無法載入熱門套件', error.message, '#eco=all');
     }
@@ -269,14 +302,14 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
   async function renderSearch(query, eco, scope, token) {
     app.innerHTML = '<div class="loading" role="status">搜尋中…</div>';
     try {
-      const data = await api(`/api/search?q=${encodeURIComponent(query)}&eco=${eco}&limit=20${scope === 'all' ? '' : `&in=${scope}`}${eco === 'all' ? `&area=${currentArea}` : ''}`);
+      const data = await api(`/api/search?q=${encodeURIComponent(query)}&eco=${eco}&limit=20${scope === 'all' ? '' : `&in=${scope}`}${eco === 'all' ? `&area=${currentArea}` : ''}${currentArea === 'ai' && currentTask ? `&task=${currentTask}` : ''}`);
       if (token !== renderToken) return;
       const all = Array.isArray(data.results) ? data.results : [];
       // 全部語言一起搜時，只顯示有結果（或出錯）的語言
       const groups = all.length > 1 ? all.filter((g) => g.error || (g.results || []).length) : all;
       const total = groups.reduce((sum, group) => sum + (Array.isArray(group.results) ? group.results.length : 0), 0);
       const empty = total ? '' : '<div class="empty-state"><h2>找不到符合的套件</h2><p>請試著使用其他關鍵字或切換語言。</p></div>';
-      app.innerHTML = `<section class="search-page"><div class="results-heading"><h1>搜尋結果</h1><span>「${esc(query)}」${eco === 'all' ? ` · ${esc(AREA_LABEL[currentArea])}` : ''}${scope === 'all' ? '' : ` · ${esc(SCOPES[scope])}`}</span></div>${groups.map(resultGroup).join('')}${empty}</section>`;
+      app.innerHTML = `<section class="search-page"><div class="results-heading"><h1>搜尋結果</h1><span>「${esc(query)}」${eco === 'all' ? ` · ${esc(AREA_LABEL[currentArea])}` : ''}${scope === 'all' ? '' : ` · ${esc(SCOPES[scope])}`}${currentArea === 'ai' && currentTask ? ` · ${esc(TASK_LABEL[currentTask])}` : ''}</span></div>${groups.map(resultGroup).join('')}${empty}</section>`;
     } catch (error) {
       if (token === renderToken) app.innerHTML = errorHtml('搜尋失敗', error.message, searchHash(query, eco, scope));
     }
@@ -365,20 +398,25 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
         <header class="detail-header"><div class="detail-title-row"><h1>${esc(pkg.name)}</h1><span class="tag tag-${eco}">${esc(label)}</span>${userBadge(pkg)}</div><p class="detail-description">${esc(pkg.description || '暫無描述')}</p></header>
         <div class="detail-grid"><section class="detail-panel"><h2>套件資訊</h2><table class="info-table"><tbody>
           <tr><th scope="row">版本</th><td>${esc(pkg.version || '—')}</td></tr>
-          <tr><th scope="row">星數</th><td>${numeric(pkg.stars) ? `★ ${exact(pkg.stars)}` : '—'}</td></tr>
+          ${eco === 'hf' ? `<tr><th scope="row">任務</th><td>${esc(TASK_LABEL[pkg.task] || pkg.task || '—')}${pkg.task ? ` <code>${esc(pkg.task)}</code>` : ''}</td></tr>
+          <tr><th scope="row">函式庫</th><td>${esc(pkg.library || '—')}</td></tr>
+          <tr><th scope="row">參數量</th><td>${numeric(pkg.params) ? compact(pkg.params) : '—'}</td></tr>
+          <tr><th scope="row">大小</th><td>${bytes(pkg.size)}${numeric(pkg.files) ? `（${exact(pkg.files)} 個檔案）` : ''}</td></tr>
+          <tr><th scope="row">需要申請</th><td>${pkg.gated ? '<span class="warn">是：先在 Hugging Face 網站申請使用權限，再用 hf auth login 登入</span>' : '不需要'}</td></tr>` : ''}
+          <tr><th scope="row">${eco === 'hf' ? '按讚' : '星數'}</th><td>${numeric(pkg.stars) ? `${eco === 'hf' ? '♥' : '★'} ${exact(pkg.stars)}` : '—'}</td></tr>
           <tr><th scope="row">下載數</th><td>${numeric(pkg.downloads) ? exact(pkg.downloads) : '—'}</td></tr>
           ${pkg.installs ? `<tr><th scope="row">rupm 安裝</th><td>${exact(pkg.installs.total)} 次（近 30 天 ${exact(pkg.installs.last30)} 次）</td></tr>` : ''}
           <tr><th scope="row">授權</th><td>${pkg.license && pkg.license !== 'NOASSERTION' ? esc(pkg.license) : (INDEXED.includes(eco) ? '<span class="warn">沒有標示授權，使用前請確認</span>' : '—')}</td></tr>
           ${pkg.build ? `<tr><th scope="row">建置驗證</th><td>${pkg.build.ok ? '<span class="ok">✓ 建置通過</span>' : '<span class="warn">✗ 建置失敗</span>'}（${esc(pkg.build.rev)}${pkg.build.toolchain ? `、${esc(pkg.build.toolchain.split(':').pop())}` : ''}，${esc((pkg.build.at || '').slice(0, 10))}）<a href="/api/builds?eco=${esc(eco)}&name=${encodeURIComponent(pkg.name)}&limit=5" target="_blank" rel="noopener">紀錄</a></td></tr>` : ''}
           <tr><th scope="row">最後更新</th><td>${esc(pkg.updated || '—')}</td></tr>
-          <tr><th scope="row">GitHub</th><td>${github ? externalLink(pkg.source || github, pkg.path ? `${pkg.repo}/${pkg.path}` : (pkg.repo || github)) : '—'}</td></tr>
+          ${eco === 'hf' ? '' : `<tr><th scope="row">GitHub</th><td>${github ? externalLink(pkg.source || github, pkg.path ? `${pkg.repo}/${pkg.path}` : (pkg.repo || github)) : '—'}</td></tr>`}
           <tr><th scope="row">首頁</th><td>${externalLink(pkg.homepage, pkg.homepage)}</td></tr>
           <tr><th scope="row">Registry</th><td>${externalLink(pkg.url, pkg.url)}</td></tr>
-          <tr><th scope="row">Topics</th><td>${topicHtml}</td></tr>
+          ${eco === 'hf' ? '' : `<tr><th scope="row">Topics</th><td>${topicHtml}</td></tr>`}
         </tbody></table></section>
         <section class="detail-panel"><h2>安裝</h2>
           <div class="code-block"><div class="code-heading"><span>rupm 安裝指令</span>${copyButton(command)}</div><pre>${esc(command)}</pre></div>
-          <div class="code-block manual-code"><div class="code-heading"><span>${eco === 'app' ? '或手動下載部署' : areaOf(eco) === 'app' ? '或手動下載' : `或手動加到 ${esc(manifest)}`}</span>${copyButton(snippet)}</div><pre>${esc(snippet)}</pre></div>
+          <div class="code-block manual-code"><div class="code-heading"><span>${eco === 'app' ? '或手動下載部署' : areaOf(eco) === 'app' ? '或手動下載' : eco === 'hf' ? '或直接用 hf 下載' : `或手動加到 ${esc(manifest)}`}</span>${copyButton(snippet)}</div><pre>${esc(snippet)}</pre></div>
         </section></div>${areaOf(eco) === 'app' ? `<section class="detail-panel app-preview" id="app-preview">${pkg.homepage ? `<p>線上示範：${externalLink(pkg.homepage, pkg.homepage)}</p>` : ''}</section>` : ''}${eco === 'lean' ? '<section class="detail-panel lean-versions" id="lean-versions"><h2>Lean 版本相容</h2><p class="muted">讀取各版本的 lean-toolchain…</p></section>' : ''}${notice}${INDEXED.includes(eco) ? trustPanel(eco, pkg) : ''}<a class="back-link" href="${esc(lastReturnHash)}">← 回到搜尋</a>
       </article>`;
       if (eco === 'lean') renderLeanVersions(pkg.name, token);
@@ -408,7 +446,8 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
     const eco = isEco(requestedEco) ? requestedEco : 'all';
     const scope = Object.prototype.hasOwnProperty.call(SCOPES, params.get('in')) ? params.get('in') : 'all';
     const area = eco !== 'all' ? areaOf(eco) : (AREA_LABEL[params.get('area')] ? params.get('area') : 'lib');
-    return { type: q ? 'search' : 'list', q, eco, scope, area };
+    const task = area === 'ai' && TASK_LABEL[params.get('task')] ? params.get('task') : '';
+    return { type: q ? 'search' : 'list', q, eco, scope, area, task };
   }
   function updateTabs() {
     if (areaSelect) areaSelect.value = currentArea;
@@ -427,6 +466,12 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
     if (state.area !== currentArea) {
       currentArea = state.area;
       buildMoreMenu();
+    }
+    if (state.type === 'search' || state.type === 'list') currentTask = state.task || '';
+    if (taskSelect) {
+      taskSelect.hidden = currentArea !== 'ai';
+      taskSelect.value = currentTask;
+      taskSelect.classList.toggle('active', !!currentTask);
     }
     if (state.type === 'pkg') {
       currentEco = state.eco;
@@ -448,7 +493,7 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
       currentScope = state.scope;
       if (scopeSelect) scopeSelect.value = currentScope;
       renderSearch(state.q, state.eco, state.scope, token);
-    } else if (INDEXED.includes(state.eco)) {
+    } else if (INDEXED.includes(state.eco) || TOP_EXTRA.includes(state.eco)) {
       input.value = '';
       renderHot(state.eco, token);
     } else {
@@ -463,8 +508,9 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
   }
   function searchHash(query, eco, scope = 'all') {
     const area = eco === 'all' && currentArea !== 'lib' ? `&area=${currentArea}` : '';
-    if (!query) return eco === 'all' && area ? `#${area.slice(1)}` : `#eco=${eco}`;
-    return `#q=${encodeURIComponent(query)}&eco=${eco}${area}${scope === 'all' ? '' : `&in=${scope}`}`;
+    const task = currentArea === 'ai' && currentTask ? `&task=${currentTask}` : '';
+    if (!query) return eco === 'all' && area ? `#${area.slice(1)}${task}` : `#eco=${eco}${task}`;
+    return `#q=${encodeURIComponent(query)}&eco=${eco}${area}${scope === 'all' ? '' : `&in=${scope}`}${task}`;
   }
   async function copyText(text) {
     try {
@@ -505,6 +551,11 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
     currentEco = 'all';
     buildMoreMenu();
     go(searchHash(input.value.trim(), 'all', currentScope));
+  });
+  if (taskSelect) taskSelect.addEventListener('change', () => {
+    clearTimeout(debounceTimer);
+    currentTask = taskSelect.value;
+    go(searchHash(input.value.trim(), currentEco, currentScope));
   });
   if (scopeSelect) scopeSelect.addEventListener('change', () => {
     currentScope = scopeSelect.value;

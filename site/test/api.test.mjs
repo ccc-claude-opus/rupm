@@ -11,10 +11,10 @@ const get = async (path) => {
   return { status: res.status, body: await res.json() };
 };
 
-test('ecosystems：內建的六種語言加上描述檔的語言', async () => {
+test('ecosystems：內建的七種語言加上描述檔的語言', async () => {
   const { status, body } = await get('/api/ecosystems');
   assert.equal(status, 200);
-  assert.deepEqual(body.map((e) => e.id), ['lean', 'cpp', 'rust', 'npm', 'pip', 'app', 'android', 'csharp', 'dart', 'deno', 'gleam', 'go', 'html', 'ios', 'julia', 'php', 'r', 'react', 'ruby', 'verilog', 'veryl', 'vue', 'zig']);
+  assert.deepEqual(body.map((e) => e.id), ['lean', 'cpp', 'rust', 'npm', 'pip', 'app', 'hf', 'android', 'csharp', 'dart', 'deno', 'gleam', 'go', 'html', 'ios', 'julia', 'php', 'r', 'react', 'ruby', 'verilog', 'veryl', 'vue', 'zig']);
   assert.ok(body.every((e) => e.category), '每個語言都有類別');
   assert.deepEqual(body.filter((e) => e.indexed).map((e) => e.id), ['lean', 'cpp', 'app', 'android', 'html', 'ios', 'react', 'verilog', 'veryl', 'vue', 'zig']);
 });
@@ -24,7 +24,9 @@ test('領域 area：ecosystems 帶 area、可過濾；search 的 eco=all 只搜�
   assert.ok(all.every((e) => ['lib', 'app', 'hw', 'ai'].includes(e.area)), '每個語言都有領域');
   assert.equal(all.find((e) => e.id === 'app').area, 'app');
   assert.deepEqual((await get('/api/ecosystems?area=hw')).body.map((e) => e.id), ['verilog', 'veryl']);
-  assert.deepEqual((await get('/api/ecosystems?area=ai')).body, []);
+  assert.deepEqual((await get('/api/ecosystems?area=ai')).body.map((e) => e.id), ['hf']);
+  assert.equal((await get('/api/search?q=x&eco=hf&task=nope')).status, 400, '不認得的任務');
+  assert.ok((await get('/api/tasks')).body.includes('text-generation'));
   assert.equal((await get('/api/ecosystems?area=x')).status, 400);
   const ecos = async (q) => (await get(`/api/search?q=json${q}`)).body.results.map((g) => g.eco);
   const lib = await ecos('&area=lib');

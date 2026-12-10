@@ -6,6 +6,7 @@ mod langs;
 mod sync;
 mod template;
 mod git;
+mod hf;
 mod lean;
 mod lock;
 mod manifest;
@@ -19,14 +20,15 @@ use std::path::Path;
 use std::process::{Command, ExitCode};
 use std::{env, fs};
 
-const ECOS: [&str; 6] = ["lean", "cpp", "rust", "npm", "pip", "app"];
+const ECOS: [&str; 7] = ["lean", "cpp", "rust", "npm", "pip", "app", "hf"];
 
-const HELP: &str = "rupm — 軟體套件、應用、硬體專案與 AI 模型的管理器（Lean、C/C++、Zig；Cloudflare 應用；Verilog、Veryl；Rust、npm、pip、Go、Ruby 等轉接各自的工具）
+const HELP: &str = "rupm — 軟體套件、應用、硬體專案與 AI 模型的管理器（Lean、C/C++、Zig；Cloudflare、React、iOS 等應用；Verilog、Veryl；Hugging Face 模型；Rust、npm、pip、Go、Ruby 等轉接各自的工具）
 
 用法：
-  rupm search <關鍵字> [-e 語言] [-n 筆數] [--in name|desc] [--area app|hw|ai|all]
+  rupm search <關鍵字> [-e 語言] [-n 筆數] [--in name|desc] [--area app|hw|ai|all] [--task 任務]
                                             搜尋（預設搜軟體套件的全部語言，每種 10 筆；--in name 只搜名稱、desc 只搜說明；
-                                            --area app 應用、hw 硬體專案、ai AI 模型、all 全部領域）
+                                            --area app 應用、hw 硬體專案、ai AI 模型、all 全部領域；
+                                            --task 只看某個任務的 AI 模型，例如 text-generation、text-to-image）
   rupm info <套件>                          套件的詳細資料與安裝方式
   rupm install <套件>[@版本]... [--no-sync] 安裝（寫進專案的 manifest 與 rupm.lock，再呼叫 lake / conan / cargo / npm / pip）
   rupm install                              照 rupm.lock 安裝（clone 專案後用這個，版本跟 lock 一樣）
@@ -68,6 +70,10 @@ Cloudflare 應用（Cloudflare Workers / rucloud）：
   rupm install https://github.com/ccc-claude-opus/rucloud/tree/main/apps/friendbook
   rupm remove app:friendbook                rucloud delete（--purge 連資料一起刪）
   rupm update app:friendbook                下載新版、重新部署（D1、KV、R2 的資料保留）
+  rupm search qwen --area ai                搜尋 Hugging Face 的模型（--task text-generation 只看文字生成）
+  rupm install hf:Qwen/Qwen3-0.6B           hf download 到 Hugging Face 快取，rupm.lock 記下 commit
+                                            （--to models/qwen 改放進專案的資料夾；@分支或 commit 指定版本）
+  rupm update hf:Qwen/Qwen3-0.6B            分支有新的 commit 就重新下載
     安裝時自動準備資源：schema.sql 轉成 D1 migrations；.dev.vars.example 列出的 secrets 逐一詢問
     （或用環境變數 RUPM_SECRET_<名稱>）
     --to <資料夾>      下載到哪裡（預設 ./<名稱>）
@@ -82,10 +88,11 @@ Cloudflare 應用（Cloudflare Workers / rucloud）：
   mathlib                                                      依目前目錄的專案判斷語言
   github:owner/repo 或 https://github.com/owner/repo            不在索引裡的 GitHub 套件（Lean / C/C++）
   app:owner/repo/子資料夾 或 https://github.com/o/r/tree/分支/子資料夾   不在索引裡的 Cloudflare 應用
+  hf:owner/模型                                                Hugging Face 的模型
 
 語言：lean（lakefile.toml / lakefile.lean）、cpp（conanfile.txt 或 cmake/rupm-deps.cmake）、
       rust（cargo add）、npm（npm install）、pip（pip install，有 requirements.txt 會一併寫入）、
-      app（Cloudflare Workers / rucloud 應用）
+      app（Cloudflare Workers / rucloud 應用）、hf（Hugging Face 模型，需要 hf：pip install -U huggingface_hub）
 
 --no-sync    只改 manifest，不執行 lake update / conan install
 環境變數 RUPM_REGISTRY：rupm 索引網站（預設 https://rupm.rucloud.cc）
@@ -120,7 +127,7 @@ fn run(args: &[String]) -> Result<(), String> {
         for a in rest {
             if skip {
                 skip = false;
-            } else if matches!(a.as_str(), "-e" | "--eco" | "-n" | "--limit" | "--to" | "--app" | "--admin" | "--name" | "--path" | "--branch" | "--repo" | "--token" | "--toolchain" | "--in" | "--area") {
+            } else if matches!(a.as_str(), "-e" | "--eco" | "-n" | "--limit" | "--to" | "--app" | "--admin" | "--name" | "--path" | "--branch" | "--repo" | "--token" | "--toolchain" | "--in" | "--area" | "--task") {
                 skip = true;
             } else if !a.starts_with("--") {
                 v.push(a);
@@ -156,7 +163,9 @@ fn run(args: &[String]) -> Result<(), String> {
             if !matches!(scope.as_str(), "all" | "name" | "desc") {
                 return Err(format!("--in 只能是 all（名稱與說明）、name（只搜名稱）或 desc（只搜說明），收到 {scope}"));
             }
-            let area = opt("--area", "--area").unwrap_or_else(|| "lib".into());
+            let task = opt("--task", "--task").unwrap_or_default();
+            // --task 只對 AI 模型有意義：沒指定領域就搜 AI 模型
+            let area = opt("--area", "--area").unwrap_or_else(|| if task.is_empty() { "lib".into() } else { "ai".into() });
             if area != "all" && !AREAS.iter().any(|(a, _)| *a == area) {
                 return Err(format!("--area 只能是 all、lib（軟體套件）、app（應用）、hw（硬體專案）或 ai（AI 模型），收到 {area}"));
             }
@@ -172,10 +181,10 @@ fn run(args: &[String]) -> Result<(), String> {
                     .collect(),
             };
             if ecos.is_empty() {
-                println!("這個領域還沒有可以搜尋的來源（AI 模型在 2.2 加入）");
+                println!("這個領域還沒有可以搜尋的來源");
                 return Ok(());
             }
-            cmd_search(&q, &ecos, limit, &scope)
+            cmd_search(&q, &ecos, limit, &scope, &task)
         }
         "info" | "show" => {
             let p = positional.first().ok_or("用法：rupm info <套件>")?;
@@ -270,6 +279,7 @@ pub(crate) fn check_eco(e: &str) -> Result<String, String> {
         "node" | "js" => "npm",
         "python" | "py" | "pypi" => "pip",
         "apps" | "worker" | "workers" | "cloudflare" | "cf" | "rucloud" | "wrangler" => "app",
+        "huggingface" | "hugging-face" | "model" | "models" | "ai" => "hf",
         e => e,
     };
     if ECOS.contains(&e) {
@@ -289,6 +299,7 @@ pub(crate) const AREAS: [(&str, &str); 4] = [("lib", "軟體套件"), ("app", "�
 pub(crate) fn eco_area(eco: &str) -> &'static str {
     match eco {
         "app" => "app",
+        "hf" => "ai",
         e => match langs::get(e).map(|l| l.area().to_string()).as_deref() {
             Some("app") => "app",
             Some("hw") => "hw",
@@ -406,13 +417,13 @@ fn cut(s: &str, n: usize) -> String {
     if s.chars().count() > n { s.chars().take(n - 1).collect::<String>() + "…" } else { s.to_string() }
 }
 
-fn cmd_search(q: &str, ecos: &[String], limit: usize, scope: &str) -> Result<(), String> {
+fn cmd_search(q: &str, ecos: &[String], limit: usize, scope: &str, task: &str) -> Result<(), String> {
     // 各語言平行查
     let handles: Vec<_> = ecos
         .iter()
         .map(|e| {
-            let (e, q, scope) = (e.clone(), q.to_string(), scope.to_string());
-            std::thread::spawn(move || (e.clone(), net::search(&e, &q, limit, &scope)))
+            let (e, q, scope, task) = (e.clone(), q.to_string(), scope.to_string(), task.to_string());
+            std::thread::spawn(move || (e.clone(), net::search(&e, &q, limit, &scope, &task)))
         })
         .collect();
     let mut total = 0;
@@ -426,11 +437,13 @@ fn cmd_search(q: &str, ecos: &[String], limit: usize, scope: &str) -> Result<(),
                 for h in hits {
                     total += 1;
                     let pop = match (h.stars, h.downloads) {
+                        // AI 模型：下載數比按讚數有意義
+                        (_, Some(d)) if h.eco == "hf" => format!("↓{}", human(d)),
                         (Some(s), _) => format!("★{}", human(s)),
                         (_, Some(d)) => format!("↓{}", human(d)),
                         _ => String::new(),
                     };
-                    let ver = if h.version.is_empty() { String::new() } else { format!(" {}", h.version) };
+                    let ver = if h.version.is_empty() || h.eco == "hf" { String::new() } else { format!(" {}", h.version) };
                     println!("  {:<32} {:>7}  {}", format!("{}:{}{ver}", h.eco, h.name), pop, cut(&h.description, 60));
                 }
             }
@@ -507,7 +520,7 @@ fn github_pkg(eco: &str, full: &str) -> Result<Value, String> {
 fn cmd_info(spec: &Spec) -> Result<(), String> {
     let p = fetch_pkg(spec)?;
     let s = |k: &str| p[k].as_str().unwrap_or("").to_string();
-    println!("\x1b[1m{}:{}\x1b[0m {}", spec.eco, s("name"), s("version"));
+    println!("\x1b[1m{}:{}\x1b[0m {}", spec.eco, s("name"), if spec.eco == "hf" { String::new() } else { s("version") });
     if !s("description").is_empty() {
         println!("{}", s("description"));
     }
@@ -516,7 +529,16 @@ fn cmd_info(spec: &Spec) -> Result<(), String> {
             println!("  {k}：{v}");
         }
     };
-    row("星數", p["stars"].as_u64().map(human).unwrap_or_default());
+    if spec.eco == "hf" {
+        row("任務", s("task"));
+        row("函式庫", s("library"));
+        row("參數量", p["params"].as_u64().map(human).unwrap_or_default());
+        row("大小", p["size"].as_u64().map(|n| if n >= 1_000_000_000 { format!("{:.1} GB", n as f64 / 1e9) } else { format!("{:.1} MB", n as f64 / 1e6) }).unwrap_or_default());
+        if p["gated"].as_str().is_some() || p["gated"] == Value::Bool(true) {
+            row("需要申請", format!("是：先在 {} 申請，再 hf auth login", s("url")));
+        }
+    }
+    row(if spec.eco == "hf" { "按讚" } else { "星數" }, p["stars"].as_u64().map(human).unwrap_or_default());
     row("下載數", p["downloads"].as_u64().map(human).unwrap_or_default());
     row("授權", s("license"));
     row("GitHub", if !s("source").is_empty() { s("source") } else if s("repo").is_empty() { String::new() } else { format!("https://github.com/{}", s("repo")) });
@@ -528,7 +550,7 @@ fn cmd_info(spec: &Spec) -> Result<(), String> {
         println!("  （Reservoir 沒有收錄，用 GitHub 的 git 位址）");
     }
     if !s("snippet").is_empty() {
-        let manual = if spec.eco == "app" { "或手動下載部署".to_string() } else { format!("或手動加到 {}", s("manifest")) };
+        let manual = if spec.eco == "app" { "或手動下載部署".to_string() } else if spec.eco == "hf" { "或直接用 hf 下載".to_string() } else { format!("或手動加到 {}", s("manifest")) };
         println!("\n安裝：rupm install {}:{}\n{manual}：\n{}", spec.eco, s("name"), indent(&s("snippet")));
     }
     Ok(())
@@ -580,6 +602,7 @@ pub(crate) fn cmd_install(spec: &Spec, opts: &app::AppOpts) -> Result<(), String
     let sync = opts.sync;
     match spec.eco.as_str() {
         "app" => app::install(&fetch_pkg(spec)?, opts, spec.version.as_deref(), None),
+        "hf" => hf::install(&spec.name, spec.version.as_deref(), opts.to.as_deref(), sync),
         "rust" => tool("cargo", &["add", &with_version(&spec.name, spec.version.as_deref(), "@")]),
         "npm" => tool("npm", &["install", &with_version(&spec.name, spec.version.as_deref(), "@")]),
         "pip" => {
@@ -620,6 +643,9 @@ fn with_version(name: &str, v: Option<&str>, sep: &str) -> String {
 }
 
 fn cmd_remove(spec: &Spec, opts: &app::AppOpts) -> Result<(), String> {
+    if spec.eco == "hf" {
+        return hf::remove(&spec.name);
+    }
     cmd_remove_manifest(spec, opts)?;
     if indexed_eco(&spec.eco) {
         let name = spec.github.as_deref().or(spec.app.as_ref().map(|_| spec.name.as_str())).map(|f| f.trim_end_matches('/').rsplit('/').next().unwrap_or(f)).unwrap_or(&spec.name);
@@ -705,6 +731,15 @@ fn cmd_list() -> Result<(), String> {
         }
     }
     if let Some(l) = lock::Lock::load()? {
+        let models: Vec<_> = l.packages.iter().filter(|p| p.eco == "hf").collect();
+        if !models.is_empty() {
+            any = true;
+            println!("\x1b[1mhf\x1b[0m（rupm.lock，{} 個 Hugging Face 模型）", models.len());
+            for p in models {
+                let c = p.commit.as_deref().map(|c| &c[..12.min(c.len())]).unwrap_or("?");
+                println!("  {} @ {}（{c}）  {}", p.name, p.rev.as_deref().unwrap_or("main"), p.dir.as_deref().map(|d| format!("資料夾 {d}")).unwrap_or_else(|| "Hugging Face 快取".into()));
+            }
+        }
         let apps: Vec<_> = l.packages.iter().filter(|p| p.eco == "app").collect();
         if !apps.is_empty() {
             any = true;

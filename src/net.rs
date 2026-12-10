@@ -72,12 +72,12 @@ fn hit(eco: &str, v: &Value) -> Hit {
 }
 
 /// 搜尋。scope：all 名稱與說明、name 只搜名稱、desc 只搜說明（rupm 網站代查的由網站過濾；crates.io、npm、PyPI 在這裡過濾）
-pub fn search(eco: &str, q: &str, limit: usize, scope: &str) -> Result<Vec<Hit>, String> {
+pub fn search(eco: &str, q: &str, limit: usize, scope: &str, task: &str) -> Result<Vec<Hit>, String> {
     if scope == "all" || !matches!(eco, "rust" | "npm" | "pip") {
-        return search_all(eco, q, limit, scope);
+        return search_all(eco, q, limit, scope, task);
     }
     let terms: Vec<String> = q.to_lowercase().split([' ', ',']).filter(|t| !t.is_empty()).map(String::from).collect();
-    let hits = search_all(eco, q, (limit * 3).min(100), scope)?;
+    let hits = search_all(eco, q, (limit * 3).min(100), scope, task)?;
     Ok(hits.into_iter().filter(|h| in_scope(h, &terms, scope)).take(limit).collect())
 }
 
@@ -91,11 +91,14 @@ pub fn in_scope(h: &Hit, terms: &[String], scope: &str) -> bool {
     terms.iter().all(|t| field.contains(t.as_str()))
 }
 
-fn search_all(eco: &str, q: &str, limit: usize, scope: &str) -> Result<Vec<Hit>, String> {
+fn search_all(eco: &str, q: &str, limit: usize, scope: &str, task: &str) -> Result<Vec<Hit>, String> {
     match eco {
         // rupm 索引裡的語言，以及描述檔的語言（轉接的也由 rupm 網站代查）
         e if !matches!(e, "rust" | "npm" | "pip") => {
-            let scope_q = if scope == "all" { String::new() } else { format!("&in={scope}") };
+            let mut scope_q = if scope == "all" { String::new() } else { format!("&in={scope}") };
+            if !task.is_empty() && e == "hf" {
+                scope_q += &format!("&task={}", enc(task));
+            }
             let url = format!("{}/api/search?eco={eco}&q={}&limit={limit}{scope_q}", registry(), enc(q));
             let d = get_json(&url)?.unwrap_or(Value::Null);
             Ok(d["results"][0]["results"].as_array().map(|a| a.iter().map(|v| hit(eco, v)).collect()).unwrap_or_default())
