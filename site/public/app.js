@@ -72,6 +72,7 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
   }
   // 使用者用 rupm publish 收錄的套件
   function userBadge(pkg) {
+    if (pkg.origin === 'watch') return '<span class="tag tag-user" title="rupm 監控 GitHub 時自動發現並加入">自動發現</span>';
     return pkg.origin === 'user' ? `<span class="tag tag-user" title="由 ${esc(pkg.publisher)} 用 rupm publish 收錄">使用者收錄 · ${esc(pkg.publisher)}</span>` : '';
   }
   function resultCard(pkg, fallbackEco) {
@@ -188,6 +189,7 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
       let notice = '';
       if (eco === 'lean' && pkg.reservoir === false) notice = '<p class="detail-notice">這個套件 Reservoir 沒有收錄，rupm 直接用 GitHub 的 git 位址</p>';
       if (eco === 'app') notice = `<p class="detail-notice">Cloudflare 應用：${pkg.bindings && pkg.bindings.length ? `用到 ${esc(pkg.bindings.join('、'))}；` : ''}${pkg.path ? `在 repo 的 ${esc(pkg.path)} 資料夾；` : ''}rupm install 會下載並用 rucloud deploy 部署（加 --wrangler 改用 wrangler deploy 部署到 Cloudflare）</p>`;
+      if (pkg.origin === 'watch') notice += `<p class="detail-notice">rupm 監控 GitHub 時自動發現並加入（${esc((pkg.discovered || '').slice(0, 10))}）；專案維護者可以用 rupm publish 接手（改名稱、改說明），或 rupm unpublish 移除。</p>`;
       if (pkg.origin === 'user') notice += `<p class="detail-notice">由 GitHub 使用者 ${esc(pkg.publisher)} 用 rupm publish 收錄（${esc((pkg.published || '').slice(0, 10))}）；程式碼在 GitHub 上，rupm 只記錄位置。</p>`;
       if (eco === 'cpp' && pkg.conan === false) notice += '<p class="detail-notice">ConanCenter 沒有這個套件，rupm 用 CMake FetchContent 取得</p>';
       app.innerHTML = `<article class="detail-page">

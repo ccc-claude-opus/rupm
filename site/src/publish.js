@@ -7,7 +7,7 @@
 // （owner/repo 或 owner/repo/子資料夾）當名稱收錄。
 
 export const PUBLISHABLE = ['lean', 'cpp', 'app'];
-const NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+export const NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const BINDINGS = {
   d1_databases: 'D1', kv_namespaces: 'KV', r2_buckets: 'R2', durable_objects: 'Durable Objects', queues: 'Queues',
   ai: 'Workers AI', vectorize: 'Vectorize', assets: 'Assets', services: 'Service bindings',
@@ -107,7 +107,7 @@ function readmeSummary(text) {
 const cleanPath = (p) => String(p || '').trim().replace(/^\/+|\/+$/g, '');
 
 /** 讀 GitHub 上的專案，組成跟索引一樣格式的記錄（不含名稱檢查） */
-async function inspect(eco, repo, info, branch, path, ua) {
+export async function inspect(eco, repo, info, branch, path, ua) {
   const at = (f) => (path ? `${path}/${f}` : f);
   const base = {
     eco, repo: info.full_name, path, branch, description: (info.description || '').trim(), stars: info.stargazers_count || 0,
@@ -178,11 +178,12 @@ export async function publish(request, env, ua) {
   if (same && same.origin === 'index') {
     throw new HttpError(409, `${rec.repo}${path ? '/' + path : ''} 已經在 rupm 索引裡，名稱是 ${same.name}，不必再收錄`, { existing: same.name });
   }
-  if (same && same.name.toLowerCase() !== name.toLowerCase()) {
+  // rupm 監控自動加入的（origin = 'watch'）：維護者收錄時接手，也可以換名稱
+  if (same && same.origin !== 'watch' && same.name.toLowerCase() !== name.toLowerCase()) {
     throw new HttpError(409, `${rec.repo}${path ? '/' + path : ''} 已經用名稱 ${same.name} 收錄；要改名請先 rupm unpublish ${eco}:${same.name}`, { existing: same.name });
   }
   const taken = await db.prepare('SELECT name, repo, data FROM packages WHERE eco = ? AND lower(name) = lower(?)').bind(eco, name).first();
-  if (taken && !same) {
+  if (taken && !(same && same.name.toLowerCase() === taken.name.toLowerCase())) {
     const p = JSON.parse(taken.data).path || '';
     throw new HttpError(409, `名稱 ${eco}:${taken.name} 已經被 ${taken.repo}${p ? '/' + p : ''} 使用，請換一個名稱（--name），或用 GitHub 位址當名稱（--github，會收錄成 ${eco}:${path ? `${rec.repo}/${path}` : rec.repo}）`, {
       conflict: { name: taken.name, repo: taken.repo, path: p },
@@ -191,18 +192,29 @@ export async function publish(request, env, ua) {
   }
 
   const now = new Date().toISOString();
-  const prev = same ? await db.prepare('SELECT data FROM packages WHERE eco = ? AND name = ?').bind(eco, same.name).first() : null;
+  const prev = same && same.origin === 'user' ? await db.prepare('SELECT data FROM packages WHERE eco = ? AND name = ?').bind(eco, same.name).first() : null;
   const published = (prev && JSON.parse(prev.data).published) || now;
   const data = { ...rec, name, origin: 'user', publisher: login, published, refreshed: now };
+  if (same && same.origin === 'watch') await db.prepare('DELETE FROM packages WHERE eco = ? AND name = ?').bind(eco, same.name).run();
   await db.prepare('INSERT OR REPLACE INTO packages (eco, name, repo, description, stars, topics, data, origin, owner) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .bind(eco, name, rec.repo, rec.description || '', rec.stars || 0, (rec.topics || []).join(' '), JSON.stringify(data), 'user', login).run();
-  return { ok: true, updated: !!same, package: data };
+  return { ok: true, updated: !!same, ...(same && same.origin === 'watch' ? { claimed: same.name } : {}), package: data };
 }
 
 export async function unpublish(request, env, eco, name, ua) {
   bearer(request); // 先確認有登入，再看套件
   const row = await env.DB.prepare('SELECT name, repo, origin, owner FROM packages WHERE eco = ? AND lower(name) = lower(?)').bind(eco, name).first();
   if (!row) throw new HttpError(404, `找不到 ${eco}:${name}`);
+  if (row.origin === 'watch') {
+    // 監控自動加入的：對 repo 有 push 權限的人可以移除（移除後不會再自動加入）
+    const { info } = await who(request, row.repo, ua);
+    if (!canPush(info)) throw new HttpError(403, `${eco}:${row.name} 是 rupm 監控 GitHub 自動加入的，只有 ${row.repo} 的維護者能移除`);
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM packages WHERE eco = ? AND name = ?').bind(eco, row.name),
+      env.DB.prepare("INSERT OR REPLACE INTO watch_seen (eco, repo, checked, result) VALUES (?, ?, '9999-12-31T00:00:00.000Z', 'removed by maintainer')").bind(eco, row.repo),
+    ]);
+    return { ok: true, removed: `${eco}:${row.name}` };
+  }
   if (row.origin !== 'user') throw new HttpError(403, `${eco}:${row.name} 是 rupm 自動索引的套件，不能 unpublish`);
   const { login, info } = await who(request, row.repo, ua);
   if (login.toLowerCase() !== String(row.owner || '').toLowerCase() && !canPush(info)) {

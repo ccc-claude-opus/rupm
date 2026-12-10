@@ -5,11 +5,13 @@
 //   GET /api/pkg/:eco/:name         單一套件的詳細資料與安裝方式
 //   POST /api/publish、DELETE /api/publish/:eco/:name、GET /api/whoami
 //                                   使用者收錄自己在 GitHub 上的專案（見 publish.js）
+//   GET /api/watch                  監控 GitHub 自動加入索引的狀態（見 watch.js）
 //   其他                             靜態檔案（public/，由 Assets 提供）
 // Lean、C/C++ 與 Cloudflare 應用（Cloudflare Workers / rucloud）的索引存在 D1（資料來自 public/data/*.json，第一次請求時灌入，版本變了就重灌）；
 // Rust / npm / pip 已有完整的套件管理器，直接轉接 crates.io、npm registry、PyPI 的官方 API。
 
 import { publish, unpublish, whoami, HttpError } from './publish.js';
+import { watch, watchStatus } from './watch.js';
 
 const ECOSYSTEMS = [
   { id: 'lean', label: 'Lean', tool: 'lake', manifest: 'lakefile.toml', source: 'rupm 索引（Reservoir + GitHub）' },
@@ -29,6 +31,16 @@ const json = (data, status = 200) =>
   });
 
 export default {
+  // 定時監控 GitHub（wrangler.jsonc 的 triggers.crons），每次輪一種語言
+  async scheduled(event, env, ctx) {
+    if (env.WATCH === 'off') return;
+    ctx.waitUntil((async () => {
+      await ensureData(env);
+      const r = await watch(env, UA);
+      console.log(`rupm watch ${r.eco}：搜到 ${r.searched}、檢查 ${r.checked}、加入 ${r.added.length}${r.added.length ? '（' + r.added.join('、') + '）' : ''}${r.errors.length ? '；錯誤：' + r.errors.join('；') : ''}`);
+    })());
+  },
+
   async fetch(request, env) {
     const url = new URL(request.url);
     const path = url.pathname;
@@ -40,6 +52,7 @@ export default {
       const del = path.match(/^\/api\/publish\/([a-z]+)\/(.+)$/);
       if (del && request.method === 'DELETE') return json(await unpublish(request, env, del[1], decodeURIComponent(del[2]), UA));
       if (path === '/api/whoami' && request.method === 'GET') return json(await whoami(request, env, UA));
+      if (path === '/api/watch' && request.method === 'GET') return json(await watchStatus(env));
       if (request.method !== 'GET') return json({ error: 'method not allowed' }, 405);
       if (path === '/api/search') {
         const q = (url.searchParams.get('q') || '').trim();
@@ -83,6 +96,8 @@ async function ensureData(env) {
       data TEXT NOT NULL, PRIMARY KEY (eco, name))`),
     db.prepare('CREATE INDEX IF NOT EXISTS packages_stars ON packages (eco, stars DESC)'),
     db.prepare('CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)'),
+    db.prepare(`CREATE TABLE IF NOT EXISTS watch_seen (eco TEXT NOT NULL, repo TEXT NOT NULL, checked TEXT NOT NULL,
+      result TEXT NOT NULL, PRIMARY KEY (eco, repo))`),
   ]);
   // 使用者收錄（origin = 'user'）的欄位；舊的資料庫補上
   for (const col of ["origin TEXT NOT NULL DEFAULT 'index'", 'owner TEXT']) {
@@ -94,9 +109,12 @@ async function ensureData(env) {
     const doc = await res.json();
     const row = await db.prepare('SELECT value FROM meta WHERE key = ?').bind(`generated:${eco}`).first();
     if (row && row.value === doc.generated) continue;
-    // 只換自動索引的部分；名稱被使用者收錄的套件佔走的就跳過（INSERT OR IGNORE）
+    // 只換自動索引的部分；名稱被使用者收錄的套件佔走的就跳過（INSERT OR IGNORE）。
+    // 監控加入的（origin = 'watch'）如果新的索引也有，就讓給索引
     const stmts = [db.prepare("DELETE FROM packages WHERE eco = ? AND origin = 'index'").bind(eco)];
     for (const p of doc.packages) {
+      stmts.push(db.prepare("DELETE FROM packages WHERE eco = ? AND origin = 'watch' AND (lower(name) = lower(?) OR (lower(repo) = lower(?) AND coalesce(json_extract(data, '$.path'), '') = ?))")
+        .bind(eco, p.name, p.repo, p.path || ''));
       stmts.push(db.prepare('INSERT OR IGNORE INTO packages (eco, name, repo, description, stars, topics, data) VALUES (?, ?, ?, ?, ?, ?, ?)')
         .bind(eco, p.name, p.repo, p.description || '', p.stars || 0, (p.topics || []).join(' '), JSON.stringify(p)));
     }

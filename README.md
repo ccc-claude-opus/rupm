@@ -33,7 +33,10 @@ site/                         網站（標準 wrangler 專案）
   schema.sql                  D1 結構（Worker 也會自己 CREATE TABLE IF NOT EXISTS）
   public/                     網頁（index.html、app.js、style.css）
   public/data/{lean,cpp,app}.json   索引（scripts/build_index.py 產生，commit 進 repo）
+  src/publish.js              使用者收錄（rupm publish）
+  src/watch.js                監控 GitHub、自動加入索引（cron）
   test/api.test.mjs           網站 API 測試
+  test/watch.test.mjs         監控的單元測試（node:sqlite 模擬 D1，不連外網）
 data/extra.json               一定要收的 GitHub 套件 / 應用（不管星數、Reservoir 有沒有收錄）
 scripts/build_index.py        產生索引
 ```
@@ -127,6 +130,7 @@ rupm logout
 | `POST /api/publish` | 收錄：body `{eco, repo, path?, branch?, name? \| github: true}`，`Authorization: Bearer <GitHub token>`；名稱重複回 409（帶 `suggestion`） |
 | `DELETE /api/publish/<eco>/<name>` | 移除自己收錄的套件（收錄者或對 repo 有 push 權限的人） |
 | `GET /api/whoami` | token 對應的 GitHub 帳號與他收錄的套件 |
+| `GET /api/watch` | 監控 GitHub 的狀態：各語言最近一輪的結果、自動加入的套件數與最近 50 個 |
 | `GET /api/pkg/<eco>/<name>` | 單一套件；回應帶 `rupm`（安裝指令）、`manifest`、`snippet`（手動要加的內容） |
 
 ## 更新索引
@@ -143,11 +147,41 @@ python3 scripts/build_index.py            # 全部；也可以只做 lean / cpp 
 
 重新產生後 commit、重新部署即可：JSON 裡的 `generated` 時間變了，Worker 下一次請求就會把 D1 的資料換掉。
 
+## 監控 GitHub、自動加入索引
+
+除了上面手動產生的索引，網站本身每小時（`wrangler.jsonc` 的 `triggers.crons`）會搜尋 GitHub 上最近有更新的專案，確認結構後自動加入索引（`src/watch.js`）。三種語言輪流，每種每 3 小時一次：
+
+| 語言 | GitHub 搜尋 | 星數 | 加入的條件 |
+|---|---|---|---|
+| Lean | `language:Lean` | ≥ 3 | 根目錄有 `lakefile.toml` / `lakefile.lean`（名稱取 lakefile 的 package 名稱） |
+| C/C++ | `topic:cpp-library`、`topic:header-only`、`topic:c-library` | ≥ 30 | 根目錄有 `CMakeLists.txt`，名稱或說明不像教學 / 清單（用 CMake FetchContent 安裝） |
+| Cloudflare 應用 | `topic:cloudflare-workers`、`topic:cloudflare-worker`、`topic:rucloud` | ≥ 2 | 根目錄有 `wrangler.jsonc` / `.json` / `.toml` |
+
+都只看最近 30 天有 push、不是 fork、沒有封存的 repo。
+
+- 每輪最多檢查 10 個新的 repo（星數多的先），一輪的對外請求不超過 Cloudflare 免費方案的 50 個；沒輪到的下一輪再看。
+- 檢查過的記在 D1 的 `watch_seen`，不合格的 30 天後才再檢查；已經自動加入的，之後再搜到會更新星數與說明。
+- 預設名稱已經被用了，就用 `owner/repo` 當名稱。之後 `build_index.py` 產生的索引也收了同一個 repo，就以索引為準。
+- 網站上這些套件標著「自動發現」。專案維護者可以 `rupm publish` 接手（改名稱、改說明，變成使用者收錄），或 `rupm unpublish` 移除（之後不會再自動加入）。
+
+設定（`wrangler.jsonc` 的 `vars`，或 secrets）：
+
+| 名稱 | 預設 | 說明 |
+|---|---|---|
+| `GITHUB_TOKEN` | 無 | GitHub token（secret）。沒有也能跑，但搜尋 API 每分鐘只有 10 次 |
+| `WATCH` | | 設成 `off` 停用 |
+| `WATCH_MAX` | 10 | 每輪最多檢查幾個新 repo |
+| `WATCH_DAYS` | 30 | 只看最近幾天有 push 的 repo |
+| `WATCH_RECHECK_DAYS` | 30 | 不合格的 repo 幾天後再檢查 |
+
+本機手動跑一輪：`rucloud dev` 時 `curl 'localhost:8787/__scheduled?cron=23+*+*+*+*'`（`npx wrangler dev --test-scheduled` 也一樣），再看 `GET /api/watch`。
+
 ## 本機開發與測試
 
 ```bash
 cd site && rucloud dev . --d1-init DB=schema.sql   # http://localhost:8787（或 npx wrangler dev）
-cd site && node --test test/*.test.mjs             # API 測試（RUPM_URL 預設 http://localhost:8787）
+cd site && node --test test/*.test.mjs             # API 測試（RUPM_URL 預設 http://localhost:8787）與監控的單元測試
+cd site && node --test test/watch.test.mjs         # 只跑監控的單元測試（不用開網站、不連外網）
 cd site && RUPM_TEST_TOKEN=$(gh auth token) node --test test/*.test.mjs   # 加上收錄的測試（在 rupm repo 的 site/ 收錄再刪掉）
 cargo test                                         # CLI 測試（假的索引網站、本機 git repo、假的 rucloud，不連外網）
 ```
