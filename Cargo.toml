@@ -1,6 +1,6 @@
 [package]
 name = "rupm"
-version = "0.5.0"
+version = "0.6.0"
 edition = "2024"
 description = "Package manager for Lean (lake), C/C++ (conan / CMake FetchContent) and Cloudflare Workers / rucloud apps; delegates Rust, npm and pip to cargo, npm and pip"
 license = "MIT"

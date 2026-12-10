@@ -250,6 +250,7 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
           <tr><th scope="row">下載數</th><td>${numeric(pkg.downloads) ? exact(pkg.downloads) : '—'}</td></tr>
           ${pkg.installs ? `<tr><th scope="row">rupm 安裝</th><td>${exact(pkg.installs.total)} 次（近 30 天 ${exact(pkg.installs.last30)} 次）</td></tr>` : ''}
           <tr><th scope="row">授權</th><td>${pkg.license && pkg.license !== 'NOASSERTION' ? esc(pkg.license) : (INDEXED.includes(eco) ? '<span class="warn">沒有標示授權，使用前請確認</span>' : '—')}</td></tr>
+          ${pkg.build ? `<tr><th scope="row">建置驗證</th><td>${pkg.build.ok ? '<span class="ok">✓ 建置通過</span>' : '<span class="warn">✗ 建置失敗</span>'}（${esc(pkg.build.rev)}${pkg.build.toolchain ? `、${esc(pkg.build.toolchain.split(':').pop())}` : ''}，${esc((pkg.build.at || '').slice(0, 10))}）<a href="/api/builds?eco=${esc(eco)}&name=${encodeURIComponent(pkg.name)}&limit=5" target="_blank" rel="noopener">紀錄</a></td></tr>` : ''}
           <tr><th scope="row">最後更新</th><td>${esc(pkg.updated || '—')}</td></tr>
           <tr><th scope="row">GitHub</th><td>${github ? externalLink(pkg.source || github, pkg.path ? `${pkg.repo}/${pkg.path}` : (pkg.repo || github)) : '—'}</td></tr>
           <tr><th scope="row">首頁</th><td>${externalLink(pkg.homepage, pkg.homepage)}</td></tr>

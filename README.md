@@ -39,11 +39,15 @@ site/                         網站（標準 wrangler 專案）
   src/trust.js                搜尋排序、安裝次數、徽章、回報、名稱仿冒檢查
   test/watch.test.mjs         監控的單元測試（node:sqlite 模擬 D1，不連外網）
   test/trust.test.mjs         可信的索引的單元測試
+  src/webhook.js              GitHub App 的 webhook
+  src/builds.js               建置驗證的結果
+  test/webhook.test.mjs       webhook 與建置結果的單元測試
   test/d1.mjs                 測試用的 D1（node:sqlite）
 .github/workflows/            ci.yml（每次 push 跑測試）、release.yml（推 v* tag 時編譯各平台執行檔放到 GitHub Release）
 site/public/install.sh        一行安裝腳本（從 GitHub Release 下載）
 data/extra.json               一定要收的 GitHub 套件 / 應用（不管星數、Reservoir 有沒有收錄）
 scripts/build_index.py        產生索引
+scripts/verify.py             建置驗證（.github/workflows/verify.yml 每週執行）
 ```
 
 ## rupm CLI
@@ -176,6 +180,8 @@ rupm logout
 | `POST /api/stats/install` | CLI 安裝成功後回報 `{eco, name}`（匿名；同一個 IP 同一天同一個套件只算一次，IP 只存雜湊、兩天後刪除） |
 | `POST /api/report` | 回報問題套件 `{eco, name, reason}`；3 個不同的人回報就暫時隱藏 |
 | `GET /api/reports`、`DELETE /api/report/<eco>/<name>` | 管理者看回報、清除回報（`Authorization: Bearer <ADMIN_TOKEN>`，ADMIN_TOKEN 是 Worker 的 secret） |
+| `POST /api/github/webhook` | rupm GitHub App 的 webhook：安裝即收錄、push / release / tag 即更新（見 [doc/github-app.md](doc/github-app.md)） |
+| `POST /api/builds`、`GET /api/builds?eco=&name=` | 建置驗證的結果（`scripts/verify.py` 用 `VERIFY_TOKEN` 送來） |
 | `GET /badge/<eco>/<名稱>.svg` | README 用的徽章（套件名稱與 rupm 安裝次數） |
 | `GET /api/lean/versions/<名稱>` | Lean 套件各版本（tag，最多 15 個）的 `lean-toolchain` 與預設分支的 toolchain（快取一天） |
 | `GET /api/watch` | 監控 GitHub 的狀態：各語言最近一輪的結果、自動加入的套件數與最近 50 個 |
@@ -204,6 +210,16 @@ python3 scripts/build_index.py            # 全部；也可以只做 lean / cpp 
 - **回報**：套件頁的「回報」按鈕；3 個不同的人回報就暫時從搜尋與熱門隱藏，套件頁顯示警告，等管理者確認（`DELETE /api/report/...`）。
 - **授權**：沒有標示授權的套件在套件頁標示「使用前請確認」。
 - **漏洞**：`rupm audit` 用 [OSV.dev](https://osv.dev) 檢查 `Cargo.lock`、`package-lock.json`、`requirements.txt`（固定版本的）、`rupm.lock`（conan 的 reference，以及 git 依賴的 commit），有漏洞時結束碼不是 0，可以放進 CI。
+
+## GitHub App 與建置驗證
+
+- **GitHub App**：維護者把 rupm App 安裝到 repo，就自動收錄（安裝本身證明了維護者身分）；之後每次 push 到預設分支、發 release、建 tag，索引立刻更新。設定方式見 [doc/github-app.md](doc/github-app.md)。每小時的監控（下一節）變成補充，用來找還沒安裝 App 的專案。
+- **建置驗證**：`.github/workflows/verify.yml` 每週日用 `scripts/verify.py` 實際建置各語言前 15 名的最新穩定版（Lean：`lake build`；C/C++：`cmake` 建置；應用：`npm install`、`npm run build`、`wrangler deploy --dry-run`），結果送到網站。套件頁顯示「建置通過 / 失敗」與紀錄，搜尋排序也會算進去。
+
+```bash
+python3 scripts/verify.py --eco cpp --only fmt,stb      # 本機試跑，只印結果
+RUPM_VERIFY_TOKEN=... python3 scripts/verify.py --eco lean --top 15 --post
+```
 
 ## 監控 GitHub、自動加入索引
 

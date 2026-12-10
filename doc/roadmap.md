@@ -20,7 +20,7 @@ flowchart LR
   v03["0.3 ✓<br/>可重現的安裝<br/>rupm.lock"]
   v04["0.4 ✓<br/>Lean 版本相容性"]
   v05["0.5 ✓<br/>可信的索引<br/>搜尋、統計、安全"]
-  v06["0.6<br/>GitHub App<br/>建置驗證"]
+  v06["0.6 ✓<br/>GitHub App<br/>建置驗證"]
   v07["0.7<br/>Cloudflare 應用商店"]
   v08["0.8<br/>語言描述檔<br/>Veryl / Verilog / Zig"]
   v09["0.9<br/>跨語言專案<br/>rupm.toml"]
@@ -34,7 +34,7 @@ flowchart LR
 | 0.3 ✓ | 可重現的安裝 | `rupm.lock`、`outdated` / `update` / `tree` / `doctor`；預先編好的執行檔 |
 | 0.4 ✓ | Lean 版本相容性 | 索引記錄每個版本的 `lean-toolchain`；依專案的 toolchain 挑相容版本 |
 | 0.5 ✓ | 可信的索引 | 全文搜尋與排序、安裝次數、徽章、名稱仿冒檢查、回報、`rupm audit` |
-| 0.6 | GitHub App 與建置驗證 | webhook 即時更新取代輪詢；CI 實際建置，網站顯示通過與否 |
+| 0.6 ✓ | GitHub App 與建置驗證 | webhook 即時更新取代輪詢；CI 實際建置，網站顯示通過與否 |
 | 0.7 | Cloudflare 應用商店 | 安裝時自動建立 D1 / KV / secrets；`upgrade` 保留資料；網站一鍵安裝到 rucloud |
 | 0.8 | 語言描述檔與新語言 | 語言的處理改成資料描述；加入 Veryl、Verilog / SystemVerilog、Zig |
 | 0.9 | 跨語言專案與推廣 | `rupm.toml` 一份宣告各語言依賴、`rupm sync`；英文版網站與文件 |
@@ -111,19 +111,16 @@ flowchart LR
 
 **完成條件**：常見查詢（json、http、matrix、todo app…）前 5 名都是合理的結果；仿冒名稱的測試案例會被擋下。
 
-## 0.6：GitHub App 與建置驗證
+## 0.6：GitHub App 與建置驗證 ✓
 
 **目標**：索引即時更新，而且知道每個套件到底能不能建置。
 
-- [ ] rupm GitHub App：維護者安裝後，每次 push 或發新版（tag / release）就透過 webhook 即時更新索引；
-  安裝 App 本身就證明了維護者身分，不必再貼 token。
-- [ ] 監控 GitHub 的 cron 降為補充：只找還沒安裝 App 的專案。
-- [ ] 伺服器端設定 `GITHUB_TOKEN`，請求時帶 ETag 減少用量。
-- [ ] 建置驗證：用 GitHub Actions（或 rucloud 主機上的佇列）定期實際建置索引裡的套件：
-  - Lean：`lake build`（用套件自己的 toolchain）
-  - C/C++：`cmake -B build && cmake --build build`（FetchContent 的方式）
-  - 應用：`npm install`、`npm run build`（有的話），以及 `wrangler deploy --dry-run`
-- [ ] 網站顯示建置結果與時間（例如「Lean v4.x 建置通過」），搜尋排序也算進去。
+- [x] GitHub App 的 webhook（`/api/github/webhook`，HMAC 簽章驗證）：安裝到 repo 就自動收錄（判斷 Lean / C/C++ / 應用，名稱被佔或像熱門套件就用 owner/repo）；push 到預設分支、release、tag 就更新說明、星數並清掉 Lean 版本快取。
+- [x] 建立 App 的步驟與需要的 secrets：[doc/github-app.md](github-app.md)。App 本身要由網站管理者在 GitHub 上建立（還沒建立）。
+- [x] 每小時的監控保留，作為還沒安裝 App 的專案的補充；`GITHUB_TOKEN` 各處都會帶上。
+- [x] 建置驗證：`scripts/verify.py` + `.github/workflows/verify.yml`（每週、各語言前 15 名）：Lean `lake build`、C/C++ `cmake` 建置、應用 `npm install` / `build` / `wrangler deploy --dry-run`；結果用 `VERIFY_TOKEN` 送到 `/api/builds`。
+- [x] 網站套件頁顯示建置結果與紀錄；搜尋排序：建置通過 +5、失敗 −5。
+- 調整：ETag 條件請求沒有做（有快取與 token 後用量已經很低）；建置在 GitHub Actions 跑，不用 rucloud 主機（主機只有 1 GB 記憶體）。
 
 **完成條件**：在測試 repo 推一個新 tag，一分鐘內網站就看得到；索引前 100 名都有建置結果。
 

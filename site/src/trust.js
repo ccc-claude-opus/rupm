@@ -58,6 +58,7 @@ export function score(p, terms, installs30 = 0) {
   s += Math.log10((p.stars || 0) + 1) * 4;
   s += Math.log10(installs30 + 1) * 6;
   if (p.updated && p.updated >= daysAgo(365)) s += 2;
+  if (p.build) s += p.build.ok ? 5 : -5; // 建置驗證（scripts/verify.py）
   return s;
 }
 

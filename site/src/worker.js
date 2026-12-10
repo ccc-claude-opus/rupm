@@ -8,6 +8,8 @@
 //   GET /api/trending?eco=&limit=   近 30 天安裝最多的；GET /api/new?eco= 最近收錄 / 自動加入的
 //   POST /api/stats/install         CLI 安裝成功後回報（匿名，見 trust.js）
 //   POST /api/report                回報問題套件；GET /api/reports、DELETE /api/report/:eco/:name（管理者）
+//   POST /api/github/webhook        GitHub App 的 webhook：安裝即收錄、push / release 即更新（見 webhook.js）
+//   POST /api/builds、GET /api/builds?eco=&name=   建置驗證的結果（見 builds.js、scripts/verify.py）
 //   GET /badge/:eco/:name.svg       README 用的徽章
 //   GET /api/lean/versions/:name    Lean 套件各版本（tag）的 lean-toolchain（快取一天）
 //   GET /api/watch                  監控 GitHub 自動加入索引的狀態（見 watch.js）
@@ -18,6 +20,8 @@
 import { publish, unpublish, whoami, HttpError } from './publish.js';
 import { watch, watchStatus } from './watch.js';
 import * as trust from './trust.js';
+import { webhook } from './webhook.js';
+import * as builds from './builds.js';
 
 const ECOSYSTEMS = [
   { id: 'lean', label: 'Lean', tool: 'lake', manifest: 'lakefile.toml', source: 'rupm 索引（Reservoir + GitHub）' },
@@ -65,6 +69,12 @@ export default {
       if (del && request.method === 'DELETE') return json(await unpublish(request, env, del[1], decodeURIComponent(del[2]), UA));
       if (path === '/api/whoami' && request.method === 'GET') return json(await whoami(request, env, UA));
       if (path === '/api/watch' && request.method === 'GET') return json(await watchStatus(env));
+      if (path === '/api/github/webhook' && request.method === 'POST') return json(await webhook(request, env, UA));
+      if (path === '/api/builds' && request.method === 'POST') return json(await builds.postBuilds(request, env));
+      if (path === '/api/builds' && request.method === 'GET') {
+        const limit = Math.min(Math.max(parseInt(url.searchParams.get('limit') || '50', 10) || 50, 1), 500);
+        return json(await builds.listBuilds(env, url.searchParams.get('eco'), url.searchParams.get('name'), limit));
+      }
       if (path === '/api/stats/install' && request.method === 'POST') return json(await trust.recordInstall(request, env, INDEXED));
       if (path === '/api/report' && request.method === 'POST') return json(await trust.report(request, env, HttpError));
       if (path === '/api/reports' && request.method === 'GET') return json(await trust.listReports(request, env, HttpError));
@@ -128,7 +138,7 @@ async function ensureData(env) {
     db.prepare(`CREATE TABLE IF NOT EXISTS watch_seen (eco TEXT NOT NULL, repo TEXT NOT NULL, checked TEXT NOT NULL,
       result TEXT NOT NULL, PRIMARY KEY (eco, repo))`),
   ]);
-  await db.batch(trust.TABLES.map((t) => db.prepare(t)));
+  await db.batch([...trust.TABLES, builds.TABLE].map((t) => db.prepare(t)));
   // 使用者收錄（origin = 'user'）的欄位；舊的資料庫補上
   for (const col of ["origin TEXT NOT NULL DEFAULT 'index'", 'owner TEXT']) {
     try { await db.prepare(`ALTER TABLE packages ADD COLUMN ${col}`).run(); } catch { /* 已經有了 */ }

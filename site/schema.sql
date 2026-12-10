@@ -47,3 +47,15 @@ CREATE TABLE IF NOT EXISTS reports (
   at       TEXT NOT NULL,
   PRIMARY KEY (eco, name, reporter)
 );
+-- 建置驗證的結果（scripts/verify.py 送來；最新一次也寫進 packages.data 的 build 欄位）
+CREATE TABLE IF NOT EXISTS builds (
+  eco       TEXT NOT NULL,
+  name      TEXT NOT NULL,
+  at        TEXT NOT NULL,
+  rev       TEXT NOT NULL DEFAULT '',
+  ok        INTEGER NOT NULL,
+  toolchain TEXT NOT NULL DEFAULT '',
+  seconds   INTEGER NOT NULL DEFAULT 0,
+  log       TEXT NOT NULL DEFAULT '',   -- 最後 4000 字
+  PRIMARY KEY (eco, name, at)
+);

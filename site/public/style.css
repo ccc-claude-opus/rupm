@@ -468,3 +468,4 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .link-button { background: none; border: 0; padding: 0 4px; color: var(--accent, #2563eb); cursor: pointer; font: inherit; text-decoration: underline; }
 .trust-panel img { height: 20px; }
 .muted { color: #6b7280; }
+.ok { color: #15803d; }
