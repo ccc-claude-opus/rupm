@@ -269,3 +269,12 @@ export async function whoami(request, env, ua) {
   const { results } = await env.DB.prepare("SELECT eco, name, repo FROM packages WHERE origin = 'user' AND lower(owner) = lower(?) ORDER BY eco, name").bind(login).all();
   return { login, published: results };
 }
+
+/** Authorization: Bearer <token> 跟 expected 比對（固定時間，避免從回應時間猜出 token）；expected 沒設定時一律拒絕 */
+export function bearerIs(request, expected) {
+  const token = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  if (!expected || !token || token.length !== expected.length) return false;
+  let d = 0;
+  for (let i = 0; i < token.length; i++) d |= token.charCodeAt(i) ^ expected.charCodeAt(i);
+  return d === 0;
+}

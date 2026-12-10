@@ -210,6 +210,7 @@ fn rupm(dir: &PathBuf, reg: &str, args: &[&str]) -> (bool, String) {
 fn rupm_env(dir: &PathBuf, reg: &str, args: &[&str], envs: &[(&str, &str)]) -> (bool, String) {
     // 只允許 file:// 的 git，測試不連外網（https 的 ls-remote 會立刻失敗，rupm 沿用索引的設定）
     let out = Command::new(env!("CARGO_BIN_EXE_rupm")).args(args).current_dir(dir).env("RUPM_REGISTRY", reg).env("GIT_ALLOW_PROTOCOL", "file")
+        .env("RUPM_HOME", std::env::temp_dir().join(format!("rupm-test-home-{}", std::process::id())))
         .env_remove("RUPM_NO_TELEMETRY").env_remove("DO_NOT_TRACK").envs(envs.iter().copied()).output().unwrap();
     let text = String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
     (out.status.success(), text)
@@ -647,7 +648,8 @@ fn descriptor_languages() {
     // rupm.lock 還原：資料夾不見了就重新下載
     fs::remove_dir_all(d.join("ip/uart")).unwrap();
     let (ok, out) = rupm_env(&d, &reg, &["install"], &env);
-    assert!(ok && d.join("ip/uart/rtl/uart.sv").exists(), "{out}");
+    // 照 rupm.lock 的 commit 還原：用下載快取（$RUPM_HOME/cache/git），不再 git fetch
+    assert!(ok && d.join("ip/uart/rtl/uart.sv").exists() && out.contains("用快取"), "{out}");
     let (ok, _) = rupm_env(&d, &reg, &["remove", "verilog:uart"], &env);
     assert!(ok && !d.join("ip/uart").exists() && !fs::read_to_string(d.join("ip/rupm.f")).unwrap().contains("uart"));
 

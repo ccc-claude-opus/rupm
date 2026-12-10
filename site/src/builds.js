@@ -2,15 +2,14 @@
 //   POST /api/builds   Authorization: Bearer <VERIFY_TOKEN>，body { results: [{ eco, name, rev, ok, toolchain?, log?, seconds? }] }
 //   GET  /api/builds?eco=&limit=   最近的建置結果
 // 最新一次的結果也寫進套件記錄的 build 欄位（網站顯示、搜尋排序加分）。
-import { HttpError } from './publish.js';
+import { HttpError, bearerIs } from './publish.js';
 
 export const TABLE = `CREATE TABLE IF NOT EXISTS builds (eco TEXT NOT NULL, name TEXT NOT NULL, at TEXT NOT NULL, rev TEXT NOT NULL DEFAULT '',
   ok INTEGER NOT NULL, toolchain TEXT NOT NULL DEFAULT '', seconds INTEGER NOT NULL DEFAULT 0, log TEXT NOT NULL DEFAULT '',
   PRIMARY KEY (eco, name, at))`;
 
 export async function postBuilds(request, env) {
-  const token = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
-  if (!env.VERIFY_TOKEN || token !== env.VERIFY_TOKEN) throw new HttpError(403, '需要建置驗證的 token（VERIFY_TOKEN）');
+  if (!bearerIs(request, env.VERIFY_TOKEN)) throw new HttpError(403, '需要建置驗證的 token（VERIFY_TOKEN）');
   let body;
   try { body = await request.json(); } catch { throw new HttpError(400, 'body 要是 JSON'); }
   const results = Array.isArray(body.results) ? body.results.slice(0, 500) : [];

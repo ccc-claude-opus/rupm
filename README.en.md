@@ -309,6 +309,11 @@ cd site && RUPM_TEST_TOKEN=$(gh auth token) node --test test/*.test.mjs   # Incl
 cargo test                                         # CLI tests (fake registry website, local git repository, fake rucloud; no external network access)
 ```
 
+## Documentation
+
+- [doc/guide.md](doc/guide.md): user guide (Chinese)
+- [doc/spec.md](doc/spec.md): 1.x format specification and compatibility promise (Chinese)
+
 ## Roadmap
 
 Version plans from the current 0.2 release through 1.0: [doc/roadmap.md](doc/roadmap.md).

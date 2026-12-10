@@ -29,7 +29,7 @@ pub fn resolve(url: &str, want: Option<&str>, prefer_tag: bool, strict: bool) ->
     }
 }
 
-fn recent_tags(r: &git::Remote) -> String {
+pub(crate) fn recent_tags(r: &git::Remote) -> String {
     let mut tags: Vec<_> = r.tags.iter().filter_map(|(t, _)| git::version_key(t).map(|k| (k, t.clone()))).collect();
     tags.sort();
     let v: Vec<String> = tags.into_iter().rev().take(5).map(|(_, t)| t).collect();

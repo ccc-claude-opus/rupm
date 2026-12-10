@@ -6,6 +6,7 @@
 //   同一個 IP 同一天同一個套件只算一次，IP 只存雜湊，兩天後刪掉）。
 // - 回報：POST /api/report，不同的人回報到 REPORT_HIDE 次就暫時隱藏，管理者用 ADMIN_TOKEN 清除。
 // - 名稱仿冒：收錄或自動加入時，名稱跟熱門套件只差一個字（或只差大小寫、- _ .）就不給用。
+import { bearerIs } from './publish.js';
 
 export const REPORT_HIDE = 3;
 const POPULAR_STARS = 100;
@@ -189,15 +190,13 @@ export async function reportCount(env, eco, name) {
 
 /** 管理者清除回報（Authorization: Bearer ADMIN_TOKEN） */
 export async function clearReports(request, env, eco, name, HttpError) {
-  const token = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
-  if (!env.ADMIN_TOKEN || token !== env.ADMIN_TOKEN) throw new HttpError(403, '需要管理者 token');
+  if (!bearerIs(request, env.ADMIN_TOKEN)) throw new HttpError(403, '需要管理者 token');
   const r = await env.DB.prepare('DELETE FROM reports WHERE eco = ? AND lower(name) = lower(?)').bind(eco, name).run();
   return { ok: true, cleared: r.meta?.changes ?? 0 };
 }
 
 export async function listReports(request, env, HttpError) {
-  const token = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
-  if (!env.ADMIN_TOKEN || token !== env.ADMIN_TOKEN) throw new HttpError(403, '需要管理者 token');
+  if (!bearerIs(request, env.ADMIN_TOKEN)) throw new HttpError(403, '需要管理者 token');
   const { results } = await env.DB.prepare('SELECT eco, name, count(*) AS n, group_concat(reason, \' | \') AS reasons, max(at) AS last FROM reports GROUP BY eco, name ORDER BY n DESC').all();
   return { reports: results };
 }

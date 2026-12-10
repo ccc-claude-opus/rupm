@@ -61,7 +61,7 @@ pub fn has_wrangler(dir: &Path) -> bool {
 }
 
 fn git_out(dir: &Path, args: &[&str]) -> Result<String, String> {
-    let out = std::process::Command::new("git").arg("-C").arg(dir).args(args).env("GIT_TERMINAL_PROMPT", "0").output().map_err(|e| format!("無法執行 git：{e}"))?;
+    let out = std::process::Command::new("git").arg("-C").arg(dir).args(args).env("GIT_TERMINAL_PROMPT", "0").output().map_err(|e| format!("無法執行 git：{e}（請先安裝 git：https://git-scm.com/downloads）"))?;
     if !out.status.success() {
         return Err(format!("git {} 失敗：{}", args.join(" "), String::from_utf8_lossy(&out.stderr).trim()));
     }
@@ -88,6 +88,64 @@ pub fn download(git_url: &str, rev: &str, path: &str, dest: &Path) -> Result<Opt
 
 /// 把 git repo 某個版本的（子）資料夾下載到 dest（dest 不能已經存在）；子資料夾用 sparse checkout。回傳 commit
 pub fn fetch_dir(git_url: &str, rev: &str, path: &str, dest: &Path) -> Result<String, String> {
+    // 指定了 commit SHA（例如照 rupm.lock 還原）：先找快取，同一個 commit 不重複下載
+    let cache = cache_path(git_url, rev, path);
+    if let Some(c) = cache.as_ref().filter(|c| c.is_dir()) {
+        println!("\x1b[2m→ 用快取 {}\x1b[0m", c.display());
+        copy_dir(c, dest)?;
+        return Ok(rev.to_string());
+    }
+    let commit = fetch_dir_git(git_url, rev, path, dest)?;
+    // 內容驗證：指定 SHA 時，抓到的必須正是那個 commit
+    if crate::git::is_sha(rev) && rev.len() == 40 && commit != rev {
+        let _ = fs::remove_dir_all(dest);
+        return Err(format!("{git_url} 回傳的 commit {commit} 跟要求的 {rev} 不同，已停止安裝"));
+    }
+    if let Some(c) = cache {
+        // 快取失敗不影響安裝
+        let tmp = c.with_extension("tmp");
+        let _ = fs::remove_dir_all(&tmp);
+        if copy_dir(dest, &tmp).is_ok() && fs::rename(&tmp, &c).is_err() {
+            let _ = fs::remove_dir_all(&tmp);
+        }
+    }
+    Ok(commit)
+}
+
+/// 下載快取：$RUPM_HOME/cache/git/<網址>/<commit>[-<子資料夾>]，只快取完整的 commit SHA（內容不會變）。
+/// RUPM_NO_CACHE=1 停用。
+fn cache_path(git_url: &str, rev: &str, path: &str) -> Option<PathBuf> {
+    if !(crate::git::is_sha(rev) && rev.len() == 40) || std::env::var_os("RUPM_NO_CACHE").is_some() {
+        return None;
+    }
+    let safe = |s: &str| s.chars().map(|c| if c.is_ascii_alphanumeric() || c == '.' || c == '-' { c } else { '_' }).collect::<String>();
+    let dir = crate::publish::rupm_home()?.join("cache/git").join(safe(git_url.trim_start_matches("https://").trim_start_matches("file://")));
+    fs::create_dir_all(&dir).ok()?;
+    Some(dir.join(if path.is_empty() { rev.to_string() } else { format!("{rev}-{}", safe(path)) }))
+}
+
+fn copy_dir(from: &Path, to: &Path) -> Result<(), String> {
+    fs::create_dir_all(to).map_err(|e| format!("建立 {} 失敗：{e}", to.display()))?;
+    for e in fs::read_dir(from).map_err(|e| format!("讀取 {} 失敗：{e}", from.display()))? {
+        let e = e.map_err(|e| e.to_string())?;
+        let (src, dst) = (e.path(), to.join(e.file_name()));
+        let ft = e.file_type().map_err(|e| e.to_string())?;
+        if ft.is_dir() {
+            copy_dir(&src, &dst)?;
+        } else if ft.is_symlink() {
+            #[cfg(unix)]
+            {
+                let target = fs::read_link(&src).map_err(|e| e.to_string())?;
+                std::os::unix::fs::symlink(target, &dst).map_err(|e| format!("建立 {} 失敗：{e}", dst.display()))?;
+            }
+        } else {
+            fs::copy(&src, &dst).map_err(|e| format!("複製到 {} 失敗：{e}", dst.display()))?;
+        }
+    }
+    Ok(())
+}
+
+fn fetch_dir_git(git_url: &str, rev: &str, path: &str, dest: &Path) -> Result<String, String> {
     let name = dest.file_name().and_then(|n| n.to_str()).unwrap_or("app");
     let tmp: PathBuf = dest.with_file_name(format!(".{name}.rupm-tmp"));
     let _ = fs::remove_dir_all(&tmp);

@@ -54,7 +54,12 @@ const HEADER: &str = "# rupm.lock：由 rupm 產生，請 commit 進 repo，不�
 
 impl Lock {
     pub fn parse(text: &str) -> Result<Lock, String> {
-        toml::from_str(text).map_err(|e| format!("{LOCK_FILE} 格式錯誤：{e}"))
+        let l: Lock = toml::from_str(text).map_err(|e| format!("{LOCK_FILE} 格式錯誤：{e}（如果是合併衝突，先解決衝突，或刪掉 {LOCK_FILE} 再執行 rupm sync / rupm install 重建）"))?;
+        // 1.x 期間格式只增不改：version 1 的欄位永遠有效，新欄位舊版會忽略；version 變大代表不相容
+        if l.version > 1 {
+            return Err(format!("{LOCK_FILE} 是較新的格式（version {}），請更新 rupm：cargo install rupm", l.version));
+        }
+        Ok(l)
     }
 
     pub fn load() -> Result<Option<Lock>, String> {
@@ -110,6 +115,14 @@ pub fn forget(eco: &str, name: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn compatibility() {
+        // 不認得的欄位（較新的 1.x 加的）忽略；version 2 拒絕
+        let l = Lock::parse("version = 1\n[[package]]\neco = \"lean\"\nname = \"a\"\nsource = \"git\"\nfuture = 1\n").unwrap();
+        assert_eq!(l.packages[0].name, "a");
+        assert!(Lock::parse("version = 2\n").unwrap_err().contains("請更新 rupm"));
+    }
 
     #[test]
     fn round_trip() {

@@ -51,7 +51,7 @@ pub fn ls_remote(url: &str) -> Result<Remote, String> {
         .args(["ls-remote", "--symref", url, "HEAD", "refs/heads/*", "refs/tags/*"])
         .env("GIT_TERMINAL_PROMPT", "0")
         .output()
-        .map_err(|e| format!("無法執行 git：{e}"))?;
+        .map_err(|e| format!("無法執行 git：{e}（請先安裝 git：https://git-scm.com/downloads）"))?;
     if !out.status.success() {
         return Err(format!("git ls-remote {url} 失敗：{}", String::from_utf8_lossy(&out.stderr).trim()));
     }

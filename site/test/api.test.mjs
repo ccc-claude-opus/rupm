@@ -18,6 +18,20 @@ test('ecosystems：內建的六種語言加上描述檔的語言', async () => {
   assert.deepEqual(body.filter((e) => e.indexed).map((e) => e.id), ['lean', 'cpp', 'app', 'verilog', 'veryl', 'zig']);
 });
 
+test('/api/v1 跟 /api 是同一組 API', async () => {
+  const a = await get('/api/v1/pkg/cpp/fmt');
+  const b = await get('/api/pkg/cpp/fmt');
+  assert.equal(a.status, 200);
+  assert.deepEqual(a.body, b.body);
+});
+
+test('管理與建置驗證的 API 沒有 token 就拒絕', async () => {
+  for (const [path, method] of [['/api/reports', 'GET'], ['/api/builds', 'POST']]) {
+    const r = await fetch(BASE + path, { method, headers: { authorization: 'Bearer wrong' }, body: method === 'POST' ? '{}' : undefined });
+    assert.equal(r.status, 403, path);
+  }
+});
+
 test('top：Lean、C/C++、應用索引各約 100 個、依星數排序', async () => {
   for (const eco of ['lean', 'cpp', 'app']) {
     const { status, body } = await get(`/api/top?eco=${eco}`);

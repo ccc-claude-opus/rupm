@@ -309,6 +309,11 @@ cd site && RUPM_TEST_TOKEN=$(gh auth token) node --test test/*.test.mjs   # 加�
 cargo test                                         # CLI 測試（假的索引網站、本機 git repo、假的 rucloud，不連外網）
 ```
 
+## 文件
+
+- [doc/guide.md](doc/guide.md)：使用指南（入門、各語言、維護者、FAQ）
+- [doc/spec.md](doc/spec.md)：1.x 的格式規格與相容性承諾
+
 ## 路線圖
 
 從目前的 0.2 到 1.0 的版本規劃：[doc/roadmap.md](doc/roadmap.md)。

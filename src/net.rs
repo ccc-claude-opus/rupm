@@ -16,7 +16,7 @@ pub fn get_json(url: &str) -> Result<Option<Value>, String> {
         .header("User-Agent", UA)
         .header("Accept", "application/json")
         .call()
-        .map_err(|e| format!("連不上 {url}：{e}"))?;
+        .map_err(|e| format!("連不上 {url}：{e}（請檢查網路；用自己的 rupm 網站時設定 RUPM_REGISTRY）"))?;
     let status = res.status().as_u16();
     if status == 404 {
         return Ok(None);

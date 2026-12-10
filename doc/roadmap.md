@@ -24,7 +24,7 @@ flowchart LR
   v07["0.7 ✓<br/>Cloudflare 應用商店"]
   v08["0.8 ✓<br/>語言描述檔<br/>Veryl / Verilog / Zig"]
   v09["0.9 ✓<br/>跨語言專案<br/>rupm.toml"]
-  v10["1.0<br/>格式凍結<br/>穩定承諾"]
+  v10["1.0 ✓<br/>格式凍結<br/>穩定承諾"]
   v02 --> v03 --> v04 --> v05 --> v06 --> v07 --> v08 --> v09 --> v10
 ```
 
@@ -38,7 +38,7 @@ flowchart LR
 | 0.7 ✓ | Cloudflare 應用商店 | 安裝時自動建立 D1 / KV / secrets；`upgrade` 保留資料；網站一鍵安裝到 rucloud |
 | 0.8 ✓ | 語言描述檔與新語言 | 語言的處理改成資料描述；加入 Veryl、Verilog / SystemVerilog、Zig |
 | 0.9 ✓ | 跨語言專案與推廣 | `rupm.toml` 一份宣告各語言依賴、`rupm sync`；英文版網站與文件 |
-| 1.0 | 穩定 | 凍結 `rupm.toml`、`rupm.lock`、網站 API 的格式；相容性承諾；安全檢查 |
+| 1.0 ✓ | 穩定 | 凍結 `rupm.toml`、`rupm.lock`、網站 API 的格式；相容性承諾；安全檢查 |
 
 每個版本完成時都要：CLI 與網站的測試全過、README 更新、發佈到 crates.io、部署 rupm.rucloud.cc。
 
@@ -171,12 +171,24 @@ flowchart LR
 
 **目標**：使用者可以放心在正式專案裡依賴 rupm。
 
-- [ ] 凍結格式並寫成規格文件：`rupm.toml`、`rupm.lock`、語言描述檔、網站 API（`/api/v1/...`）。
-- [ ] 相容性承諾：1.x 期間格式只增不改；舊版 CLI 仍能用新版網站。
-- [ ] 安全檢查：token 的儲存與傳送、網站的權限檢查、下載內容的驗證（commit SHA）、仿冒名稱。
-- [ ] 效能：搜尋在 200 ms 內回應；`rupm install` 有快取（同一個 git 依賴不重複下載）。
-- [ ] 完整文件：入門、每種語言的用法、維護者指南（收錄、GitHub App、徽章）、FAQ。
-- [ ] 錯誤訊息逐一檢查：每個錯誤都要說明原因和下一步怎麼做。
+- [x] 凍結格式並寫成規格文件：[doc/spec.md](spec.md)（`rupm.toml`、`rupm.lock`、語言描述檔、網站 API）。網站加上 `/api/v1/...`，跟 `/api/...` 是同一組 API；CLI 仍用 `/api/...`，這樣 1.0 的 CLI 不必等網站部署也能用。
+- [x] 相容性承諾：`rupm.lock` 不認得的欄位忽略、`version` 大於 1 時請使用者更新 rupm；`rupm.toml` 不認得的欄位只警告。
+- [x] 安全檢查：
+  - token 存檔權限 `0600`（原本就是）；
+  - 管理者與建置驗證的 token 改用固定時間比較；
+  - 照 SHA 下載時，抓到的 commit 必須跟要求的一樣；
+  - 仿冒名稱檢查在 0.5 已完成。
+- [x] 效能：
+  - 本機量測索引搜尋 1–70 ms；
+  - rupm 自己下載的內容（應用、Verilog IP）用 `~/.rupm/cache/git/` 快取，同一個 commit 不重複下載；
+  - Lean 與 CMake 的依賴由 lake、CMake 自己快取。
+- [x] 完整文件：[doc/guide.md](guide.md)（入門、各語言、維護者、FAQ）。
+- [x] 錯誤訊息：常見的錯誤補上下一步：
+  - 沒裝 git；
+  - 連不上網站（`RUPM_REGISTRY`）；
+  - 版本不存在（列出可用的 tag）；
+  - `rupm.lock` 格式錯誤或合併衝突。
+- 發佈到 crates.io、部署 rupm.rucloud.cc：由維護者執行。
 
 ---
 

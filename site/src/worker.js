@@ -57,7 +57,8 @@ export default {
 
   async fetch(request, env) {
     const url = new URL(request.url);
-    const path = url.pathname;
+    // /api/v1/... 是 1.0 起的穩定路徑；/api/... 是同一組 API（舊版 CLI 用），兩者永遠相同
+    const path = url.pathname.replace(/^\/api\/v1\//, '/api/');
     const badge = path.match(/^\/badge\/([a-z]+)\/(.+)\.svg$/);
     if (badge) {
       await ensureData(env);

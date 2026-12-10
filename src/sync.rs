@@ -44,8 +44,9 @@ pub fn parse(text: &str) -> Result<Vec<Entry>, String> {
                 toml::Value::Table(t) => {
                     let get = |k: &str| t.get(k).and_then(|v| v.as_str()).map(String::from);
                     for k in t.keys() {
+                        // 1.x 相容：較新的 rupm 可能加了欄位，舊版只警告、不中斷
                         if !["version", "github", "source"].contains(&k.as_str()) {
-                            return Err(format!("{FILE}：[{eco}] {name} 有不認得的欄位 {k}（可用 version、github、source）"));
+                            eprintln!("警告：{FILE} 的 [{eco}] {name} 有這版 rupm 不認得的欄位 {k}，略過（可用 version、github、source；或更新 rupm）");
                         }
                     }
                     (get("version"), get("github"), get("source"))
@@ -147,7 +148,8 @@ mod tests {
         let s = spec_of(&e[3]).unwrap();
         assert_eq!(s.app.unwrap().path, "apps/fb");
         assert!(parse("[cobol]\nx = \"1\"\n").is_err());
-        assert!(parse("[npm]\nx = { ver = \"1\" }\n").is_err());
+        // 不認得的欄位只警告（1.x 相容），版本當成沒寫
+        assert_eq!(parse("[npm]\nx = { ver = \"1\" }\n").unwrap()[0].version, None);
         assert_eq!(norm("cjson/1.7.19"), "cjson");
         assert_eq!(norm("DaveGamble/cJSON"), "cjson");
         assert_eq!(norm("serde_json = \"1\""), "serde-json");

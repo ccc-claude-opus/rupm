@@ -9,6 +9,11 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::{env, fs};
 
+/// rupm 自己的資料夾（快取、使用者的語言描述檔）：$RUPM_HOME，預設 ~/.rupm
+pub fn rupm_home() -> Option<PathBuf> {
+    env::var("RUPM_HOME").ok().map(PathBuf::from).or_else(|| env::var("HOME").ok().map(|h| PathBuf::from(h).join(".rupm")))
+}
+
 fn cred_path() -> PathBuf {
     if let Ok(h) = env::var("RUPM_HOME") {
         return PathBuf::from(h).join("credentials.json");

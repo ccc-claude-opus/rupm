@@ -113,7 +113,7 @@ pub fn parse(text: &str) -> Result<Lang, String> {
 }
 
 fn user_dir() -> Option<std::path::PathBuf> {
-    let home = std::env::var("RUPM_HOME").ok().map(std::path::PathBuf::from).or_else(|| std::env::var("HOME").ok().map(|h| Path::new(&h).join(".rupm")))?;
+    let home = crate::publish::rupm_home()?;
     Some(home.join("langs"))
 }
 
@@ -385,7 +385,7 @@ fn resolve(l: &Lang, git_url: &str, subdir: &str, want: Option<&str>) -> Result<
         let t = remote.resolve(None, true).filter(|r| git::version_key(&r.label).is_some());
         return t.map(|r| (r.label.trim_start_matches('v').to_string(), r.commit)).ok_or_else(|| format!("{git_url} 還沒有發佈任何版本（Veryl.pub 是空的，也沒有版本 tag）"));
     }
-    let r = remote.resolve(want, want.is_none()).ok_or_else(|| format!("{git_url} 找不到 {}", want.unwrap_or("版本")))?;
+    let r = remote.resolve(want, want.is_none()).ok_or_else(|| format!("{git_url} 找不到 {}（可用 tag：{}）", want.unwrap_or("版本"), crate::project::recent_tags(&remote)))?;
     Ok((r.label, r.commit))
 }
 
