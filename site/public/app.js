@@ -181,6 +181,25 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
       if (token === renderToken) app.innerHTML = errorHtml('搜尋失敗', error.message, `#q=${encodeURIComponent(query)}&eco=${eco}`);
     }
   }
+  // Cloudflare 應用：README 裡的第一張圖當截圖
+  async function renderAppPreview(pkg, token) {
+    const box = document.getElementById('app-preview');
+    const branch = (pkg.install && pkg.install.branch) || pkg.branch || 'HEAD';
+    const dir = pkg.path ? `${pkg.path}/` : '';
+    if (!pkg.repo || !box) return;
+    const base = `https://raw.githubusercontent.com/${pkg.repo}/${branch}/${dir}`;
+    try {
+      const res = await fetch(`${base}README.md`);
+      if (!res.ok || token !== renderToken) return;
+      const md = await res.text();
+      const urls = [...md.matchAll(/!\[[^\]]*\]\(\s*<?([^)\s>]+)|<img[^>]+src=["']([^"']+)/gi)].map((x) => x[1] || x[2]);
+      const pick = urls.find((u) => !/shields\.io|badge|button|deploy\.workers|logo|icon|avatar|\.svg(\?|$)/i.test(u));
+      if (!pick) return;
+      const src = new URL(pick.replace(/^\.\//, ''), base).href.replace('https://github.com/', 'https://raw.githubusercontent.com/').replace('/blob/', '/');
+      if (!/^https:/.test(src)) return;
+      box.insertAdjacentHTML('afterbegin', `<h2>畫面</h2><img class="app-shot" src="${esc(src)}" alt="${esc(pkg.name)} 的畫面" loading="lazy">`);
+    } catch { /* 沒有 README 或讀不到：不顯示 */ }
+  }
   // Lean 套件各版本用的 toolchain（rupm install 會挑跟專案的 lean-toolchain 相同的版本）
   async function renderLeanVersions(name, token) {
     const box = () => document.getElementById('lean-versions');
@@ -260,9 +279,10 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
         <section class="detail-panel"><h2>安裝</h2>
           <div class="code-block"><div class="code-heading"><span>rupm 安裝指令</span>${copyButton(command)}</div><pre>${esc(command)}</pre></div>
           <div class="code-block manual-code"><div class="code-heading"><span>${eco === 'app' ? '或手動下載部署' : `或手動加到 ${esc(manifest)}`}</span>${copyButton(snippet)}</div><pre>${esc(snippet)}</pre></div>
-        </section></div>${eco === 'lean' ? '<section class="detail-panel lean-versions" id="lean-versions"><h2>Lean 版本相容</h2><p class="muted">讀取各版本的 lean-toolchain…</p></section>' : ''}${notice}${INDEXED.includes(eco) ? trustPanel(eco, pkg) : ''}<a class="back-link" href="${esc(lastReturnHash)}">← 回到搜尋</a>
+        </section></div>${eco === 'app' ? `<section class="detail-panel app-preview" id="app-preview">${pkg.homepage ? `<p>線上示範：${externalLink(pkg.homepage, pkg.homepage)}</p>` : ''}</section>` : ''}${eco === 'lean' ? '<section class="detail-panel lean-versions" id="lean-versions"><h2>Lean 版本相容</h2><p class="muted">讀取各版本的 lean-toolchain…</p></section>' : ''}${notice}${INDEXED.includes(eco) ? trustPanel(eco, pkg) : ''}<a class="back-link" href="${esc(lastReturnHash)}">← 回到搜尋</a>
       </article>`;
       if (eco === 'lean') renderLeanVersions(pkg.name, token);
+      if (eco === 'app') renderAppPreview(pkg, token);
     } catch (error) {
       if (token === renderToken) app.innerHTML = errorHtml('無法載入套件', error.message, lastReturnHash);
     }

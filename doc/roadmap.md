@@ -21,7 +21,7 @@ flowchart LR
   v04["0.4 ✓<br/>Lean 版本相容性"]
   v05["0.5 ✓<br/>可信的索引<br/>搜尋、統計、安全"]
   v06["0.6 ✓<br/>GitHub App<br/>建置驗證"]
-  v07["0.7<br/>Cloudflare 應用商店"]
+  v07["0.7 ✓<br/>Cloudflare 應用商店"]
   v08["0.8<br/>語言描述檔<br/>Veryl / Verilog / Zig"]
   v09["0.9<br/>跨語言專案<br/>rupm.toml"]
   v10["1.0<br/>格式凍結<br/>穩定承諾"]
@@ -35,7 +35,7 @@ flowchart LR
 | 0.4 ✓ | Lean 版本相容性 | 索引記錄每個版本的 `lean-toolchain`；依專案的 toolchain 挑相容版本 |
 | 0.5 ✓ | 可信的索引 | 全文搜尋與排序、安裝次數、徽章、名稱仿冒檢查、回報、`rupm audit` |
 | 0.6 ✓ | GitHub App 與建置驗證 | webhook 即時更新取代輪詢；CI 實際建置，網站顯示通過與否 |
-| 0.7 | Cloudflare 應用商店 | 安裝時自動建立 D1 / KV / secrets；`upgrade` 保留資料；網站一鍵安裝到 rucloud |
+| 0.7 ✓ | Cloudflare 應用商店 | 安裝時自動建立 D1 / KV / secrets；`upgrade` 保留資料；網站一鍵安裝到 rucloud |
 | 0.8 | 語言描述檔與新語言 | 語言的處理改成資料描述；加入 Veryl、Verilog / SystemVerilog、Zig |
 | 0.9 | 跨語言專案與推廣 | `rupm.toml` 一份宣告各語言依賴、`rupm sync`；英文版網站與文件 |
 | 1.0 | 穩定 | 凍結 `rupm.toml`、`rupm.lock`、網站 API 的格式；相容性承諾；安全檢查 |
@@ -124,19 +124,17 @@ flowchart LR
 
 **完成條件**：在測試 repo 推一個新 tag，一分鐘內網站就看得到；索引前 100 名都有建置結果。
 
-## 0.7：Cloudflare 應用商店
+## 0.7：Cloudflare 應用商店 ✓
 
 **目標**：裝一個 Cloudflare 應用就像在手機上裝 App，所有資源都會自動準備好。
 
-- [ ] 安裝時依 wrangler 設定自動準備資源：
-  - D1：建立資料庫，有 `schema.sql` / migrations 就執行
-  - KV、R2、Queues：建立
-  - secrets：讀 `.dev.vars.example` 或 README，逐一詢問
-- [ ] `rupm upgrade app:<名稱>`：從上游拉新版重新部署，保留 D1、KV、R2 的資料，有新的 migrations 就套用。
-- [ ] `rupm list --apps`：列出已安裝的應用、版本、有沒有新版。
-- [ ] 網站「安裝到我的 rucloud」：輸入 rucloud 的管理網址與 token，透過管理 API 一鍵部署（token 只存在瀏覽器）。
-- [ ] 套件頁顯示截圖（README 裡的第一張圖）與線上示範網址（homepage）。
-- [ ] 部署到 Cloudflare（`--wrangler`）時同樣自動建立資源。
+- [x] 安裝時自動準備資源：D1 的 `schema.sql` 轉成 migrations（rucloud 部署時自動套用，升級只套用新的）；KV、R2 在 rucloud 上自動建立；secrets 讀 `.dev.vars.example`，終端機上逐一詢問、或用 `RUPM_SECRET_<名稱>`，已經設定過的不再問。
+- [x] `rupm update app:<名稱>`（原本規劃叫 `rupm upgrade`，`upgrade` 是 `update` 的別名）：下載新版取代資料夾（保留 `.dev.vars`、`node_modules`、本機資料，舊版放 `.rupm-backup/`），重新部署；rucloud 上的資料跟著應用名稱保留。
+- [x] `rupm list` 列出已安裝的應用（版本、commit、資料夾、部署名稱）；`rupm outdated` 看有沒有新版。
+- [x] 套件頁顯示 README 裡的第一張截圖（略過徽章、按鈕、logo）與線上示範網址。
+- [x] `--wrangler`：secrets 用 `wrangler secret put`；資源的建立交給 wrangler 的自動建立，migrations 印出指令。
+- 延後：網站「安裝到我的 rucloud」一鍵部署。應用多半要先 `npm install` / `npm run build`，瀏覽器做不到；而且要把管理 token 交給網頁、管理埠也要開 CORS。改成在 rucloud 的管理介面做（rucloud 那邊的工作），rupm 網站提供安裝指令。
+- 驗證：在空的 rucloud（`rucloud serve`）上 `RUPM_SECRET_AUTH_SECRET=... rupm install app:friendbook` 一個指令就部署好（D1 自動建表、secret 已設定，可以註冊帳號）；`rupm update` 重新部署後帳號還在。
 
 **完成條件**：在空的 rucloud 上，一個指令裝好 friendbook（含 D1），不需要手動設定；`upgrade` 後資料還在。
 

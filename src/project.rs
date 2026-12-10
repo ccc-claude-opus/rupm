@@ -472,7 +472,8 @@ pub fn outdated() -> Result<(), String> {
     Ok(())
 }
 
-pub fn update(names: &[String], sync: bool) -> Result<(), String> {
+pub fn update(names: &[String], opts: &crate::app::AppOpts) -> Result<(), String> {
+    let sync = opts.sync;
     let mut lock = Lock::load()?.ok_or("目前目錄沒有 rupm.lock（用 rupm install <套件> 安裝後才會有）")?;
     for n in names {
         if !lock.packages.iter().any(|p| n.eq_ignore_ascii_case(&p.name) || n.eq_ignore_ascii_case(&format!("{}:{}", p.eco, p.name))) {
@@ -504,9 +505,10 @@ pub fn update(names: &[String], sync: bool) -> Result<(), String> {
                 p.rev = Some(t.label.clone());
                 p.commit = Some(t.commit.clone());
             }
-            ("app", Some(_), _) => {
-                println!("{id}：有新版 {}（應用的升級會在 rupm upgrade 支援；目前請刪掉資料夾後 rupm install {id}）", n.latest);
-                continue;
+            ("app", Some(t), _) => {
+                crate::app::upgrade(&p, &t.commit, opts)?;
+                p.rev = Some(t.label.clone());
+                p.commit = Some(t.commit.clone());
             }
             _ => continue,
         }

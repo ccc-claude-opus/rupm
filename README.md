@@ -117,7 +117,19 @@ rupm install app:cloudflare/templates/d1-template --to mysite --app mysite
 rupm install app:friendbook --wrangler           # 改部署到 Cloudflare（npx wrangler deploy）
 rupm install app:friendbook --no-sync            # 只下載；之後 cd friendbook && rucloud dev .
 rupm remove app:friendbook [--purge]             # rucloud delete（--purge 連 D1、KV… 一起刪）
+rupm list                                        # 已安裝的應用、版本、資料夾、部署名稱
+rupm outdated                                    # 上游有沒有新版
+rupm update app:friendbook                       # 下載新版、重新部署；D1、KV、R2 的資料保留
 ```
+
+安裝時會自動準備資源，不需要手動設定：
+
+- **D1**：rucloud 部署時自動套用 `migrations/`；應用只有 `schema.sql`（或 `db/schema.sql`、`sql/schema.sql`）時，rupm 把它轉成 `migrations/0001_schema.sql`。migrations 會記錄套用過哪些，升級時只套用新的。KV、R2 在 rucloud 上第一次使用時自動建立。
+- **Secrets**：讀 `.dev.vars.example`（或 `.sample`、`.template`、`.env.example`）列出的名稱，還沒設定的就在終端機逐一詢問（按 Enter 略過）；不在終端機時用環境變數 `RUPM_SECRET_<名稱>`，都沒有就印出設定指令。已經設定過的不會再問。
+- **升級**：`rupm update app:<名稱>` 下載新版取代資料夾，保留 `.dev.vars`、`node_modules`、本機資料（`.rucloud`、`.wrangler`），舊版放在 `.rupm-backup/`。
+- **Cloudflare（`--wrangler`）**：secrets 用 `wrangler secret put` 設定；D1、KV 的建立交給 wrangler（新版 wrangler 部署時會自動建立沒有 id 的資源），migrations 請用 `npx wrangler d1 migrations apply <資料庫> --remote`。
+
+網站的應用頁會顯示 README 裡的第一張截圖與線上示範網址（homepage）。
 
 - 應用的寫法：索引名稱（`app:friendbook`）、`app:owner/repo/子資料夾`、或 GitHub 網址 `https://github.com/owner/repo/tree/分支/子資料夾`（網址有子資料夾時不必寫 `app:`）。
 - 部署到哪台 rucloud：`--admin <網址>` 或環境變數 `RUCLOUD_ADMIN`（預設 `http://127.0.0.1:8799`），token 用 `RUCLOUD_ADMIN_TOKEN`（rucloud 自己讀）。遠端主機的管理埠通常只聽 127.0.0.1，先開 SSH 通道：`ssh -N -L 8799:127.0.0.1:8799 主機`。

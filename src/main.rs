@@ -26,7 +26,7 @@ const HELP: &str = "rupm — 多語言套件管理器（Lean、C/C++、Cloudflar
   rupm install <套件>[@版本]... [--no-sync] 安裝（寫進專案的 manifest 與 rupm.lock，再呼叫 lake / conan / cargo / npm / pip）
   rupm install                              照 rupm.lock 安裝（clone 專案後用這個，版本跟 lock 一樣）
   rupm remove <套件>... [--no-sync]         移除
-  rupm list                                 列出目前專案的依賴
+  rupm list                                 列出目前專案的依賴與已安裝的應用
   rupm outdated                             列出有新版的依賴
   rupm update [套件...]                     升級（全部或指定的套件），並更新 rupm.lock
   rupm tree                                 依賴樹（rupm.lock 與 lake 的間接依賴）
@@ -54,6 +54,9 @@ Cloudflare 應用（Cloudflare Workers / rucloud）：
   rupm install app:friendbook               下載應用資料夾，npm install / build，再 rucloud deploy
   rupm install https://github.com/ccc-claude-opus/rucloud/tree/main/apps/friendbook
   rupm remove app:friendbook                rucloud delete（--purge 連資料一起刪）
+  rupm update app:friendbook                下載新版、重新部署（D1、KV、R2 的資料保留）
+    安裝時自動準備資源：schema.sql 轉成 D1 migrations；.dev.vars.example 列出的 secrets 逐一詢問
+    （或用環境變數 RUPM_SECRET_<名稱>）
     --to <資料夾>      下載到哪裡（預設 ./<名稱>）
     --app <名稱>       部署用的應用名稱（預設用套件名稱）
     --admin <網址>     rucloud 管理埠（預設 http://127.0.0.1:8799；也可用環境變數 RUCLOUD_ADMIN，
@@ -171,7 +174,7 @@ fn run(args: &[String]) -> Result<(), String> {
         }
         "list" | "ls" => cmd_list(),
         "outdated" => project::outdated(),
-        "update" | "up" | "upgrade" => project::update(&positional.iter().map(|s| s.to_string()).collect::<Vec<_>>(), sync),
+        "update" | "up" | "upgrade" => project::update(&positional.iter().map(|s| s.to_string()).collect::<Vec<_>>(), &opts),
         "tree" => project::tree(),
         "doctor" => project::doctor(),
         "audit" => audit::audit(),
@@ -572,6 +575,17 @@ fn cmd_list() -> Result<(), String> {
             println!("\x1b[1m{eco}\x1b[0m（{file}，{} 個）", deps.len());
             for d in deps {
                 println!("  {d}");
+            }
+        }
+    }
+    if let Some(l) = lock::Lock::load()? {
+        let apps: Vec<_> = l.packages.iter().filter(|p| p.eco == "app").collect();
+        if !apps.is_empty() {
+            any = true;
+            println!("\x1b[1mapp\x1b[0m（rupm.lock，{} 個；有沒有新版：rupm outdated）", apps.len());
+            for p in apps {
+                let c = p.commit.as_deref().map(|c| &c[..12.min(c.len())]).unwrap_or("?");
+                println!("  {} @ {}（{c}）  資料夾 {}  部署名稱 {}", p.name, p.rev.as_deref().unwrap_or("?"), p.dir.as_deref().unwrap_or(&p.name), p.app.as_deref().unwrap_or(&p.name));
             }
         }
     }

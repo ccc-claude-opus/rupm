@@ -141,31 +141,186 @@ pub fn install(p: &Value, o: &AppOpts, want: Option<&str>, commit: Option<&str>)
         println!("已下載到 {}（--no-sync：沒有建置與部署）\n本機試跑：cd {} && rucloud dev .", dest.display(), dest.display());
         return Ok(());
     }
+    deploy(&dest, &o.app.clone().unwrap_or_else(|| name.to_string()), o, &format!("rupm install {from}"))
+}
+
+/// 建置並部署已經下載好的應用資料夾：準備資源（D1 migrations、secrets）→ npm install / build → 部署
+pub fn deploy(dest: &Path, app_name: &str, o: &AppOpts, msg: &str) -> Result<(), String> {
+    let secrets = prepare(dest);
     // 有 npm 依賴就安裝；有 build script 就建置
     if let Ok(t) = fs::read_to_string(dest.join("package.json")) {
         let pj: Value = serde_json::from_str(&t).unwrap_or(Value::Null);
         let has_deps = ["dependencies", "devDependencies"].iter().any(|k| pj[k].as_object().is_some_and(|o| !o.is_empty()));
         if has_deps {
-            crate::tool_in(Some(&dest), "npm", &["install"])?;
+            crate::tool_in(Some(dest), "npm", &["install"])?;
         }
         if pj["scripts"]["build"].is_string() {
-            crate::tool_in(Some(&dest), "npm", &["run", "build"])?;
+            crate::tool_in(Some(dest), "npm", &["run", "build"])?;
         }
     }
-    let app_name = o.app.clone().unwrap_or_else(|| name.to_string());
     if o.wrangler {
-        return crate::tool_in(Some(&dest), "npx", &["wrangler", "deploy", "--name", &app_name]);
+        crate::tool_in(Some(dest), "npx", &["wrangler", "deploy", "--name", app_name])?;
+        ensure_secrets(app_name, &secrets, o, dest)?;
+        if uses_d1(dest) && dest.join("migrations").is_dir() {
+            println!("D1 的 migrations 請套用到 Cloudflare：cd {} && npx wrangler d1 migrations apply <資料庫> --remote", dest.display());
+        }
+        return Ok(());
     }
     let dest_s = dest.to_string_lossy().to_string();
-    let msg = format!("rupm install {from}");
-    let mut args = vec!["deploy", dest_s.as_str(), "--app", app_name.as_str(), "-m", msg.as_str()];
+    let mut args = vec!["deploy", dest_s.as_str(), "--app", app_name, "-m", msg];
     let admin = admin(o);
     if let Some(a) = &admin {
         args.extend(["--admin", a.as_str()]);
     }
     crate::tool_in(None, "rucloud", &args)?;
-    println!("已部署 {app_name}（之後要更新：rucloud deploy {dest_s} --app {app_name}）");
+    ensure_secrets(app_name, &secrets, o, dest)?; // rucloud secret put 會自己重新載入應用
+    println!("已部署 {app_name}（之後要更新：rupm update app:{app_name}）");
     Ok(())
+}
+
+fn wrangler_text(dir: &Path) -> String {
+    ["wrangler.jsonc", "wrangler.json", "wrangler.toml"].iter().filter_map(|f| fs::read_to_string(dir.join(f)).ok()).collect::<Vec<_>>().join("\n")
+}
+
+/// wrangler 設定有 D1 綁定
+pub fn uses_d1(dir: &Path) -> bool {
+    wrangler_text(dir).contains("d1_databases")
+}
+
+/// 部署前的準備，回傳應用需要的 secrets 名稱。
+/// - D1：rucloud 部署時會自動套用 migrations/；應用只有 schema.sql 時，轉成 migrations/0001_schema.sql
+///   （migrations 會記錄套用過哪些，之後升級不會重複執行）
+pub fn prepare(dir: &Path) -> Vec<String> {
+    let cfg = wrangler_text(dir);
+    if cfg.contains("d1_databases") && !cfg.contains("migrations_dir") && !dir.join("migrations").exists() {
+        if let Some(schema) = ["schema.sql", "db/schema.sql", "sql/schema.sql"].iter().map(|f| dir.join(f)).find(|f| f.is_file()) {
+            let m = dir.join("migrations");
+            if fs::create_dir_all(&m).is_ok() && fs::copy(&schema, m.join("0001_schema.sql")).is_ok() {
+                println!("D1：{} 轉成 migrations/0001_schema.sql，部署時自動建立資料表", schema.strip_prefix(dir).unwrap_or(&schema).display());
+            }
+        }
+    }
+    secret_keys(dir)
+}
+
+/// .dev.vars.example（或 .sample、.template、.env.example）列出的 secrets 名稱
+pub fn secret_keys(dir: &Path) -> Vec<String> {
+    let Some(t) = [".dev.vars.example", ".dev.vars.sample", ".dev.vars.template", ".env.example"].iter().find_map(|f| fs::read_to_string(dir.join(f)).ok()) else {
+        return vec![];
+    };
+    t.lines()
+        .filter_map(|l| {
+            let l = l.trim().strip_prefix("export ").unwrap_or(l.trim());
+            let (k, _) = l.split_once('=')?;
+            let k = k.trim();
+            (!l.starts_with('#') && !k.is_empty() && k.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')).then(|| k.to_string())
+        })
+        .collect()
+}
+
+/// 還沒設定的 secrets：環境變數 RUPM_SECRET_<名稱> 有值就用，終端機上就逐一詢問，否則印出設定方式
+fn ensure_secrets(app: &str, keys: &[String], o: &AppOpts, dir: &Path) -> Result<(), String> {
+    use std::io::{IsTerminal, Write};
+    use std::process::{Command, Stdio};
+    if keys.is_empty() {
+        return Ok(());
+    }
+    let admin = admin(o);
+    let with_admin = |mut v: Vec<String>| {
+        if let (false, Some(a)) = (o.wrangler, &admin) {
+            v.extend(["--admin".into(), a.clone()]);
+        }
+        v
+    };
+    let (prog, list_args): (&str, Vec<String>) = if o.wrangler {
+        ("npx", vec!["wrangler".into(), "secret".into(), "list".into(), "--name".into(), app.into()])
+    } else {
+        ("rucloud", with_admin(vec!["secret".into(), "list".into(), app.into()]))
+    };
+    let existing = Command::new(prog).args(&list_args).current_dir(dir).output().map(|o| String::from_utf8_lossy(&o.stdout).to_string()).unwrap_or_default();
+    let missing: Vec<&String> = keys.iter().filter(|k| !existing.contains(k.as_str())).collect();
+    let mut later = vec![];
+    for k in missing {
+        let value = match std::env::var(format!("RUPM_SECRET_{k}")) {
+            Ok(v) if !v.is_empty() => Some(v),
+            _ if std::io::stdin().is_terminal() => {
+                print!("{app} 需要 secret {k}（直接按 Enter 略過）：");
+                let _ = std::io::stdout().flush();
+                let mut line = String::new();
+                std::io::stdin().read_line(&mut line).map_err(|e| e.to_string())?;
+                Some(line.trim().to_string()).filter(|v| !v.is_empty())
+            }
+            _ => None,
+        };
+        let Some(v) = value else {
+            later.push(k.clone());
+            continue;
+        };
+        let args: Vec<String> = if o.wrangler {
+            vec!["wrangler".into(), "secret".into(), "put".into(), k.clone(), "--name".into(), app.into()]
+        } else {
+            with_admin(vec!["secret".into(), "put".into(), app.into(), k.clone()])
+        };
+        println!("\x1b[2m→ {prog} {}\x1b[0m", args.join(" "));
+        let mut child = Command::new(prog).args(&args).current_dir(dir).stdin(Stdio::piped()).spawn().map_err(|e| format!("執行 {prog} 失敗：{e}"))?;
+        child.stdin.take().unwrap().write_all(v.as_bytes()).map_err(|e| e.to_string())?;
+        if !child.wait().map_err(|e| e.to_string())?.success() {
+            return Err(format!("設定 secret {k} 失敗"));
+        }
+    }
+    if !later.is_empty() {
+        println!("還沒設定的 secrets（應用可能無法正常運作）：");
+        for k in &later {
+            if o.wrangler {
+                println!("  npx wrangler secret put {k} --name {app}");
+            } else {
+                println!("  echo -n 值 | rucloud secret put {app} {k}{}", admin.as_ref().map(|a| format!(" --admin {a}")).unwrap_or_default());
+            }
+        }
+        println!("（也可以設環境變數 RUPM_SECRET_<名稱> 再執行 rupm install / update）");
+    }
+    Ok(())
+}
+
+/// 升級已安裝的應用：下載新版取代資料夾（保留 .dev.vars 與本機資料 .rucloud、.wrangler；
+/// 舊版留在 .rupm-backup/），再重新部署。rucloud 上的 D1、KV、R2 資料跟著應用名稱，不受影響；新的 migrations 部署時自動套用。
+pub fn upgrade(p: &crate::lock::Locked, commit: &str, o: &AppOpts) -> Result<(), String> {
+    let dir = p.dir.clone().unwrap_or_else(|| p.name.clone());
+    let dest = PathBuf::from(&dir);
+    let git = p.git.as_deref().ok_or("rupm.lock 缺少 git 位址")?;
+    let new = dest.with_file_name(format!(".{}.rupm-new", dest.file_name().and_then(|n| n.to_str()).unwrap_or("app")));
+    let _ = fs::remove_dir_all(&new);
+    download(git, commit, p.subdir.as_deref().unwrap_or(""), &new)?;
+    if dest.exists() {
+        let old = p.commit.as_deref().map(|c| &c[..12.min(c.len())]).unwrap_or("old");
+        let backup = PathBuf::from(".rupm-backup").join(format!("{}-{old}", dest.file_name().and_then(|n| n.to_str()).unwrap_or("app")));
+        let _ = fs::remove_dir_all(&backup);
+        fs::create_dir_all(backup.parent().unwrap()).map_err(|e| e.to_string())?;
+        fs::rename(&dest, &backup).map_err(|e| format!("備份 {} 失敗：{e}", dest.display()))?;
+        fs::rename(&new, &dest).map_err(|e| format!("搬到 {} 失敗：{e}", dest.display()))?;
+        for keep in [".dev.vars", ".rucloud", ".wrangler", "node_modules"] {
+            if backup.join(keep).exists() && !dest.join(keep).exists() {
+                let _ = fs::rename(backup.join(keep), dest.join(keep));
+            }
+        }
+        if let Ok(rd) = fs::read_dir(&backup) {
+            for e in rd.flatten() {
+                let n = e.file_name().to_string_lossy().to_string();
+                if n.starts_with(".dev.vars.") && !dest.join(&n).exists() && ![".example", ".sample", ".template"].iter().any(|x| n.ends_with(x)) {
+                    let _ = fs::rename(e.path(), dest.join(&n));
+                }
+            }
+        }
+        println!("舊版備份在 {}", backup.display());
+    } else {
+        fs::rename(&new, &dest).map_err(|e| format!("搬到 {} 失敗：{e}", dest.display()))?;
+    }
+    if !o.sync {
+        println!("已下載新版到 {}（--no-sync：沒有建置與部署）", dest.display());
+        return Ok(());
+    }
+    let app_name = o.app.clone().or(p.app.clone()).unwrap_or_else(|| p.name.clone());
+    deploy(&dest, &app_name, o, &format!("rupm update {}", &commit[..12.min(commit.len())]))
 }
 
 fn admin(o: &AppOpts) -> Option<String> {
@@ -193,6 +348,23 @@ pub fn remove(name: &str, o: &AppOpts) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn prepare_d1_and_secrets() {
+        let d = std::env::temp_dir().join(format!("rupm-prepare-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        fs::write(d.join("wrangler.toml"), "name = \"x\"\n[[d1_databases]]\nbinding = \"DB\"\ndatabase_name = \"x\"\n").unwrap();
+        fs::write(d.join("schema.sql"), "CREATE TABLE IF NOT EXISTS t (a);\n").unwrap();
+        fs::write(d.join(".dev.vars.example"), "# 說明\nAPI_KEY=\nexport SESSION_SECRET=xxx\n\nbad key=1\n").unwrap();
+        assert_eq!(prepare(&d), ["API_KEY", "SESSION_SECRET"]);
+        assert!(d.join("migrations/0001_schema.sql").exists());
+        // 已經有 migrations：不動
+        fs::write(d.join("schema.sql"), "changed").unwrap();
+        prepare(&d);
+        assert_ne!(fs::read_to_string(d.join("migrations/0001_schema.sql")).unwrap(), "changed");
+        let _ = fs::remove_dir_all(&d);
+    }
 
     #[test]
     fn sources() {

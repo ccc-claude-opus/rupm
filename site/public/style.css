@@ -469,3 +469,5 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .trust-panel img { height: 20px; }
 .muted { color: #6b7280; }
 .ok { color: #15803d; }
+.app-shot { max-width: 100%; border: 1px solid #e5e7eb; border-radius: 8px; }
+.app-preview:empty { display: none; }

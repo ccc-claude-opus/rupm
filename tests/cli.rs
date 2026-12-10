@@ -95,6 +95,8 @@ fn route(path: &str) -> (&'static str, String) {
             {"eco":"lean","name":"mathlib","version":"","stars":4809,"description":"The math library of Lean 4"}]}]})),
         "/api/pkg/app/hello" => ok(serde_json::json!({"eco":"app","name":"hello","repo":"x/monorepo","path":"apps/hello",
             "install":{"git": format!("file://{}", src_repo().display()),"branch":"main","path":"apps/hello","app":"hello"}})),
+        "/api/pkg/app/upg" => ok(serde_json::json!({"eco":"app","name":"upg","repo":"x/upg",
+            "install":{"git": format!("file://{}", upg_repo().display()),"branch":"main","path":"","app":"upg"}})),
         "/api/pkg/lean/foo" => ok(serde_json::json!({"eco":"lean","name":"foo","repo":"x/foo","reservoir":false,
             "install":{"lake":"foo","git": format!("file://{}", tagged_repo().display()),"rev":"main"}})),
         "/api/pkg/cpp/bar" => ok(serde_json::json!({"eco":"cpp","name":"bar","repo":"x/bar","conan":false,
@@ -517,4 +519,62 @@ fn telemetry_and_audit() {
     let (ok, out) = rupm_env(&d, &reg, &["audit"], &osv);
     assert!(!ok, "有漏洞時結束碼不是 0：{out}");
     assert!(out.contains("crates.io:time@0.1.43") && out.contains("RUSTSEC-2020-0071") && out.contains("Potential segfault") && out.contains("修正於 0.2.23"), "{out}");
+}
+
+fn upg_repo() -> PathBuf {
+    std::env::temp_dir().join(format!("rupm-test-upgrepo-{}", std::process::id()))
+}
+
+#[test]
+fn app_resources_and_upgrade() {
+    let r = upg_repo();
+    let _ = fs::remove_dir_all(&r);
+    fs::create_dir_all(&r).unwrap();
+    let git = |args: &[&str]| assert!(Command::new("git").args(args).current_dir(&r).output().unwrap().status.success(), "git {args:?}");
+    fs::write(r.join("wrangler.toml"), "name = \"upg\"\nmain = \"index.js\"\n[[d1_databases]]\nbinding = \"DB\"\ndatabase_name = \"upg\"\n").unwrap();
+    fs::write(r.join("index.js"), "v1\n").unwrap();
+    fs::write(r.join("schema.sql"), "CREATE TABLE IF NOT EXISTS t (a);\n").unwrap();
+    fs::write(r.join(".dev.vars.example"), "API_KEY=\nOTHER=\n").unwrap();
+    git(&["init", "-q", "-b", "main"]);
+    git(&["add", "-A"]);
+    git(&["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "v1"]);
+
+    let reg = fake_registry();
+    let d = tmpdir("upg");
+    let bin = d.join("bin");
+    fs::create_dir_all(&bin).unwrap();
+    let log = d.join("rucloud.log");
+    // 假的 rucloud：記下參數；secret list 回報 OTHER 已經設定；secret put 記下收到的值
+    fs::write(bin.join("rucloud"), format!("#!/bin/sh\necho \"$@\" >> {l}\nif [ \"$1 $2\" = \"secret list\" ]; then echo OTHER; fi\nif [ \"$1 $2\" = \"secret put\" ]; then echo \"value=$(cat)\" >> {l}; fi\n", l = log.display())).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(bin.join("rucloud"), fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap());
+    let env = [("PATH", path.as_str()), ("RUPM_SECRET_API_KEY", "k123"), ("RUPM_NO_TELEMETRY", "1")];
+    let (ok, out) = rupm_env(&d, &reg, &["install", "app:upg"], &env);
+    assert!(ok, "{out}");
+    assert!(d.join("upg/migrations/0001_schema.sql").exists(), "schema.sql 轉成 migration");
+    let calls = fs::read_to_string(&log).unwrap();
+    assert!(calls.contains("secret put upg API_KEY") && calls.contains("value=k123") && !calls.contains("put upg OTHER"), "{calls}");
+    fs::write(d.join("upg/.dev.vars"), "API_KEY=local\n").unwrap();
+    let (_, out) = rupm(&d, &reg, &["list"]);
+    assert!(out.contains("upg @ main"), "{out}");
+
+    // 上游出了新版：rupm update 換掉資料夾、保留 .dev.vars、重新部署
+    fs::write(r.join("index.js"), "v2\n").unwrap();
+    git(&["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "v2"]);
+    let (ok, out) = rupm_env(&d, &reg, &["outdated"], &env);
+    assert!(ok && out.contains("app:upg"), "{out}");
+    let (ok, out) = rupm_env(&d, &reg, &["update", "app:upg"], &env);
+    assert!(ok, "{out}");
+    assert_eq!(fs::read_to_string(d.join("upg/index.js")).unwrap(), "v2\n");
+    assert_eq!(fs::read_to_string(d.join("upg/.dev.vars")).unwrap(), "API_KEY=local\n");
+    assert!(fs::read_dir(d.join(".rupm-backup")).unwrap().count() == 1, "舊版備份");
+    let deploys = fs::read_to_string(&log).unwrap().lines().filter(|l| l.starts_with("deploy upg")).count();
+    assert_eq!(deploys, 2);
+    let lock = fs::read_to_string(d.join("rupm.lock")).unwrap();
+    let head = String::from_utf8(Command::new("git").args(["rev-parse", "HEAD"]).current_dir(&r).output().unwrap().stdout).unwrap();
+    assert!(lock.contains(head.trim()), "{lock}");
 }
