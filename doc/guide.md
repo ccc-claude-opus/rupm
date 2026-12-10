@@ -53,7 +53,7 @@ rupm new lean myproj             # 建立專案；rupm new lean-c、rupm new ver
 
 1. **自動**：rupm 每小時監控 GitHub，Lean、C/C++、Cloudflare 應用、Veryl、Zig、Verilog 的熱門專案會自動加入。
 2. **rupm publish**：在 repo 裡執行 `rupm login && rupm publish`。rupm 用你的 GitHub 身分確認你對 repo 有 push 權限。
-3. **GitHub App**：安裝 rupm 的 GitHub App，安裝即收錄，push、release、tag 即時更新（[github-app.md](github-app.md)）。
+3. **GitHub App**：安裝 [rupm 的 GitHub App](https://github.com/apps/rupm-index)，安裝即收錄，push、release、tag 即時更新（[github-app.md](github-app.md)）。
 
 收錄之後：
 

@@ -28,6 +28,9 @@
   }
 
   const DICT = {
+  "或是安裝 ": "Or install ",
+  "rupm 的 GitHub App": "the rupm GitHub App",
+  "：安裝到 repo 就自動收錄，之後 push、release、tag 時索引即時更新。": ": installing it on a repo adds it to rupm, and pushes, releases and tags update the index right away.",
   "rupm 替 Lean（lake）、C/C++（conan / CMake）與 Cloudflare Workers / rucloud 應用整理 GitHub 上最重要的前 100 個套件（應用可以在 repo 的子資料夾裡）；Rust、npm、pip 直接轉接官方 registry。": "rupm curates the 100 most important packages on GitHub for Lean (lake), C/C++ (conan / CMake), and Cloudflare Workers / rucloud apps (apps can be in repo subdirectories); Rust, npm, and pip link directly to their official registries.",
   "Lean、C/C++ 或 Cloudflare 應用已經放在 GitHub 上？在 repo（或它的子資料夾）裡執行下面的指令就能收錄進 rupm。rupm 用你的 GitHub 身分確認你對那個 repo 有 push 權限；名稱重複時可以換名稱，或用 GitHub 位址當名稱（": "Do you already have a Lean, C/C++, or Cloudflare app on GitHub? Run the command below in the repo (or one of its subdirectories) to add it to rupm. rupm uses your GitHub identity to verify that you have push access to the repo; if the name is already taken, choose another one or use the GitHub URL as the name (",
   "rupm · 跑在 rucloud 上 · 資料來源：Reservoir、GitHub、ConanCenter、crates.io、npm、PyPI、cloudflare/templates": "rupm · Runs on rucloud · Data sources: Reservoir, GitHub, ConanCenter, crates.io, npm, PyPI, cloudflare/templates",

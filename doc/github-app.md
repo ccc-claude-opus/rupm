@@ -32,7 +32,9 @@
    ```
 
 4. 在 App 頁面的 **Advanced → Recent Deliveries** 看得到 ping 的回應 `{"ok":true,"pong":true}` 就成功了。
-5. 把 App 的公開網址（`https://github.com/apps/rupm`）放到網站與 README，讓維護者安裝。
+5. 把 App 的公開網址放到網站與 README，讓維護者安裝。rupm.rucloud.cc 的 App 是 <https://github.com/apps/rupm-index>。
+
+GitHub 要求先產生 private key 才能安裝 App；rupm 用不到它，產生後妥善保存或刪掉即可，不要放進 repo。
 
 rupm 不需要 App 的 private key：webhook 已經帶了需要的資料，缺的部分（repo 的說明、星數）用公開的 GitHub API 補（設了 `GITHUB_TOKEN` 就帶上，放寬次數限制）。
 

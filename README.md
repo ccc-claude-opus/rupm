@@ -262,7 +262,7 @@ python3 scripts/build_index.py            # 全部；也可以只做 lean / cpp 
 
 ## GitHub App 與建置驗證
 
-- **GitHub App**：維護者把 rupm App 安裝到 repo，就自動收錄（安裝本身證明了維護者身分）；之後每次 push 到預設分支、發 release、建 tag，索引立刻更新。設定方式見 [doc/github-app.md](doc/github-app.md)。每小時的監控（下一節）變成補充，用來找還沒安裝 App 的專案。
+- **GitHub App**：維護者把 [rupm App](https://github.com/apps/rupm-index) 安裝到 repo，就自動收錄（安裝本身證明了維護者身分）；之後每次 push 到預設分支、發 release、建 tag，索引立刻更新。設定方式見 [doc/github-app.md](doc/github-app.md)。每小時的監控（下一節）變成補充，用來找還沒安裝 App 的專案。
 - **建置驗證**：`.github/workflows/verify.yml` 每週日用 `scripts/verify.py` 實際建置各語言前 15 名的最新穩定版（Lean：`lake build`；C/C++：`cmake` 建置；應用：`npm install`、`npm run build`、`wrangler deploy --dry-run`），結果送到網站。套件頁顯示「建置通過 / 失敗」與紀錄，搜尋排序也會算進去。
 
 ```bash

@@ -262,7 +262,7 @@ After regeneration, commit and redeploy. The `generated` timestamp in the JSON c
 
 ## GitHub App and Build Verification
 
-- **GitHub App**: When a maintainer installs the rupm App on a repository, the project is published automatically (the installation itself verifies the maintainer's identity). Every subsequent push to the default branch, release, or tag immediately updates the index. See [doc/github-app.md](doc/github-app.md) for setup instructions. The hourly watcher described below complements the App by finding projects that have not installed it.
+- **GitHub App**: When a maintainer installs the [rupm App](https://github.com/apps/rupm-index) on a repository, the project is published automatically (the installation itself verifies the maintainer's identity). Every subsequent push to the default branch, release, or tag immediately updates the index. See [doc/github-app.md](doc/github-app.md) for setup instructions. The hourly watcher described below complements the App by finding projects that have not installed it.
 - **Build verification**: Every Sunday, `.github/workflows/verify.yml` uses `scripts/verify.py` to build the latest stable versions of the top 15 packages in each ecosystem (Lean: `lake build`; C/C++: build with `cmake`; applications: `npm install`, `npm run build`, and `wrangler deploy --dry-run`). Results are sent to the website. Package pages show "Build passed / failed" along with the history, and search ranking also takes the results into account.
 
 ```bash

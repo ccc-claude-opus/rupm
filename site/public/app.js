@@ -155,6 +155,7 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
       <section class="section"><h2 class="section-title">收錄你的專案</h2><div class="install-panel">
         <p>Lean、C/C++ 或 Cloudflare 應用已經放在 GitHub 上？在 repo（或它的子資料夾）裡執行下面的指令就能收錄進 rupm。rupm 用你的 GitHub 身分確認你對那個 repo 有 push 權限；名稱重複時可以換名稱，或用 GitHub 位址當名稱（<code>--github</code>）。</p>
         <div class="code-block"><div class="code-heading"><span>Terminal</span>${copyButton(PUBLISH_CODE)}</div><pre>${esc(PUBLISH_CODE)}</pre></div>
+        <p>或是安裝 <a href="https://github.com/apps/rupm-index" target="_blank" rel="noopener">rupm 的 GitHub App</a>：安裝到 repo 就自動收錄，之後 push、release、tag 時索引即時更新。</p>
       </div></section>
       <section class="section"><h2 class="section-title">安裝 rupm CLI</h2><div class="install-panel">
         <p>安裝後即可跨語言搜尋與安裝套件：</p>
