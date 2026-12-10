@@ -176,5 +176,10 @@
  "首頁": "Startseite",
  "個": " ",
  "共": "",
- "由": "von "
+ "由": "von ",
+ "in 只能是": "in muss eines davon sein: ",
+ "名稱與說明": "Name und Beschreibung",
+ "只搜名稱": "Nur Name",
+ "只搜說明": "Nur Beschreibung",
+ "搜尋範圍": "Suchen in"
 }

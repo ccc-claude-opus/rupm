@@ -71,11 +71,32 @@ fn hit(eco: &str, v: &Value) -> Hit {
     }
 }
 
-pub fn search(eco: &str, q: &str, limit: usize) -> Result<Vec<Hit>, String> {
+/// 搜尋。scope：all 名稱與說明、name 只搜名稱、desc 只搜說明（rupm 網站代查的由網站過濾；crates.io、npm、PyPI 在這裡過濾）
+pub fn search(eco: &str, q: &str, limit: usize, scope: &str) -> Result<Vec<Hit>, String> {
+    if scope == "all" || !matches!(eco, "rust" | "npm" | "pip") {
+        return search_all(eco, q, limit, scope);
+    }
+    let terms: Vec<String> = q.to_lowercase().split([' ', ',']).filter(|t| !t.is_empty()).map(String::from).collect();
+    let hits = search_all(eco, q, (limit * 3).min(100), scope)?;
+    Ok(hits.into_iter().filter(|h| in_scope(h, &terms, scope)).take(limit).collect())
+}
+
+/// 每個詞都出現在範圍內的欄位
+pub fn in_scope(h: &Hit, terms: &[String], scope: &str) -> bool {
+    let field = match scope {
+        "name" => h.name.to_lowercase(),
+        "desc" => h.description.to_lowercase(),
+        _ => return true,
+    };
+    terms.iter().all(|t| field.contains(t.as_str()))
+}
+
+fn search_all(eco: &str, q: &str, limit: usize, scope: &str) -> Result<Vec<Hit>, String> {
     match eco {
         // rupm 索引裡的語言，以及描述檔的語言（轉接的也由 rupm 網站代查）
         e if !matches!(e, "rust" | "npm" | "pip") => {
-            let url = format!("{}/api/search?eco={eco}&q={}&limit={limit}", registry(), enc(q));
+            let scope_q = if scope == "all" { String::new() } else { format!("&in={scope}") };
+            let url = format!("{}/api/search?eco={eco}&q={}&limit={limit}{scope_q}", registry(), enc(q));
             let d = get_json(&url)?.unwrap_or(Value::Null);
             Ok(d["results"][0]["results"].as_array().map(|a| a.iter().map(|v| hit(eco, v)).collect()).unwrap_or_default())
         }
@@ -199,4 +220,20 @@ pub fn report_install(eco: &str, name: &str) {
         return;
     }
     let _ = post_json(&format!("{}/api/stats/install", registry()), &serde_json::json!({ "eco": eco, "name": name }), 3);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn search_scope() {
+        let h = Hit { eco: "rust".into(), name: "serde_json".into(), version: String::new(), description: "A JSON serialization file format".into(), stars: None, downloads: None };
+        let t = |s: &str| s.split(' ').map(String::from).collect::<Vec<_>>();
+        assert!(in_scope(&h, &t("json"), "name"));
+        assert!(!in_scope(&h, &t("serialization"), "name"));
+        assert!(in_scope(&h, &t("serialization"), "desc"));
+        assert!(!in_scope(&h, &t("serde"), "desc"));
+        assert!(in_scope(&h, &t("anything"), "all"));
+    }
 }

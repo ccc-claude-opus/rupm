@@ -19,6 +19,16 @@ test('ecosystems：內建的六種語言加上描述檔的語言', async () => {
   assert.deepEqual(body.filter((e) => e.indexed).map((e) => e.id), ['lean', 'cpp', 'app', 'verilog', 'veryl', 'zig']);
 });
 
+test('search 的範圍 in=name / in=desc；其他值回 400', async () => {
+  const name = await get('/api/search?q=mathlib&eco=lean&in=name');
+  assert.equal(name.status, 200);
+  assert.equal(name.body.in, 'name');
+  assert.ok(name.body.results[0].results.every((p) => (p.name + ' ' + (p.repo || '').split('/').pop()).toLowerCase().includes('mathlib')));
+  const desc = await get('/api/search?q=mathlib&eco=lean&in=desc');
+  assert.ok(desc.body.results[0].results.every((p) => (p.description + ' ' + (p.topics || []).join(' ')).toLowerCase().includes('mathlib')));
+  assert.equal((await get('/api/search?q=x&in=title')).status, 400);
+});
+
 test('/api/v1 跟 /api 是同一組 API', async () => {
   const a = await get('/api/v1/pkg/cpp/fmt');
   const b = await get('/api/pkg/cpp/fmt');

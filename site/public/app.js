@@ -27,6 +27,10 @@ rupm publish              # 自動判斷 lean / cpp / app
 rupm publish --name mylib # 名稱重複時換一個
 rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
   let debounceTimer = 0, renderToken = 0, currentEco = 'all', lastReturnHash = '#eco=all';
+  // 搜尋範圍：all 名稱與說明、name 只搜名稱、desc 只搜說明（網址的 in=）
+  const SCOPES = { all: '名稱與說明', name: '只搜名稱', desc: '只搜說明' };
+  const scopeSelect = document.getElementById('search-scope');
+  let currentScope = 'all';
   const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
   })[char]);
@@ -214,19 +218,19 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
       if (token === renderToken) app.innerHTML = errorHtml('無法載入熱門套件', error.message, '#eco=all');
     }
   }
-  async function renderSearch(query, eco, token) {
+  async function renderSearch(query, eco, scope, token) {
     app.innerHTML = '<div class="loading" role="status">搜尋中…</div>';
     try {
-      const data = await api(`/api/search?q=${encodeURIComponent(query)}&eco=${eco}&limit=20`);
+      const data = await api(`/api/search?q=${encodeURIComponent(query)}&eco=${eco}&limit=20${scope === 'all' ? '' : `&in=${scope}`}`);
       if (token !== renderToken) return;
       const all = Array.isArray(data.results) ? data.results : [];
       // 全部語言一起搜時，只顯示有結果（或出錯）的語言
       const groups = all.length > 1 ? all.filter((g) => g.error || (g.results || []).length) : all;
       const total = groups.reduce((sum, group) => sum + (Array.isArray(group.results) ? group.results.length : 0), 0);
       const empty = total ? '' : '<div class="empty-state"><h2>找不到符合的套件</h2><p>請試著使用其他關鍵字或切換語言。</p></div>';
-      app.innerHTML = `<section class="search-page"><div class="results-heading"><h1>搜尋結果</h1><span>「${esc(query)}」</span></div>${groups.map(resultGroup).join('')}${empty}</section>`;
+      app.innerHTML = `<section class="search-page"><div class="results-heading"><h1>搜尋結果</h1><span>「${esc(query)}」${scope === 'all' ? '' : ` · ${esc(SCOPES[scope])}`}</span></div>${groups.map(resultGroup).join('')}${empty}</section>`;
     } catch (error) {
-      if (token === renderToken) app.innerHTML = errorHtml('搜尋失敗', error.message, `#q=${encodeURIComponent(query)}&eco=${eco}`);
+      if (token === renderToken) app.innerHTML = errorHtml('搜尋失敗', error.message, searchHash(query, eco, scope));
     }
   }
   // Cloudflare 應用：README 裡的第一張圖當截圖
@@ -354,7 +358,8 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
     const q = (params.get('q') || '').trim();
     const requestedEco = params.get('eco') || 'all';
     const eco = isEco(requestedEco) ? requestedEco : 'all';
-    return { type: q ? 'search' : 'list', q, eco };
+    const scope = Object.prototype.hasOwnProperty.call(SCOPES, params.get('in')) ? params.get('in') : 'all';
+    return { type: q ? 'search' : 'list', q, eco, scope };
   }
   function updateTabs() {
     for (const button of tabs.querySelectorAll('[data-eco]')) {
@@ -386,7 +391,9 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
     updateTabs();
     if (state.type === 'search') {
       input.value = state.q;
-      renderSearch(state.q, state.eco, token);
+      currentScope = state.scope;
+      if (scopeSelect) scopeSelect.value = currentScope;
+      renderSearch(state.q, state.eco, state.scope, token);
     } else if (INDEXED.includes(state.eco)) {
       input.value = '';
       renderHot(state.eco, token);
@@ -400,8 +407,9 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
     if (location.hash === target) route();
     else location.hash = target;
   }
-  function searchHash(query, eco) {
-    return query ? `#q=${encodeURIComponent(query)}&eco=${eco}` : `#eco=${eco}`;
+  function searchHash(query, eco, scope = 'all') {
+    if (!query) return `#eco=${eco}`;
+    return `#q=${encodeURIComponent(query)}&eco=${eco}${scope === 'all' ? '' : `&in=${scope}`}`;
   }
   async function copyText(text) {
     try {
@@ -422,11 +430,11 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     clearTimeout(debounceTimer);
-    go(searchHash(input.value.trim(), currentEco));
+    go(searchHash(input.value.trim(), currentEco, currentScope));
   });
   input.addEventListener('input', () => {
     clearTimeout(debounceTimer);
-    debounceTimer = window.setTimeout(() => go(searchHash(input.value.trim(), currentEco)), 300);
+    debounceTimer = window.setTimeout(() => go(searchHash(input.value.trim(), currentEco, currentScope)), 300);
   });
   tabs.addEventListener('click', (event) => {
     const button = event.target.closest('[data-eco]');
@@ -434,14 +442,19 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
     clearTimeout(debounceTimer);
     currentEco = button.dataset.eco;
     updateTabs();
-    go(searchHash(input.value.trim(), currentEco));
+    go(searchHash(input.value.trim(), currentEco, currentScope));
+  });
+  if (scopeSelect) scopeSelect.addEventListener('change', () => {
+    currentScope = scopeSelect.value;
+    clearTimeout(debounceTimer);
+    if (input.value.trim()) go(searchHash(input.value.trim(), currentEco, currentScope));
   });
   if (moreLangs) moreLangs.addEventListener('change', () => {
     if (!moreLangs.value) return;
     clearTimeout(debounceTimer);
     currentEco = moreLangs.value;
     updateTabs();
-    go(searchHash(input.value.trim(), currentEco));
+    go(searchHash(input.value.trim(), currentEco, currentScope));
   });
   app.addEventListener('click', async (event) => {
     const button = event.target.closest('[data-copy]');

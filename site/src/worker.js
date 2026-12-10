@@ -98,11 +98,13 @@ export default {
         const eco = url.searchParams.get('eco') || 'all';
         const limit = Math.min(Math.max(parseInt(url.searchParams.get('limit') || '20', 10) || 20, 1), 100);
         if (!q) return json({ error: '缺少 q' }, 400);
+        const scope = url.searchParams.get('in') || 'all';
+        if (!trust.SCOPES.includes(scope)) return json({ error: `in 只能是 ${trust.SCOPES.join('、')}` }, 400);
         // 全部：不含轉接 GitHub 搜尋的語言（Go、Julia），避免每次都用到 GitHub 搜尋的額度；要搜它們請指定 eco
         const ecos = eco === 'all' ? ECOSYSTEMS.filter((e) => !(LANG[e.id] && LANG[e.id].search)).map((e) => e.id) : [eco];
         if (ecos.some((e) => !ECOSYSTEMS.find((x) => x.id === e))) return json({ error: `不支援的 eco：${eco}` }, 400);
-        const parts = await Promise.all(ecos.map((e) => search(env, e, q, limit).catch((err) => ({ eco: e, error: String(err.message || err), results: [] }))));
-        return json({ q, results: parts });
+        const parts = await Promise.all(ecos.map((e) => search(env, e, q, limit, scope).catch((err) => ({ eco: e, error: String(err.message || err), results: [] }))));
+        return json({ q, in: scope, results: parts });
       }
       if (path === '/api/top') {
         const eco = url.searchParams.get('eco') || 'lean';
@@ -170,7 +172,7 @@ async function ensureData(env) {
   loaded = true;
 }
 
-const searchIndex = (env, eco, q, limit) => trust.searchIndex(env, eco, q, limit, withInstall);
+const searchIndex = (env, eco, q, limit, scope) => trust.searchIndex(env, eco, q, limit, withInstall, scope);
 
 // ---------------------------------------------------------------- 官方 registry
 
@@ -181,11 +183,17 @@ async function getJson(url) {
   return res.json();
 }
 
-async function search(env, eco, q, limit) {
-  let results;
-  if (INDEXED.includes(eco)) {
-    results = await searchIndex(env, eco, q, limit);
-  } else if (eco === 'rust') {
+async function search(env, eco, q, limit, scope = 'all') {
+  if (INDEXED.includes(eco)) return { eco, results: await searchIndex(env, eco, q, limit, scope) };
+  // 轉接的語言：官方 registry 的搜尋；指定範圍時多拿一些，再過濾掉範圍外的
+  const r = await searchRegistry(env, eco, q, scope === 'all' ? limit : Math.min(limit * 3, 100));
+  const ts = trust.terms(q);
+  return { eco, results: r.filter((p) => trust.inScope(p, ts, scope)).slice(0, limit) };
+}
+
+async function searchRegistry(env, eco, q, limit) {
+  let results = [];
+  if (eco === 'rust') {
     const d = await getJson(`https://crates.io/api/v1/crates?q=${encodeURIComponent(q)}&per_page=${limit}`);
     results = (d?.crates || []).map(crate);
   } else if (eco === 'npm') {
@@ -198,7 +206,7 @@ async function search(env, eco, q, limit) {
   } else if (LANG[eco] && LANG[eco].search) {
     results = (await searchAdapter(env, LANG[eco], q, limit, UA)).map(withInstall);
   }
-  return { eco, results };
+  return results;
 }
 
 const crate = (c) => withInstall({

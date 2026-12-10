@@ -90,7 +90,7 @@ commit = "0123…"                 # rev 當時的 commit（40 字元 SHA）
 | 方法與路徑 | 說明 |
 |---|---|
 | `GET /api/v1/ecosystems` | 支援的語言：`[{id, label, indexed, …}]` |
-| `GET /api/v1/search?q=&eco=&limit=` | 搜尋；`eco=all` 回每個語言一組結果 |
+| `GET /api/v1/search?q=&eco=&limit=&in=` | 搜尋；`eco=all` 回每個語言一組結果；`in`（1.3 起）是範圍：`all`、`name`、`desc`，沒寫等於 `all` |
 | `GET /api/v1/top?eco=` | 索引的全部套件（依星數） |
 | `GET /api/v1/pkg/<eco>/<name>` | 單一套件；`install` 物件給 CLI 用（`git`、`rev`／`tag`、`lake`、`conan`、`cmake`、`path`…） |
 | `GET /api/v1/lean/versions/<name>` | Lean 套件各版本的 `lean-toolchain` |

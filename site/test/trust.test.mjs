@@ -105,3 +105,22 @@ test('rupm publish 擋下仿冒名稱（--github 可以）', async (t) => {
   const ok = await publish(r({ eco: 'lean', repo: 'evil/m', github: true }), { DB }, 'test');
   assert.equal(ok.package.name, 'evil/m');
 });
+
+test('搜尋範圍：name 只看名稱與 repo 名稱（不含擁有者），desc 只看說明與 topics', () => {
+  const leanai = { name: 'leanai', repo: 'ccc-lean/leanai', description: 'making Lean a general-purpose language', topics: ['lean4'] };
+  const other = { name: 'ten-proofs', repo: 'some-ai-lab/ten-proofs', description: 'AI-assisted proofs', topics: [] };
+  // 預設（all）：名稱、repo（含擁有者）、說明都算
+  assert.ok(trust.termScore(leanai, 'ai') > 0);
+  assert.ok(trust.termScore(other, 'ai') > 0);
+  // name：leanai 的名稱有 ai；ten-proofs 只有擁有者與說明有 ai，不算
+  assert.ok(trust.termScore(leanai, 'ai', 'name') > 0);
+  assert.equal(trust.termScore(other, 'ai', 'name'), 0);
+  // desc：ten-proofs 的說明有 ai；leanai 的說明沒有（名稱有也不算）
+  assert.ok(trust.termScore(other, 'ai', 'desc') > 0);
+  assert.equal(trust.termScore(leanai, 'ai', 'desc'), 0);
+  assert.ok(trust.termScore(leanai, 'lean4', 'desc') > 0, 'topics 算在說明裡');
+  // inScope：每個詞都要在範圍內
+  assert.ok(trust.inScope(leanai, ['lean', 'ai'], 'name'));
+  assert.ok(!trust.inScope(leanai, ['lean', 'proofs'], 'name'));
+  assert.ok(trust.inScope(leanai, ['anything'], 'all'));
+});

@@ -199,9 +199,10 @@ flowchart LR
 | 版本 | 主題 | 重點 |
 |---|---|---|
 | 1.1 ✓ | 多國語言介面 | 網站用下拉選單切換：繁中、簡中、English、Français、Deutsch、Español、日本語、한국어 |
-| 1.2 ✓ | 更多程式語言與語言目錄 | 語言列改成「常用分頁 + 更多語言選單」，加語言目錄頁；用描述檔加入 Ruby、PHP、Dart、C#、Swift 等 |
-| 1.3 | 發現還沒發佈的套件 | npm、Rust、Python 也搜 GitHub；「已發佈／未發佈」過濾；依星數排序 |
-| 1.4 | CLI 多國語言 | `rupm` 的訊息依 `LANG` 顯示（先做英文） |
+| 1.2 ✓ | 更多程式語言與語言目錄 | 語言列改成「常用分頁 + 更多語言選單」，加語言目錄頁；用描述檔加入 Ruby、PHP、Dart、C#、Gleam、Deno、R |
+| 1.3 ✓ | 搜尋範圍 | 可以只搜名稱或只搜說明（網站的範圍選單、API 的 `in=`、CLI 的 `--in`） |
+| 1.4 | 發現還沒發佈的套件 | npm、Rust、Python 也搜 GitHub；「已發佈／未發佈」過濾；依星數排序 |
+| 1.5 | CLI 多國語言 | `rupm` 的訊息依 `LANG` 顯示（先做英文） |
 
 ## 1.1：多國語言介面
 
@@ -224,7 +225,16 @@ flowchart LR
 
 **完成條件**：網站與 CLI 都能搜尋、安裝新加的語言；語言多了之後畫面仍然只有一列。✓（18 種語言）
 
-## 1.3：發現還沒發佈的套件（npm、Rust、Python 等）
+## 1.3：搜尋範圍
+
+使用者反映：搜尋分不出是名稱還是說明相符，例如搜 `lean` 會出現說明裡有 `clean` 的套件。討論過改成「以單字比對」（`clean` 不算 `lean`），但這樣 `leanai` 搜 `ai` 也找不到；最後決定**比對方式維持字串包含，改成可以指定範圍**。
+
+- [x] 範圍：`all` 名稱與說明（預設，跟以前一樣）、`name` 只搜名稱（套件名稱、repo 名稱，不含擁有者）、`desc` 只搜說明（說明、topics）。
+- [x] 網站：搜尋框左邊的範圍選單，網址記成 `#q=…&eco=…&in=name`，結果標題顯示範圍。
+- [x] API：`/api/v1/search?…&in=name`；rupm 索引的語言在 SQL 與評分都只看範圍內的欄位；轉接的語言（crates.io、npm、RubyGems…）由官方排序，網站多拿一些結果再過濾。
+- [x] CLI：`rupm search ai --in name`。
+
+## 1.4：發現還沒發佈的套件（npm、Rust、Python 等）
 
 
 這些語言已經有很好的套件管理器，但 GitHub 上很多好用的專案從來沒有發佈到官方 registry。
@@ -234,7 +244,7 @@ flowchart LR
 - 網站與 `rupm search` 加上過濾選項：全部、已發佈、未發佈。
 - 未發佈的也能裝：npm 用 `npm install github:owner/repo`、cargo 用 `cargo add --git`、pip 用 `pip install git+https://...`，版本一樣記在 `rupm.lock`。
 
-## 1.4：CLI 多國語言
+## 1.5：CLI 多國語言
 
 - [ ] CLI 的訊息抽成字典，依 `LANG` / `RUPM_LANG` 顯示；先做英文，其他語言照網站的字典流程加。
 

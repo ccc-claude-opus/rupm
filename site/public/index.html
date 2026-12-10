@@ -17,6 +17,12 @@
         <span class="brand-tagline">多語言套件搜尋</span>
       </a>
       <form class="search-form" id="search-form" role="search">
+        <label class="sr-only" for="search-scope">搜尋範圍</label>
+        <select id="search-scope" class="search-scope">
+          <option value="all">名稱與說明</option>
+          <option value="name">只搜名稱</option>
+          <option value="desc">只搜說明</option>
+        </select>
         <label class="sr-only" for="search-input">搜尋套件</label>
         <input
           id="search-input"

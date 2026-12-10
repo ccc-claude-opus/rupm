@@ -63,6 +63,7 @@ cargo install rupm                                     # Or build from source wi
 
 ```bash
 rupm search json                 # Search all languages
+rupm search ai --in name         # name only (--in desc: description only)
 rupm search math -e lean         # Search only Lean
 rupm info lean:mathlib           # Show details and manual installation instructions
 rupm install mathlib             # In a Lean project (where a lakefile is visible), lean: is optional
@@ -226,7 +227,7 @@ rupm logout
 | Path | Description |
 |---|---|
 | `GET /api/ecosystems` | Supported languages |
-| `GET /api/search?q=&eco=all\|lean\|cpp\|rust\|npm\|pip\|app&limit=20` | Search results grouped by language; PyPI has no search API, so only exact-name matches are queried |
+| `GET /api/search?q=&eco=all\|lean\|cpp\|rust\|npm\|pip\|app&limit=20&in=all\|name\|desc` | Search results grouped by language; `in` limits where to match: `all` name and description (default), `name` name only (package and repo name), `desc` description and topics only; PyPI has no search API, so only exact-name matches are queried |
 | `GET /api/top?eco=lean\|cpp\|app` | All packages in the rupm index, ordered by star count |
 | `POST /api/publish` | Publish a package: body `{eco, repo, path?, branch?, name? \| github: true}`, `Authorization: Bearer <GitHub token>`; duplicate names return 409 with a `suggestion` |
 | `DELETE /api/publish/<eco>/<name>` | Remove a package you published (the publisher or anyone with push access to the repository) |

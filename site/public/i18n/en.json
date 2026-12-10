@@ -176,5 +176,10 @@
  "首頁": "Home",
  "個": " ",
  "共": "",
- "由": "by "
+ "由": "by ",
+ "in 只能是": "in must be one of ",
+ "名稱與說明": "Name and description",
+ "只搜名稱": "Name only",
+ "只搜說明": "Description only",
+ "搜尋範圍": "Search in"
 }

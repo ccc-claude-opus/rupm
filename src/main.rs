@@ -24,7 +24,8 @@ const ECOS: [&str; 6] = ["lean", "cpp", "rust", "npm", "pip", "app"];
 const HELP: &str = "rupm — 多語言套件管理器（Lean、C/C++、Cloudflare 應用、Veryl、Zig、Verilog；Rust、npm、pip、Go、Julia 轉接各自的工具）
 
 用法：
-  rupm search <關鍵字> [-e 語言] [-n 筆數]   搜尋套件（預設搜全部語言，每種 10 筆）
+  rupm search <關鍵字> [-e 語言] [-n 筆數] [--in name|desc]
+                                            搜尋套件（預設搜全部語言，每種 10 筆；--in name 只搜名稱、desc 只搜說明）
   rupm info <套件>                          套件的詳細資料與安裝方式
   rupm install <套件>[@版本]... [--no-sync] 安裝（寫進專案的 manifest 與 rupm.lock，再呼叫 lake / conan / cargo / npm / pip）
   rupm install                              照 rupm.lock 安裝（clone 專案後用這個，版本跟 lock 一樣）
@@ -118,7 +119,7 @@ fn run(args: &[String]) -> Result<(), String> {
         for a in rest {
             if skip {
                 skip = false;
-            } else if matches!(a.as_str(), "-e" | "--eco" | "-n" | "--limit" | "--to" | "--app" | "--admin" | "--name" | "--path" | "--branch" | "--repo" | "--token" | "--toolchain") {
+            } else if matches!(a.as_str(), "-e" | "--eco" | "-n" | "--limit" | "--to" | "--app" | "--admin" | "--name" | "--path" | "--branch" | "--repo" | "--token" | "--toolchain" | "--in") {
                 skip = true;
             } else if !a.starts_with("--") {
                 v.push(a);
@@ -150,12 +151,16 @@ fn run(args: &[String]) -> Result<(), String> {
             }
             let q = positional.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(" ");
             let limit = opt("-n", "--limit").and_then(|n| n.parse().ok()).unwrap_or(10);
+            let scope = opt("--in", "--in").unwrap_or_else(|| "all".into());
+            if !matches!(scope.as_str(), "all" | "name" | "desc") {
+                return Err(format!("--in 只能是 all（名稱與說明）、name（只搜名稱）或 desc（只搜說明），收到 {scope}"));
+            }
             let ecos: Vec<String> = match opt("-e", "--eco") {
                 Some(e) if e != "all" => vec![check_eco(&e)?],
                 // 全部：內建的加上索引裡的描述檔語言（轉接的 Go、Julia 用 -e 指定，避免每次都用到 GitHub 搜尋的額度）
                 _ => all_ecos().into_iter().filter(|e| ECOS.contains(e) || indexed_eco(e)).map(String::from).collect(),
             };
-            cmd_search(&q, &ecos, limit)
+            cmd_search(&q, &ecos, limit, &scope)
         }
         "info" | "show" => {
             let p = positional.first().ok_or("用法：rupm info <套件>")?;
@@ -197,7 +202,8 @@ fn run(args: &[String]) -> Result<(), String> {
             for l in langs::all() {
                 let kind = if l.kind == "indexed" { "rupm 索引" } else { "轉接" };
                 let alias = if l.aliases.is_empty() { String::new() } else { format!("（別名 {}）", l.aliases.join("、")) };
-                println!("  {:<8} {:<24} {kind:<8} {:<16} {}{alias}", l.id, l.label, l.manifest, l.tool.as_deref().unwrap_or("-"));
+                let cat = l.category.as_deref().unwrap_or("-");
+                println!("  {:<8} {:<24} {cat:<10} {kind:<8} {:<16} {}{alias}", l.id, l.label, l.manifest, l.tool.as_deref().unwrap_or("-"));
             }
             Ok(())
         }
@@ -357,13 +363,13 @@ fn cut(s: &str, n: usize) -> String {
     if s.chars().count() > n { s.chars().take(n - 1).collect::<String>() + "…" } else { s.to_string() }
 }
 
-fn cmd_search(q: &str, ecos: &[String], limit: usize) -> Result<(), String> {
+fn cmd_search(q: &str, ecos: &[String], limit: usize, scope: &str) -> Result<(), String> {
     // 各語言平行查
     let handles: Vec<_> = ecos
         .iter()
         .map(|e| {
-            let (e, q) = (e.clone(), q.to_string());
-            std::thread::spawn(move || (e.clone(), net::search(&e, &q, limit)))
+            let (e, q, scope) = (e.clone(), q.to_string(), scope.to_string());
+            std::thread::spawn(move || (e.clone(), net::search(&e, &q, limit, &scope)))
         })
         .collect();
     let mut total = 0;

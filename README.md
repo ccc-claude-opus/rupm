@@ -63,6 +63,7 @@ cargo install rupm                                     # 或用 cargo 從原始�
 
 ```bash
 rupm search json                 # 搜全部語言
+rupm search ai --in name         # 只搜名稱（--in desc 只搜說明）
 rupm search math -e lean         # 只搜 Lean
 rupm info lean:mathlib           # 詳細資料與手動安裝的寫法
 rupm install mathlib             # 在 Lean 專案裡（看得到 lakefile）不用寫 lean:
@@ -226,7 +227,7 @@ rupm logout
 | 路徑 | 說明 |
 |---|---|
 | `GET /api/ecosystems` | 支援的語言 |
-| `GET /api/search?q=&eco=all\|lean\|cpp\|rust\|npm\|pip\|app&limit=20` | 搜尋，每個語言一組結果；PyPI 沒有搜尋 API，只查完全同名的套件 |
+| `GET /api/search?q=&eco=all\|lean\|cpp\|rust\|npm\|pip\|app&limit=20&in=all\|name\|desc` | 搜尋，每個語言一組結果；`in` 是範圍：`all` 名稱與說明（預設）、`name` 只搜名稱（套件名稱、repo 名稱）、`desc` 只搜說明（說明、topics）；PyPI 沒有搜尋 API，只查完全同名的套件 |
 | `GET /api/top?eco=lean\|cpp\|app` | rupm 索引的全部套件（依星數） |
 | `POST /api/publish` | 收錄：body `{eco, repo, path?, branch?, name? \| github: true}`，`Authorization: Bearer <GitHub token>`；名稱重複回 409（帶 `suggestion`） |
 | `DELETE /api/publish/<eco>/<name>` | 移除自己收錄的套件（收錄者或對 repo 有 push 權限的人） |

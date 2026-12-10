@@ -31,28 +31,42 @@ const clientIp = (request) => request.headers.get('cf-connecting-ip') || request
 
 // ---------------------------------------------------------------- 搜尋
 
-/** 一個詞在套件裡相符的分數 */
-export function termScore(p, term) {
+/** 搜尋範圍：all 名稱與說明、name 只看名稱（套件名稱、repo 名稱，不含擁有者）、desc 只看說明（說明、topics） */
+export const SCOPES = ['all', 'name', 'desc'];
+
+/** 一個詞在套件裡相符的分數（只看 scope 範圍內的欄位） */
+export function termScore(p, term, scope = 'all') {
   const name = String(p.name || '').toLowerCase();
-  const repo = String(p.repo || '').toLowerCase();
+  // 只搜名稱時只看 repo 名稱，不看擁有者（owner/repo 的 owner）
+  const fullRepo = String(p.repo || '').toLowerCase();
+  const repo = scope === 'name' ? fullRepo.split('/').pop() : fullRepo;
   const desc = String(p.description || '').toLowerCase();
   const topics = (p.topics || []).map((t) => String(t).toLowerCase());
-  if (name === term) return 100;
-  if (name.startsWith(term)) return 45;
-  if (name.includes(term)) return 30;
-  if (topics.includes(term)) return 20;
-  if (repo.includes(term)) return 12;
-  if (topics.some((t) => t.includes(term))) return 8;
-  if (desc.split(/[^a-z0-9+#]+/).includes(term)) return 6;
-  if (desc.includes(term)) return 3;
+  if (scope !== 'desc') {
+    if (name === term) return 100;
+    if (name.startsWith(term)) return 45;
+    if (name.includes(term)) return 30;
+  }
+  if (scope !== 'name' && topics.includes(term)) return 20;
+  if (scope !== 'desc' && repo.includes(term)) return 12;
+  if (scope !== 'name') {
+    if (topics.some((t) => t.includes(term))) return 8;
+    if (desc.split(/[^a-z0-9+#]+/).includes(term)) return 6;
+    if (desc.includes(term)) return 3;
+  }
   return 0;
 }
 
+/** 每個詞都出現在 scope 範圍內（轉接語言的結果由官方 registry 排序，只用這個過濾） */
+export function inScope(p, ts, scope) {
+  return scope === 'all' || ts.every((t) => termScore(p, t, scope) > 0);
+}
+
 /** 總分：每個詞都要相符；再加上星數、安裝次數、最近更新 */
-export function score(p, terms, installs30 = 0) {
+export function score(p, terms, installs30 = 0, scope = 'all') {
   let s = 0;
   for (const t of terms) {
-    const x = termScore(p, t);
+    const x = termScore(p, t, scope);
     if (!x) return 0;
     s += x;
   }
@@ -63,25 +77,26 @@ export function score(p, terms, installs30 = 0) {
   return s;
 }
 
-const terms = (q) => [...new Set(q.toLowerCase().split(/[\s,]+/).filter(Boolean))].slice(0, 6);
+export const terms = (q) => [...new Set(q.toLowerCase().split(/[\s,]+/).filter(Boolean))].slice(0, 6);
 
 /** 搜尋 rupm 索引（lean / cpp / app）：SQL 先用第一個詞撈候選，再在 JS 裡評分排序 */
-export async function searchIndex(env, eco, q, limit, withInstall) {
+export async function searchIndex(env, eco, q, limit, withInstall, scope = 'all') {
   const ts = terms(q);
   if (!ts.length) return [];
   const longest = [...ts].sort((a, b) => b.length - a.length)[0];
   const like = `%${longest.replace(/[%_\\]/g, (c) => '\\' + c)}%`;
+  const cols = { all: ['p.name', 'p.repo', 'p.description', 'p.topics'], name: ['p.name', 'p.repo'], desc: ['p.description', 'p.topics'] }[scope];
+  const where = cols.map((c) => `lower(${c}) LIKE ?2 ESCAPE '\\'`).join(' OR ');
   const { results } = await env.DB.prepare(
     `SELECT p.data, coalesce(i.n, 0) AS n FROM packages p
      LEFT JOIN (SELECT name, sum(n) AS n FROM installs WHERE eco = ?1 AND day >= ?3 GROUP BY name) i ON i.name = p.name
-     WHERE p.eco = ?1 AND (lower(p.name) LIKE ?2 ESCAPE '\\' OR lower(p.repo) LIKE ?2 ESCAPE '\\'
-       OR lower(p.description) LIKE ?2 ESCAPE '\\' OR lower(p.topics) LIKE ?2 ESCAPE '\\')
+     WHERE p.eco = ?1 AND (${where})
        AND (SELECT count(*) FROM reports r WHERE r.eco = p.eco AND r.name = p.name) < ?4
      LIMIT 500`,
   ).bind(eco, like, daysAgo(30), REPORT_HIDE).all();
   return results
     .map((r) => ({ p: JSON.parse(r.data), n: r.n }))
-    .map((x) => ({ ...x, s: score(x.p, ts, x.n) }))
+    .map((x) => ({ ...x, s: score(x.p, ts, x.n, scope) }))
     .filter((x) => x.s > 0)
     .sort((a, b) => b.s - a.s)
     .slice(0, limit)

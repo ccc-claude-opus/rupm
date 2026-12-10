@@ -482,3 +482,5 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .langs-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
 .langs-table th, .langs-table td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
 .langs-table th { color: var(--muted); font-weight: 600; }
+.search-form { gap: 6px; }
+.search-scope { flex: 0 0 auto; height: 42px; padding: 0 8px; font: inherit; font-size: 0.9rem; color: #4b5563; background: var(--soft); border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
