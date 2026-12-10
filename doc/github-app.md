@@ -27,7 +27,8 @@
    ```bash
    # Cloudflare
    cd site && npx wrangler secret put GITHUB_WEBHOOK_SECRET
-   # rucloud：在應用的 secrets 檔加上 GITHUB_WEBHOOK_SECRET=...，重新部署
+   # rucloud（會自動重新載入，不必重新部署）
+   printf '%s' "$SECRET" | rucloud secret put rupm GITHUB_WEBHOOK_SECRET --admin <管理埠>
    ```
 
 4. 在 App 頁面的 **Advanced → Recent Deliveries** 看得到 ping 的回應 `{"ok":true,"pong":true}` 就成功了。
