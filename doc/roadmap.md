@@ -22,7 +22,7 @@ flowchart LR
   v05["0.5 ✓<br/>可信的索引<br/>搜尋、統計、安全"]
   v06["0.6 ✓<br/>GitHub App<br/>建置驗證"]
   v07["0.7 ✓<br/>Cloudflare 應用商店"]
-  v08["0.8<br/>語言描述檔<br/>Veryl / Verilog / Zig"]
+  v08["0.8 ✓<br/>語言描述檔<br/>Veryl / Verilog / Zig"]
   v09["0.9<br/>跨語言專案<br/>rupm.toml"]
   v10["1.0<br/>格式凍結<br/>穩定承諾"]
   v02 --> v03 --> v04 --> v05 --> v06 --> v07 --> v08 --> v09 --> v10
@@ -36,7 +36,7 @@ flowchart LR
 | 0.5 ✓ | 可信的索引 | 全文搜尋與排序、安裝次數、徽章、名稱仿冒檢查、回報、`rupm audit` |
 | 0.6 ✓ | GitHub App 與建置驗證 | webhook 即時更新取代輪詢；CI 實際建置，網站顯示通過與否 |
 | 0.7 ✓ | Cloudflare 應用商店 | 安裝時自動建立 D1 / KV / secrets；`upgrade` 保留資料；網站一鍵安裝到 rucloud |
-| 0.8 | 語言描述檔與新語言 | 語言的處理改成資料描述；加入 Veryl、Verilog / SystemVerilog、Zig |
+| 0.8 ✓ | 語言描述檔與新語言 | 語言的處理改成資料描述；加入 Veryl、Verilog / SystemVerilog、Zig |
 | 0.9 | 跨語言專案與推廣 | `rupm.toml` 一份宣告各語言依賴、`rupm sync`；英文版網站與文件 |
 | 1.0 | 穩定 | 凍結 `rupm.toml`、`rupm.lock`、網站 API 的格式；相容性承諾；安全檢查 |
 
@@ -138,19 +138,18 @@ flowchart LR
 
 **完成條件**：在空的 rucloud 上，一個指令裝好 friendbook（含 D1），不需要手動設定；`upgrade` 後資料還在。
 
-## 0.8：語言描述檔與新語言
+## 0.8：語言描述檔與新語言 ✓
 
 **目標**：加一種語言不必改 rupm 的核心程式。
 
-- [ ] 把每種語言的處理改成描述檔：manifest 檔名與格式、怎麼加 / 移除依賴、怎麼解析版本、怎麼搜尋、怎麼安裝。
-  CLI 與網站共用同一份描述檔。
-- [ ] 現有的 Lean、C/C++、應用、Rust、npm、pip 都改用描述檔，行為不變（測試不變）。
-- [ ] 新語言：
-  - **Veryl**：`Veryl.toml` 的 `[dependencies]`；索引 GitHub 上的 Veryl 專案（topic、`Veryl.toml`）。
-  - **Verilog / SystemVerilog**：索引 IP 核心（FuseSoC 的 `.core` 檔、常見的開源 IP）；安裝時下載到 `ip/` 並更新檔案清單。
-  - **Zig**：`build.zig.zon` 的依賴（Zig 有內建套件管理，但沒有中央索引）。
-- [ ] 轉接的語言（Go、Julia）只在描述檔裡設定，不寫新程式。
-- [ ] 文件：「怎麼替 rupm 加一種語言」。
+- [x] 語言描述檔 `langs/*.toml`：manifest、怎麼加 / 移除 / 列出依賴（`toml`、`command`、`vendor` 三種做法）、版本來源（tag、Veryl.pub）、收錄時怎麼認、監控 GitHub 的條件、轉接的搜尋。CLI 編譯時嵌入（也讀 `~/.rupm/langs/`），網站用 `scripts/langs.py` 產生的 `site/src/langs.js`。
+- 調整：Lean、C/C++、應用、Rust、npm、pip 沒有改成描述檔。它們有描述檔表達不了的邏輯（Lean toolchain 相容、ConanCenter、應用部署與資源），硬塞進描述檔只會讓格式變複雜；描述檔用在新語言，現有的測試完全不變。
+- [x] 新語言：
+  - **Veryl**：`Veryl.toml` 的 `[dependencies]`，名稱用套件自己的 project name，版本來自 `Veryl.pub`，再 `veryl update`。實測：`rupm install github:veryl-lang/sample` 在 `veryl new` 的專案裡加入 `veryl_sample` 0.18.0、`veryl update` 產生 Veryl.lock。
+  - **Zig**：`zig fetch --save=<名稱> git+<網址>#<commit>`；移除時編輯 `build.zig.zon`。實測：zig-clap。
+  - **Verilog / SystemVerilog**：IP 核心下載到 `ip/<名稱>`，HDL 檔案列進 `ip/rupm.f`（略過 tb、sim 等資料夾，標頭檔用 `+incdir+`）。收錄看 repo 的主要語言；FuseSoC 的 `.core` 沒有用上（要列目錄，留到之後）。
+- [x] 轉接的語言（Go、Julia）只寫描述檔：網站轉接 GitHub 搜尋，安裝執行 `go get` / `Pkg.add`。「全部」搜尋不含它們（避免用掉 GitHub 搜尋的額度），用 `-e go` 指定。
+- [x] 文件：[doc/add-language.md](add-language.md)；`rupm langs` 列出支援的語言。
 
 **完成條件**：用描述檔加入 Veryl，不改 Rust 程式；rueda、veryl2chip 的專案能用 rupm 裝 Veryl 套件。
 

@@ -1,21 +1,22 @@
 [package]
 name = "rupm"
-version = "0.7.0"
+version = "0.8.0"
 edition = "2024"
-description = "Package manager for Lean (lake), C/C++ (conan / CMake FetchContent) and Cloudflare Workers / rucloud apps; delegates Rust, npm and pip to cargo, npm and pip"
+description = "Multi-language package manager: Lean (lake), C/C++ (conan / CMake FetchContent), Cloudflare Workers / rucloud apps, Veryl, Zig, Verilog IP; delegates Rust, npm, pip, Go and Julia; new languages via descriptor files"
 license = "MIT"
 repository = "https://github.com/ccc-claude-opus/rupm"
 homepage = "https://rupm.rucloud.cc"
 readme = "README.md"
 keywords = ["package-manager", "lean", "conan", "cloudflare-workers", "cli"]
 categories = ["command-line-utilities", "development-tools"]
-include = ["/src/**/*", "/tests/**/*", "/Cargo.toml", "/Cargo.lock", "/README.md", "/LICENSE"]
+include = ["/src/**/*", "/langs/*.toml", "/build.rs", "/tests/**/*", "/Cargo.toml", "/Cargo.lock", "/README.md", "/LICENSE"]
 
 [[bin]]
 name = "rupm"
 path = "src/main.rs"
 
 [dependencies]
+regex = { version = "1", default-features = false, features = ["std", "unicode-perl"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1"
 toml = "1.2.3"

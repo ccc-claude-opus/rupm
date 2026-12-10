@@ -92,7 +92,7 @@ test('cpp：要有 CMakeLists.txt、排除教學類；app：讀 wrangler 設定'
   assert.equal(todo.install.app, 'todo-app');
 });
 
-test('WATCH_MAX 限制每輪檢查數；沒指定語言時 lean → cpp → app 輪流', async (t) => {
+test('WATCH_MAX 限制每輪檢查數；沒指定語言時 lean → cpp → app → 描述檔的語言 輪流', async (t) => {
   const DB = d1();
   const many = Array.from({ length: 8 }, (_, i) => repo(`m/p${i}`, 100 - i));
   t.mock.method(globalThis, 'fetch', fakeFetch({ 'language:Lean': many }, {}));
@@ -102,6 +102,8 @@ test('WATCH_MAX 限制每輪檢查數；沒指定語言時 lean → cpp → app 
   assert.deepEqual(r.rejected.map((x) => x.split('：')[0]), ['m/p0', 'm/p1', 'm/p2']); // 星數多的先
   assert.equal((await watch({ DB, WATCH_MAX: '3' }, 'test')).eco, 'cpp');
   assert.equal((await watch({ DB, WATCH_MAX: '3' }, 'test')).eco, 'app');
+  // 描述檔的語言（langs/*.toml 有 [watch] 的）接在後面
+  for (const eco of ['verilog', 'veryl', 'zig']) assert.equal((await watch({ DB, WATCH_MAX: '3' }, 'test')).eco, eco);
   const again = await watch({ DB, WATCH_MAX: '3' }, 'test');
   assert.equal(again.eco, 'lean');
   assert.deepEqual(again.rejected.map((x) => x.split('：')[0]), ['m/p3', 'm/p4', 'm/p5']); // 上一輪沒輪到的

@@ -1,0 +1,26 @@
+# Go：轉接 GitHub 搜尋；安裝用 go get
+id = "go"
+label = "Go"
+aliases = ["golang"]
+kind = "adapter"
+manifest = "go.mod"
+tool = "go"
+source = "GitHub（language:Go）"
+
+[search]
+url = "https://api.github.com/search/repositories?q={q}+language:Go&sort=stars&order=desc&per_page={limit}"
+items = "items"
+name = "github.com/{full_name}"
+
+[install]
+style = "command"
+command = ["go", "get", "{name}@{version}"]
+latest = "latest"
+remove_command = ["go", "get", "{name}@none"]
+
+[list]
+pattern = '^\s*(?:require\s+)?([a-z0-9.-]+\.[a-z]{2,}/[\w./-]+)\s+(v[\w.+-]+)'
+
+[new]
+command = ["go", "mod", "init", "{name}"]
+in_dir = true

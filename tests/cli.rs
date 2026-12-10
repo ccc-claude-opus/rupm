@@ -97,6 +97,10 @@ fn route(path: &str) -> (&'static str, String) {
             "install":{"git": format!("file://{}", src_repo().display()),"branch":"main","path":"apps/hello","app":"hello"}})),
         "/api/pkg/app/upg" => ok(serde_json::json!({"eco":"app","name":"upg","repo":"x/upg",
             "install":{"git": format!("file://{}", upg_repo().display()),"branch":"main","path":"","app":"upg"}})),
+        "/api/pkg/veryl/vlib" => ok(serde_json::json!({"eco":"veryl","name":"vlib","repo":"x/vlib","install":{"git": format!("file://{}", hdl_repo("vlib").display())}})),
+        "/api/pkg/verilog/uart" => ok(serde_json::json!({"eco":"verilog","name":"uart","repo":"x/uart","install":{"git": format!("file://{}", hdl_repo("uart").display())}})),
+        "/api/pkg/zig/zl" => ok(serde_json::json!({"eco":"zig","name":"zl","repo":"x/zl","install":{"git": format!("file://{}", hdl_repo("uart").display())}})),
+        "/api/pkg/toy/vlib" => ok(serde_json::json!({"eco":"toy","name":"vlib","repo":"x/vlib","install":{"git": format!("file://{}", hdl_repo("vlib").display())}})),
         "/api/pkg/lean/foo" => ok(serde_json::json!({"eco":"lean","name":"foo","repo":"x/foo","reservoir":false,
             "install":{"lake":"foo","git": format!("file://{}", tagged_repo().display()),"rev":"main"}})),
         "/api/pkg/cpp/bar" => ok(serde_json::json!({"eco":"cpp","name":"bar","repo":"x/bar","conan":false,
@@ -577,4 +581,85 @@ fn app_resources_and_upgrade() {
     let lock = fs::read_to_string(d.join("rupm.lock")).unwrap();
     let head = String::from_utf8(Command::new("git").args(["rev-parse", "HEAD"]).current_dir(&r).output().unwrap().stdout).unwrap();
     assert!(lock.contains(head.trim()), "{lock}");
+}
+
+fn hdl_repo(tag: &str) -> PathBuf {
+    std::env::temp_dir().join(format!("rupm-test-hdlrepo-{tag}-{}", std::process::id()))
+}
+
+fn make_hdl_repos() {
+    let commit = |d: &PathBuf, m: &str| {
+        let git = |args: &[&str]| assert!(Command::new("git").args(args).current_dir(d).output().unwrap().status.success(), "git {args:?}");
+        git(&["add", "-A"]);
+        git(&["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", m]);
+        String::from_utf8(Command::new("git").args(["rev-parse", "HEAD"]).current_dir(d).output().unwrap().stdout).unwrap().trim().to_string()
+    };
+    // Veryl 套件：Veryl.pub 記錄 0.1.0
+    let v = hdl_repo("vlib");
+    let _ = fs::remove_dir_all(&v);
+    fs::create_dir_all(v.join("src")).unwrap();
+    fs::write(v.join("Veryl.toml"), "[project]\nname = \"vlib_core\"\nversion = \"0.1.0\"\n").unwrap();
+    fs::write(v.join("src/a.veryl"), "module A {}\n").unwrap();
+    assert!(Command::new("git").args(["init", "-q", "-b", "main"]).current_dir(&v).status().unwrap().success());
+    let c1 = commit(&v, "v0.1.0");
+    fs::write(v.join("Veryl.pub"), format!("[[releases]]\nversion = \"0.1.0\"\nrevision = \"{c1}\"\n")).unwrap();
+    commit(&v, "publish");
+    // Verilog IP：rtl/ 與 tb/，tag v1.0
+    let u = hdl_repo("uart");
+    let _ = fs::remove_dir_all(&u);
+    fs::create_dir_all(u.join("rtl")).unwrap();
+    fs::create_dir_all(u.join("tb")).unwrap();
+    fs::write(u.join("rtl/uart.sv"), "module uart; endmodule\n").unwrap();
+    fs::write(u.join("rtl/uart_pkg.svh"), "`define X 1\n").unwrap();
+    fs::write(u.join("tb/tb.sv"), "module tb; endmodule\n").unwrap();
+    assert!(Command::new("git").args(["init", "-q", "-b", "main"]).current_dir(&u).status().unwrap().success());
+    commit(&u, "v1");
+    assert!(Command::new("git").args(["tag", "v1.0"]).current_dir(&u).status().unwrap().success());
+}
+
+#[test]
+fn descriptor_languages() {
+    make_hdl_repos();
+    let reg = fake_registry();
+    let d = tmpdir("langs");
+    let home = d.join("home");
+    let env = [("RUPM_HOME", home.to_str().unwrap()), ("RUPM_NO_TELEMETRY", "1")];
+
+    // Veryl：加到 Veryl.toml 的 [dependencies]，版本來自 Veryl.pub
+    fs::write(d.join("Veryl.toml"), "[project]\nname = \"top\"\nversion = \"0.1.0\"\n\n[build]\nsources = [\"src\"]\n").unwrap();
+    let (ok, out) = rupm_env(&d, &reg, &["install", "vlib", "--no-sync"], &env);
+    assert!(ok, "{out}");
+    let t = fs::read_to_string(d.join("Veryl.toml")).unwrap();
+    assert!(t.contains(&format!("[dependencies]\nvlib_core = {{ git = \"file://{}\", version = \"0.1.0\" }}", hdl_repo("vlib").display())), "{t}");
+    let (_, out) = rupm_env(&d, &reg, &["list"], &env);
+    assert!(out.contains("（Veryl.toml，1 個）") && out.contains("vlib_core"), "{out}");
+    let (ok, out) = rupm_env(&d, &reg, &["remove", "veryl:vlib", "--no-sync"], &env);
+    assert!(ok && !fs::read_to_string(d.join("Veryl.toml")).unwrap().contains("vlib_core ="), "{out}");
+
+    // Verilog：下載到 ip/uart，檔案清單 ip/rupm.f（略過 tb/，標頭檔用 +incdir+）
+    let (ok, out) = rupm_env(&d, &reg, &["install", "sv:uart"], &env);
+    assert!(ok, "{out}");
+    let f = fs::read_to_string(d.join("ip/rupm.f")).unwrap();
+    assert!(f.starts_with("# >>> rupm uart @ v1.0") && f.contains("+incdir+ip/uart/rtl\nip/uart/rtl/uart.sv\n# <<< rupm uart") && !f.contains("tb.sv"), "{f}");
+    assert!(!d.join("ip/uart/.git").exists());
+    // rupm.lock 還原：資料夾不見了就重新下載
+    fs::remove_dir_all(d.join("ip/uart")).unwrap();
+    let (ok, out) = rupm_env(&d, &reg, &["install"], &env);
+    assert!(ok && d.join("ip/uart/rtl/uart.sv").exists(), "{out}");
+    let (ok, _) = rupm_env(&d, &reg, &["remove", "verilog:uart"], &env);
+    assert!(ok && !d.join("ip/uart").exists() && !fs::read_to_string(d.join("ip/rupm.f")).unwrap().contains("uart"));
+
+    // Zig：--no-sync 只印出 zig fetch 指令
+    let (ok, out) = rupm_env(&d, &reg, &["install", "zig:zl", "--no-sync"], &env);
+    assert!(ok && out.contains(&format!("zig fetch --save=zl git+file://{}#", hdl_repo("uart").display())), "{out}");
+
+    // 使用者自己加的語言（~/.rupm/langs/toy.toml），不改 rupm
+    fs::create_dir_all(home.join("langs")).unwrap();
+    fs::write(home.join("langs/toy.toml"), "id = \"toy\"\nlabel = \"Toy\"\nkind = \"indexed\"\nmanifest = \"toy.toml\"\n[install]\nstyle = \"toml\"\ntable = \"deps\"\nentry = '\"{commit}\"'\n").unwrap();
+    fs::write(d.join("toy.toml"), "").unwrap();
+    let (ok, out) = rupm_env(&d, &reg, &["install", "toy:vlib"], &env);
+    assert!(ok, "{out}");
+    assert!(fs::read_to_string(d.join("toy.toml")).unwrap().starts_with("[deps]\nvlib = \""), "{out}");
+    let (_, out) = rupm_env(&d, &reg, &["langs"], &env);
+    assert!(out.contains("toy") && out.contains("veryl"), "{out}");
 }

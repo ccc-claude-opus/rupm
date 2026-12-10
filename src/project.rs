@@ -359,6 +359,17 @@ pub fn restore(opts: &crate::app::AppOpts) -> Result<(), String> {
                 crate::app::install(&rec, &o, None, p.commit.as_deref())?;
                 added += 1;
             }
+            (eco, _) if crate::langs::get(eco).is_some() => {
+                let l = crate::langs::get(eco).unwrap();
+                let repo = p.git.as_deref().and_then(|g| g.strip_prefix("https://github.com/")).unwrap_or("").trim_end_matches(".git");
+                let pkg = serde_json::json!({"name": p.name, "repo": repo, "install": {"git": p.git, "subdir": p.subdir}});
+                let (rev, commit) = (p.rev.clone().unwrap_or_default(), p.commit.clone().unwrap_or_default());
+                if crate::langs::list(l).iter().any(|d| d == p.name.rsplit('/').next().unwrap_or(&p.name)) {
+                    continue;
+                }
+                crate::langs::install(l, &p.name, Some(&pkg), None, opts.sync, Some((&rev, &commit)), false)?;
+                added += 1;
+            }
             _ => println!("略過不認得的項目 {id}（來源 {}）", p.source),
         }
     }
@@ -402,6 +413,9 @@ pub fn find_outdated(lock: &Lock, names: &[String]) -> Vec<Newer> {
         }
         if p.source == "reservoir" && p.rev.is_none() {
             continue; // 版本由 lake 決定：lake update
+        }
+        if crate::langs::get(&p.eco).is_some_and(|l| l.install.versions.as_deref() == Some("veryl-pub")) {
+            continue; // Veryl 的版本範圍由 veryl update 處理
         }
         let Some(url) = &p.git else { continue };
         let remote = match git::ls_remote(url) {
@@ -507,6 +521,14 @@ pub fn update(names: &[String], opts: &crate::app::AppOpts) -> Result<(), String
             }
             ("app", Some(t), _) => {
                 crate::app::upgrade(&p, &t.commit, opts)?;
+                p.rev = Some(t.label.clone());
+                p.commit = Some(t.commit.clone());
+            }
+            (eco, Some(t), _) if crate::langs::get(eco).is_some() => {
+                let l = crate::langs::get(eco).unwrap();
+                let repo = p.git.as_deref().and_then(|g| g.strip_prefix("https://github.com/")).unwrap_or("").trim_end_matches(".git").to_string();
+                let pkg = serde_json::json!({"name": p.name, "repo": repo, "install": {"git": p.git, "subdir": p.subdir}});
+                crate::langs::install(l, &p.name, Some(&pkg), None, sync, Some((&t.label, &t.commit)), true)?;
                 p.rev = Some(t.label.clone());
                 p.commit = Some(t.commit.clone());
             }

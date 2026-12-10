@@ -8,7 +8,9 @@
 
 import { lookalike } from './trust.js';
 
-export const PUBLISHABLE = ['lean', 'cpp', 'app'];
+import { LANG, LANGS } from './langs.js';
+
+export const PUBLISHABLE = ['lean', 'cpp', 'app', ...LANGS.filter((l) => l.kind === 'indexed').map((l) => l.id)];
 export const NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const BINDINGS = {
   d1_databases: 'D1', kv_namespaces: 'KV', r2_buckets: 'R2', durable_objects: 'Durable Objects', queues: 'Queues',
@@ -119,6 +121,7 @@ export async function inspect(eco, repo, info, branch, path, ua) {
   const git = `https://github.com/${info.full_name}`;
   if (path) base.description = readmeSummary(await raw(repo, branch, at('README.md'), ua)) || base.description;
   const folder = (path ? path.split('/').pop() : info.name).toLowerCase();
+  if (LANG[eco]) return inspectLang(LANG[eco], repo, info, branch, path, ua, base, git, folder);
   if (eco === 'lean') {
     for (const f of ['lakefile.toml', 'lakefile.lean']) {
       const t = await raw(repo, branch, at(f), ua);
@@ -146,6 +149,31 @@ export async function inspect(eco, repo, info, branch, path, ua) {
     };
   }
   throw new HttpError(400, `${repo} 的 ${branch} 分支${path ? `、${path} 資料夾` : ''}沒有 wrangler.jsonc / wrangler.json / wrangler.toml`);
+}
+
+/** 描述檔語言：有 markers 裡的檔案（或 repo 的主要語言相符）就收錄；名稱用描述檔的 [name] 從 manifest 讀 */
+async function inspectLang(l, repo, info, branch, path, ua, base, git, folder) {
+  const at = (f) => (path ? `${path}/${f}` : f);
+  const where = `${repo} 的 ${branch} 分支${path ? `、${path} 資料夾` : ''}`;
+  for (const f of l.exclude_markers || []) {
+    if ((await raw(repo, branch, at(f), ua)) !== null) throw new HttpError(400, `${where}有 ${f}，不算 ${l.label}`);
+  }
+  let text = null;
+  for (const f of l.markers || []) {
+    text = await raw(repo, branch, at(f), ua);
+    if (text !== null) break;
+  }
+  const byLanguage = !path && (l.languages || []).includes(info.language);
+  if (text === null && !byLanguage) {
+    const need = [...(l.markers || []).map((m) => at(m)), ...(path ? [] : (l.languages || []).map((x) => `主要語言是 ${x}`))];
+    throw new HttpError(400, `${where}看不出是 ${l.label}（需要：${need.join(' 或 ')}）`);
+  }
+  let own = '';
+  if (text !== null && l.name) {
+    const m = text.match(new RegExp(l.name, 'm'));
+    if (m) own = m[1];
+  }
+  return { ...base, defaultName: (own || folder).toLowerCase(), install: { git, branch, ...(path ? { subdir: path } : {}) } };
 }
 
 export async function publish(request, env, ua) {

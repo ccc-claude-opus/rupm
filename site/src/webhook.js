@@ -9,10 +9,10 @@
 //
 // 簽章：X-Hub-Signature-256 = HMAC-SHA256(GITHUB_WEBHOOK_SECRET, body)。沒有設定 secret 就拒絕所有請求。
 
-import { inspect, NAME_RE, HttpError } from './publish.js';
+import { inspect, NAME_RE, HttpError, PUBLISHABLE } from './publish.js';
 import { lookalike } from './trust.js';
 
-const ECOS = ['lean', 'cpp', 'app'];
+const ECOS = PUBLISHABLE;
 
 async function hmacHex(secret, body) {
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
@@ -37,7 +37,7 @@ export async function verifySignature(secret, body, header) {
 const repoInfo = (r) => ({
   full_name: r.full_name, name: r.name, description: r.description || '', stargazers_count: r.stargazers_count || 0,
   license: r.license || null, homepage: r.homepage || '', topics: r.topics || [], pushed_at: r.pushed_at ? new Date(typeof r.pushed_at === 'number' ? r.pushed_at * 1000 : r.pushed_at).toISOString() : '',
-  default_branch: r.default_branch || 'main', private: !!r.private,
+  default_branch: r.default_branch || 'main', private: !!r.private, language: r.language || '',
 });
 
 /** 已經在索引裡的這個 repo 的套件：更新說明、星數、更新時間；清掉 Lean 版本快取 */

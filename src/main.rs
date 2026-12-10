@@ -2,6 +2,7 @@
 //! Rust、npm、pip 已有完整的套件管理器，rupm 直接轉接 cargo / npm / pip。
 mod app;
 mod audit;
+mod langs;
 mod git;
 mod lean;
 mod lock;
@@ -18,7 +19,7 @@ use std::{env, fs};
 
 const ECOS: [&str; 6] = ["lean", "cpp", "rust", "npm", "pip", "app"];
 
-const HELP: &str = "rupm — 多語言套件管理器（Lean、C/C++、Cloudflare 應用；Rust、npm、pip 轉接 cargo / npm / pip）
+const HELP: &str = "rupm — 多語言套件管理器（Lean、C/C++、Cloudflare 應用、Veryl、Zig、Verilog；Rust、npm、pip、Go、Julia 轉接各自的工具）
 
 用法：
   rupm search <關鍵字> [-e 語言] [-n 筆數]   搜尋套件（預設搜全部語言，每種 10 筆）
@@ -32,6 +33,7 @@ const HELP: &str = "rupm — 多語言套件管理器（Lean、C/C++、Cloudflar
   rupm tree                                 依賴樹（rupm.lock 與 lake 的間接依賴）
   rupm doctor                               檢查需要的工具（lake、cmake、conan、npm、rucloud…）有沒有裝
   rupm new lean <名稱> [--toolchain v4.x.0]  用最新的 Lean 正式版建立專案
+  rupm langs                                列出支援的語言（描述檔加的 Veryl、Zig、Verilog、Go、Julia…）
   rupm audit                                用 OSV.dev 檢查依賴的已知漏洞（Cargo.lock、package-lock.json、
                                             requirements.txt、rupm.lock）；有漏洞時結束碼不是 0
 
@@ -51,6 +53,10 @@ Lean 版本相容：專案有 lean-toolchain 時，只裝 toolchain 相同的版
 
 Cloudflare 應用（Cloudflare Workers / rucloud）：
   rupm search blog -e app                   搜尋應用
+  rupm install veryl:<套件>                 加到 Veryl.toml 的 [dependencies]，再 veryl update
+  rupm install zig:<套件>                   zig fetch --save（寫進 build.zig.zon）
+  rupm install verilog:<IP>                 下載到 ip/<名稱>，HDL 檔案列進 ip/rupm.f（模擬、合成用 -f ip/rupm.f）
+  rupm install go:github.com/gin-gonic/gin  go get；julia:<套件> 用 Pkg.add
   rupm install app:friendbook               下載應用資料夾，npm install / build，再 rucloud deploy
   rupm install https://github.com/ccc-claude-opus/rucloud/tree/main/apps/friendbook
   rupm remove app:friendbook                rucloud delete（--purge 連資料一起刪）
@@ -141,7 +147,8 @@ fn run(args: &[String]) -> Result<(), String> {
             let limit = opt("-n", "--limit").and_then(|n| n.parse().ok()).unwrap_or(10);
             let ecos: Vec<String> = match opt("-e", "--eco") {
                 Some(e) if e != "all" => vec![check_eco(&e)?],
-                _ => ECOS.iter().map(|s| s.to_string()).collect(),
+                // 全部：內建的加上索引裡的描述檔語言（轉接的 Go、Julia 用 -e 指定，避免每次都用到 GitHub 搜尋的額度）
+                _ => all_ecos().into_iter().filter(|e| ECOS.contains(e) || indexed_eco(e)).map(String::from).collect(),
             };
             cmd_search(&q, &ecos, limit)
         }
@@ -156,7 +163,7 @@ fn run(args: &[String]) -> Result<(), String> {
             for p in &positional {
                 let spec = parse_spec(p)?;
                 cmd_install(&spec, &opts)?;
-                if matches!(spec.eco.as_str(), "lean" | "cpp" | "app") {
+                if indexed_eco(&spec.eco) {
                     let name = spec.app.as_ref().map(|a| a.path.rsplit('/').next().unwrap_or("").to_string()).filter(|n| !n.is_empty()).unwrap_or_else(|| spec.name.clone());
                     net::report_install(&spec.eco, &name);
                 }
@@ -178,8 +185,21 @@ fn run(args: &[String]) -> Result<(), String> {
         "tree" => project::tree(),
         "doctor" => project::doctor(),
         "audit" => audit::audit(),
+        "langs" | "languages" => {
+            println!("內建：lean、cpp、rust、npm、pip、app");
+            println!("描述檔（langs/*.toml，也讀 ~/.rupm/langs/）：");
+            for l in langs::all() {
+                let kind = if l.kind == "indexed" { "rupm 索引" } else { "轉接" };
+                let alias = if l.aliases.is_empty() { String::new() } else { format!("（別名 {}）", l.aliases.join("、")) };
+                println!("  {:<8} {:<24} {kind:<8} {:<16} {}{alias}", l.id, l.label, l.manifest, l.tool.as_deref().unwrap_or("-"));
+            }
+            Ok(())
+        }
         "new" => match positional.as_slice() {
-            [eco, name] => project::new_project(&check_eco(eco)?, name, opt("--toolchain", "--toolchain")),
+            [eco, name] => match langs::get(&check_eco(eco)?) {
+                Some(l) => langs::new_project(l, name),
+                None => project::new_project(&check_eco(eco)?, name, opt("--toolchain", "--toolchain")),
+            },
             _ => Err("用法：rupm new lean <名稱> [--toolchain v4.x.0]".into()),
         },
         "login" => publish::login(opt("--token", "--token")),
@@ -212,7 +232,23 @@ fn check_eco(e: &str) -> Result<String, String> {
         "apps" | "worker" | "workers" | "cloudflare" | "cf" | "rucloud" | "wrangler" => "app",
         e => e,
     };
-    if ECOS.contains(&e) { Ok(e.to_string()) } else { Err(format!("不支援的語言 {e}（可用：{}）", ECOS.join("、"))) }
+    if ECOS.contains(&e) {
+        return Ok(e.to_string());
+    }
+    match langs::get(e) {
+        Some(l) => Ok(l.id.clone()),
+        None => Err(format!("不支援的語言 {e}（可用：{}）", all_ecos().join("、"))),
+    }
+}
+
+/// 所有語言：內建的加上描述檔（langs/*.toml）的
+pub(crate) fn all_ecos() -> Vec<&'static str> {
+    ECOS.iter().copied().chain(langs::ids()).collect()
+}
+
+/// 套件在 rupm 索引裡的語言（安裝次數、rupm.lock 都記錄）
+pub(crate) fn indexed_eco(eco: &str) -> bool {
+    matches!(eco, "lean" | "cpp" | "app") || langs::get(eco).is_some_and(|l| l.kind == "indexed")
 }
 
 // ---------------------------------------------------------------- 套件寫法
@@ -248,6 +284,7 @@ pub(crate) fn detect_ecos(dir: &Path) -> Vec<&'static str> {
     if has("requirements.txt") || has("pyproject.toml") || has("setup.py") {
         v.push("pip");
     }
+    v.extend(langs::detect(dir));
     v
 }
 
@@ -287,7 +324,8 @@ fn parse_spec_name(s: &str) -> Result<Spec, String> {
         if full.split('/').count() != 2 {
             return Err(format!("GitHub 套件要寫成 github:owner/repo（收到 {s}）"));
         }
-        let eco = guess_eco(full, &["lean", "cpp"])?;
+        let allowed: Vec<&str> = all_ecos().into_iter().filter(|e| *e != "app" && indexed_eco(e)).collect();
+        let eco = guess_eco(full, &allowed)?;
         return Ok(Spec { eco, name: full.to_string(), github: Some(full.to_string()), app: None, version: None });
     }
     if let Some((e, n)) = s.split_once(':') {
@@ -295,7 +333,7 @@ fn parse_spec_name(s: &str) -> Result<Spec, String> {
             return Ok(Spec { eco, name: n.to_string(), github: None, app: None, version: None });
         }
     }
-    Ok(Spec { eco: guess_eco(s, &ECOS)?, name: s.to_string(), github: None, app: None, version: None })
+    Ok(Spec { eco: guess_eco(s, &all_ecos())?, name: s.to_string(), github: None, app: None, version: None })
 }
 
 // ---------------------------------------------------------------- 指令
@@ -392,6 +430,9 @@ fn github_pkg(eco: &str, full: &str) -> Result<Value, String> {
     let git = format!("https://github.com/{full}");
     let short = full.split('/').nth(1).unwrap_or(full).to_string();
     let desc = repo.as_ref().and_then(|r| r["description"].as_str()).unwrap_or("").to_string();
+    if langs::get(eco).is_some() {
+        return Ok(serde_json::json!({"eco": eco, "name": short.to_lowercase(), "repo": full, "description": desc, "install": {"git": git, "branch": branch}}));
+    }
     Ok(if eco == "lean" {
         let name = net::lake_name_from_github(full, &branch)
             .ok_or_else(|| format!("{full} 沒有 lakefile.toml / lakefile.lean，不是 Lean 套件"))?;
@@ -495,7 +536,11 @@ fn cmd_install(spec: &Spec, opts: &app::AppOpts) -> Result<(), String> {
         }
         "lean" => project::install_lean(&fetch_pkg(spec)?, sync, spec.version.as_deref()),
         "cpp" => project::install_cpp(&fetch_pkg(spec)?, sync, spec.version.as_deref()),
-        _ => unreachable!(),
+        other => {
+            let l = langs::get(other).ok_or_else(|| format!("不支援的語言 {other}"))?;
+            let pkg = if l.kind == "indexed" { Some(fetch_pkg(spec)?) } else { None };
+            langs::install(l, &spec.name, pkg.as_ref(), spec.version.as_deref(), sync, None, false)
+        }
     }
 }
 
@@ -505,7 +550,7 @@ fn with_version(name: &str, v: Option<&str>, sep: &str) -> String {
 
 fn cmd_remove(spec: &Spec, opts: &app::AppOpts) -> Result<(), String> {
     cmd_remove_manifest(spec, opts)?;
-    if matches!(spec.eco.as_str(), "lean" | "cpp" | "app") {
+    if indexed_eco(&spec.eco) {
         let name = spec.github.as_deref().or(spec.app.as_ref().map(|_| spec.name.as_str())).map(|f| f.trim_end_matches('/').rsplit('/').next().unwrap_or(f)).unwrap_or(&spec.name);
         lock::forget(&spec.eco, name)?;
     }
@@ -553,7 +598,7 @@ fn cmd_remove_manifest(spec: &Spec, opts: &app::AppOpts) -> Result<(), String> {
             }
             Err(format!("conanfile.txt 與 {DEPS_CMAKE} 裡都沒有 {name}"))
         }
-        _ => unreachable!(),
+        other => langs::remove_manifest(langs::get(other).ok_or_else(|| format!("不支援的語言 {other}"))?, &spec.name, sync),
     }
 }
 
@@ -573,6 +618,16 @@ fn cmd_list() -> Result<(), String> {
             any = true;
             let deps = f(&t);
             println!("\x1b[1m{eco}\x1b[0m（{file}，{} 個）", deps.len());
+            for d in deps {
+                println!("  {d}");
+            }
+        }
+    }
+    for l in langs::all() {
+        if read(&l.manifest).is_some() {
+            any = true;
+            let deps = langs::list(l);
+            println!("\x1b[1m{}\x1b[0m（{}，{} 個）", l.id, l.manifest, deps.len());
             for d in deps {
                 println!("  {d}");
             }

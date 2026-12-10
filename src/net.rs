@@ -73,7 +73,8 @@ fn hit(eco: &str, v: &Value) -> Hit {
 
 pub fn search(eco: &str, q: &str, limit: usize) -> Result<Vec<Hit>, String> {
     match eco {
-        "lean" | "cpp" | "app" => {
+        // rupm 索引裡的語言，以及描述檔的語言（轉接的也由 rupm 網站代查）
+        e if !matches!(e, "rust" | "npm" | "pip") => {
             let url = format!("{}/api/search?eco={eco}&q={}&limit={limit}", registry(), enc(q));
             let d = get_json(&url)?.unwrap_or(Value::Null);
             Ok(d["results"][0]["results"].as_array().map(|a| a.iter().map(|v| hit(eco, v)).collect()).unwrap_or_default())
@@ -122,7 +123,7 @@ pub fn search(eco: &str, q: &str, limit: usize) -> Result<Vec<Hit>, String> {
             })
             .unwrap_or_default())
         }
-        _ => Err(format!("不支援的語言：{eco}")),
+        _ => unreachable!(),
     }
 }
 

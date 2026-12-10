@@ -18,8 +18,10 @@
 
 import { inspect, NAME_RE } from './publish.js';
 import { lookalike } from './trust.js';
+import { LANGS } from './langs.js';
 
-export const WATCH_ECOS = ['lean', 'cpp', 'app'];
+const WATCHED_LANGS = LANGS.filter((l) => l.kind === 'indexed' && l.watch);
+export const WATCH_ECOS = ['lean', 'cpp', 'app', ...WATCHED_LANGS.map((l) => l.id)];
 
 // 每種語言的 GitHub 搜尋條件（{since} 換成日期）與最低星數
 export const QUERIES = {
@@ -41,6 +43,9 @@ export const QUERIES = {
     ],
   },
 };
+
+// 描述檔語言的 [watch]
+for (const l of WATCHED_LANGS) QUERIES[l.id] = { stars: l.watch.stars || 1, q: l.watch.queries || [] };
 
 // 不是函式庫的 C/C++ 專案（教學、清單…）
 const NOT_LIB = /\b(awesome|tutorial|interview|leetcode|course|book|examples?)\b/i;

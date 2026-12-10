@@ -1,0 +1,24 @@
+# Zig：build.zig.zon 的 .dependencies（用 zig fetch --save 加入，會算好 hash）
+id = "zig"
+label = "Zig"
+kind = "indexed"
+manifest = "build.zig.zon"
+tool = "zig"
+languages = ["Zig"]
+
+[name]
+pattern = '^\s*\.name\s*=\s*\.?"?@?"?([A-Za-z_][\w-]*)'
+
+[install]
+style = "command"
+command = ["zig", "fetch", "--save={name}", "git+{git}#{commit}"]
+remove = "zon"                       # 從 .dependencies 刪掉 .{name} = .{ ... },
+versions = "tag"
+
+[new]
+command = ["zig", "init"]
+in_dir = true
+
+[watch]
+stars = 5
+queries = ["topic:zig-package pushed:>={since}", "topic:zig-library pushed:>={since}", "language:Zig topic:library pushed:>={since}"]

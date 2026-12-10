@@ -45,15 +45,18 @@ test('安裝 App：收錄 repo（自動判斷語言，名稱被佔走用 owner/r
   DB.sqlite.prepare("INSERT INTO packages (eco, name, repo, data) VALUES ('lean', 'taken', 'z/taken', '{}')").run();
   const env = { DB, GITHUB_WEBHOOK_SECRET: SECRET };
   t.mock.method(globalThis, 'fetch', github(
-    { 'alice/leanlib': repo('alice/leanlib', 3), 'alice/other': repo('alice/other', 1), 'alice/mixed': repo('alice/mixed', 9) },
+    { 'alice/leanlib': repo('alice/leanlib', 3), 'alice/other': repo('alice/other', 1), 'alice/mixed': repo('alice/mixed', 9),
+      'alice/vl': repo('alice/vl', 2), 'alice/uart': repo('alice/uart', 5, { language: 'SystemVerilog' }) },
     {
       'alice/leanlib/lakefile.toml': 'name = "taken"\n',
       'alice/mixed/CMakeLists.txt': 'project(m)\n',
       'alice/mixed/wrangler.toml': 'name = "mixed-app"\n',
+      'alice/vl/Veryl.toml': '[project]\nname = "vcore"\nversion = "0.1.0"\n',
     },
   ));
-  const r = await webhook(hook('installation', { action: 'created', sender: { login: 'alice' }, repositories: [{ full_name: 'alice/leanlib' }, { full_name: 'alice/other' }, { full_name: 'alice/mixed' }] }), env, 'test');
-  assert.deepEqual(r.added.sort(), ['app:mixed', 'cpp:mixed', 'lean:alice/leanlib']);
+  const r = await webhook(hook('installation', { action: 'created', sender: { login: 'alice' }, repositories: [{ full_name: 'alice/leanlib' }, { full_name: 'alice/other' }, { full_name: 'alice/mixed' }, { full_name: 'alice/vl' }, { full_name: 'alice/uart' }] }), env, 'test');
+  // 描述檔的語言：Veryl 名稱從 Veryl.toml 讀；Verilog 看 repo 的主要語言
+  assert.deepEqual(r.added.sort(), ['app:mixed', 'cpp:mixed', 'lean:alice/leanlib', 'verilog:uart', 'veryl:vcore']);
   const row = DB.sqlite.prepare("SELECT origin, owner, data FROM packages WHERE eco = 'lean' AND name = 'alice/leanlib'").get();
   assert.equal(row.origin, 'user');
   assert.equal(row.owner, 'alice');

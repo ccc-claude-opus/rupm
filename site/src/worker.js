@@ -22,16 +22,19 @@ import { watch, watchStatus } from './watch.js';
 import * as trust from './trust.js';
 import { webhook } from './webhook.js';
 import * as builds from './builds.js';
+import { LANGS, LANG } from './langs.js';
 
 const ECOSYSTEMS = [
-  { id: 'lean', label: 'Lean', tool: 'lake', manifest: 'lakefile.toml', source: 'rupm 索引（Reservoir + GitHub）' },
-  { id: 'cpp', label: 'C/C++', tool: 'conan / CMake', manifest: 'conanfile.txt', source: 'rupm 索引（GitHub + ConanCenter）' },
+  { id: 'lean', label: 'Lean', tool: 'lake', manifest: 'lakefile.toml', source: 'rupm 索引（Reservoir + GitHub）', indexed: true },
+  { id: 'cpp', label: 'C/C++', tool: 'conan / CMake', manifest: 'conanfile.txt', source: 'rupm 索引（GitHub + ConanCenter）', indexed: true },
   { id: 'rust', label: 'Rust', tool: 'cargo', manifest: 'Cargo.toml', source: 'crates.io' },
   { id: 'npm', label: 'npm', tool: 'npm', manifest: 'package.json', source: 'registry.npmjs.org' },
   { id: 'pip', label: 'Python', tool: 'pip', manifest: 'requirements.txt', source: 'pypi.org' },
-  { id: 'app', label: 'Cloudflare 應用', tool: 'rucloud / wrangler', manifest: 'wrangler.jsonc', source: 'rupm 索引（GitHub，含子資料夾）' },
+  { id: 'app', label: 'Cloudflare 應用', tool: 'rucloud / wrangler', manifest: 'wrangler.jsonc', source: 'rupm 索引（GitHub，含子資料夾）', indexed: true },
+  // 語言描述檔（langs/*.toml → scripts/langs.py → src/langs.js）
+  ...LANGS.map((l) => ({ id: l.id, label: l.label, tool: l.tool, manifest: l.manifest, source: l.source, indexed: l.kind === 'indexed' })),
 ];
-const INDEXED = ['lean', 'cpp', 'app'];
+const INDEXED = ECOSYSTEMS.filter((e) => e.indexed).map((e) => e.id);
 const UA = 'rupm (https://rupm.rucloud.cc)';
 
 const json = (data, status = 200) =>
@@ -93,7 +96,8 @@ export default {
         const eco = url.searchParams.get('eco') || 'all';
         const limit = Math.min(Math.max(parseInt(url.searchParams.get('limit') || '20', 10) || 20, 1), 100);
         if (!q) return json({ error: '缺少 q' }, 400);
-        const ecos = eco === 'all' ? ECOSYSTEMS.map((e) => e.id) : [eco];
+        // 全部：不含轉接 GitHub 搜尋的語言（Go、Julia），避免每次都用到 GitHub 搜尋的額度；要搜它們請指定 eco
+        const ecos = eco === 'all' ? ECOSYSTEMS.filter((e) => !(LANG[e.id] && LANG[e.id].search)).map((e) => e.id) : [eco];
         if (ecos.some((e) => !ECOSYSTEMS.find((x) => x.id === e))) return json({ error: `不支援的 eco：${eco}` }, 400);
         const parts = await Promise.all(ecos.map((e) => search(env, e, q, limit).catch((err) => ({ eco: e, error: String(err.message || err), results: [] }))));
         return json({ q, results: parts });
@@ -189,8 +193,30 @@ async function search(env, eco, q, limit) {
     // PyPI 沒有搜尋 API：查完全同名的套件（名稱正規化：大小寫、- _ . 視為相同）
     const d = await getJson(`https://pypi.org/pypi/${encodeURIComponent(q.replace(/[-_.]+/g, '-'))}/json`);
     results = d ? [pypi(d)] : [];
+  } else if (LANG[eco] && LANG[eco].search) {
+    results = await searchAdapter(env, LANG[eco], q, limit);
   }
   return { eco, results };
+}
+
+// 描述檔的轉接搜尋（GitHub 搜尋 API 之類）：[search] 的 url、items、name（{欄位} 換成結果的值）
+async function searchAdapter(env, l, q, limit) {
+  const s = l.search;
+  const url = s.url.replace('{q}', encodeURIComponent(q)).replace('{limit}', String(limit));
+  const headers = { 'user-agent': UA, accept: 'application/json' };
+  if (env.GITHUB_TOKEN && url.startsWith('https://api.github.com/')) headers.authorization = `Bearer ${env.GITHUB_TOKEN}`;
+  const res = await fetch(url, { headers });
+  if (!res.ok) throw new Error(`${new URL(url).host} 回應 ${res.status}`);
+  const d = await res.json();
+  return (d[s.items || 'items'] || []).slice(0, limit).map((r) => {
+    let name = (s.name || '{name}').replace(/\{(\w+)\}/g, (_, k) => String(r[k] ?? ''));
+    if (s.strip_suffix && name.endsWith(s.strip_suffix)) name = name.slice(0, -s.strip_suffix.length);
+    return withInstall({
+      eco: l.id, name, description: r.description || '', stars: r.stargazers_count, repo: r.full_name || '',
+      homepage: r.homepage || '', license: (r.license && r.license.spdx_id) || '', updated: (r.pushed_at || '').slice(0, 10),
+      url: r.html_url || '', source: r.html_url || '',
+    });
+  });
 }
 
 const crate = (c) => withInstall({
@@ -242,6 +268,7 @@ async function info(env, eco, name) {
     const d = await getJson(`https://pypi.org/pypi/${encodeURIComponent(name)}/json`);
     return d && pypi(d);
   }
+  if (LANG[eco]) return withInstall({ eco, name, description: '' });
   return null;
 }
 
@@ -294,6 +321,21 @@ function withInstall(p) {
   } else if (p.eco === 'pip') {
     file = 'requirements.txt';
     snippet = `pip install ${p.name}`;
+  } else if (LANG[p.eco]) {
+    const l = LANG[p.eco];
+    const li = l.install || {};
+    const git = i.git || (p.repo ? `https://github.com/${p.repo}` : '');
+    const dep = l.kind === 'adapter' ? String(p.name) : String(p.name).split('/').pop();
+    const fill = (t, version) => String(t).replace(/\{(\w+)\}/g, (m, k) => ({ name: dep, repo: p.repo || '', git, version, rev: version, commit: version }[k] ?? m));
+    file = l.manifest;
+    if (li.style === 'toml') {
+      snippet = `[${li.table || 'dependencies'}]\n${dep} = ${fill(git.startsWith('https://github.com/') ? li.entry : li.entry_git || li.entry, p.version || '<版本>')}`;
+    } else if (li.style === 'vendor') {
+      snippet = `git clone --depth 1 ${git} ${fill(li.dir || 'vendor/{name}', '')}`;
+    } else if (li.command) {
+      const c = !p.version && li.command_latest ? li.command_latest : li.command;
+      snippet = c.map((x) => fill(x, p.version || li.latest || '<版本>')).map((x) => (/\s/.test(x) ? `'${x}'` : x)).join(' ');
+    }
   }
   return { ...p, rupm: cmd, manifest: file, snippet };
 }

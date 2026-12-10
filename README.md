@@ -106,6 +106,20 @@ cd myproj && rupm install lean:batteries # → batteries @ v4.x（跟 lean-toolc
 
 網站的 Lean 套件頁也列出各版本用的 toolchain（`GET /api/lean/versions/<名稱>`）。
 
+### Veryl、Zig、Verilog、Go、Julia（語言描述檔）
+
+這些語言由 [`langs/`](langs) 的描述檔定義，加一種語言不必改程式，見 [doc/add-language.md](doc/add-language.md)。
+
+```bash
+rupm langs                                       # 列出支援的語言
+rupm install github:veryl-lang/sample            # Veryl：寫進 Veryl.toml 的 [dependencies]，再 veryl update
+rupm install zig:<套件>                          # Zig：zig fetch --save（寫進 build.zig.zon）
+rupm install verilog:<IP>                        # Verilog / SystemVerilog：下載到 ip/<名稱>，HDL 檔案列進 ip/rupm.f
+rupm search http -e go                           # Go、Julia：轉接 GitHub 搜尋
+rupm install go:github.com/gin-gonic/gin         # go get
+rupm install julia:DataFrames                    # Pkg.add
+```
+
 ### Cloudflare 應用（Cloudflare Workers / rucloud）
 
 ```bash

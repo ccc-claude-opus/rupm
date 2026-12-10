@@ -1,0 +1,21 @@
+# Verilog / SystemVerilog 的 IP 核心：下載到 ip/<名稱>，HDL 檔案列進 ip/rupm.f（給模擬器、合成工具的 -f）
+id = "verilog"
+label = "Verilog / SystemVerilog"
+aliases = ["sv", "systemverilog", "v", "hdl"]
+kind = "indexed"
+manifest = "ip/rupm.f"
+languages = ["Verilog", "SystemVerilog"]
+markers = []                         # 收錄時看 repo 的語言（Verilog / SystemVerilog）；名稱用資料夾或 repo 名稱
+exclude_markers = ["Veryl.toml"]     # 有 Veryl.toml 的算 Veryl
+
+[install]
+style = "vendor"
+dir = "ip/{name}"
+filelist = "ip/rupm.f"
+files = ["sv", "v", "svh", "vh"]
+skip_dirs = ["test", "tests", "tb", "testbench", "sim", "example", "examples", "doc", "docs", "fpga", "syn"]
+versions = "tag"
+
+[watch]
+stars = 20
+queries = ["topic:fusesoc pushed:>={since}", "topic:ip-core language:SystemVerilog pushed:>={since}", "topic:ip-core language:Verilog pushed:>={since}", "topic:riscv language:SystemVerilog pushed:>={since}"]

@@ -1,0 +1,104 @@
+# 怎麼替 rupm 加一種語言
+
+rupm 的語言分兩種：
+
+| 種類 | 說明 | 例子 |
+|---|---|---|
+| **indexed** | 套件收在 rupm 索引裡（GitHub 上的 repo，用 `rupm publish`、GitHub App 或每小時的監控加入），rupm 決定版本、記在 `rupm.lock` | Veryl、Zig、Verilog |
+| **adapter** | 語言已經有自己的套件管理工具，rupm 只轉接搜尋與安裝指令 | Go、Julia |
+
+加一種語言只要在 [`langs/`](../langs) 寫一個描述檔 `<id>.toml`，**不必改 Rust 程式**：
+
+- CLI 編譯時嵌入 `langs/*.toml`；使用者也可以把描述檔放在 `~/.rupm/langs/`（或 `$RUPM_HOME/langs/`），同一個 id 以使用者的為準。
+- 網站：執行 `python3 scripts/langs.py` 產生 `site/src/langs.js`，Worker 的語言清單、搜尋、收錄、監控、GitHub App 都會用它。
+
+```mermaid
+flowchart LR
+  D["langs/veryl.toml"] -->|build.rs 嵌入| CLI["rupm CLI<br/>install / remove / list / new / lock"]
+  U["~/.rupm/langs/*.toml"] --> CLI
+  D -->|scripts/langs.py| J["site/src/langs.js"]
+  J --> W["網站 Worker<br/>搜尋、收錄、監控、GitHub App"]
+```
+
+## 欄位
+
+```toml
+id = "veryl"                 # 小寫英數字；寫成 veryl:<套件>
+label = "Veryl"              # 顯示名稱
+aliases = ["vl"]             # 其他寫法
+kind = "indexed"             # indexed 或 adapter
+manifest = "Veryl.toml"      # 依賴寫在哪個檔案；目前目錄有這個檔案就當成這種專案
+tool = "veryl"               # 用到的工具（rupm langs 會列出）
+languages = ["Veryl"]        # GitHub 的 repo 語言（收錄時，沒有 markers 的檔案也可以靠這個認）
+markers = ["Veryl.toml"]     # 收錄時用來確認的檔案（預設是 manifest）
+exclude_markers = []         # 有這些檔案就不算這種語言
+
+[name]                       # 從套件的 manifest 讀出它自己的名稱（多行模式的正規表示式，第一個括號）
+pattern = '^\s*name\s*=\s*"([A-Za-z_][\w-]*)"'
+```
+
+### `[install]`：怎麼把依賴加進專案
+
+`style` 有三種：
+
+| style | 做法 | 其他欄位 |
+|---|---|---|
+| `toml` | 在 manifest 的 `[table]` 加一行 `<名稱> = <entry>`，保留原本的排版 | `table`、`entry`、`entry_git`（不在 GitHub 上的套件）、`after`（加完執行，`--no-sync` 時不執行） |
+| `command` | 執行指令 | `command`、`command_latest`（沒指定版本時）、`latest`（沒指定版本時 `{version}` 換成什麼）、`remove_command` 或 `remove = "zon"` |
+| `vendor` | 把套件下載到資料夾，HDL 之類的檔案列進檔案清單 | `dir`、`filelist`、`files`（副檔名）、`skip_dirs` |
+
+指令與 `entry` 裡可以用：
+
+| 變數 | 值 |
+|---|---|
+| `{name}` | 依賴的名稱（套件 manifest 裡的名稱；讀不到就用索引名稱的最後一段；adapter 是使用者寫的名稱） |
+| `{repo}` | GitHub 的 `owner/repo` |
+| `{git}` | git 位址 |
+| `{version}`、`{rev}` | 版本（tag 或 Veryl.pub 的版本） |
+| `{commit}` | 版本的 commit |
+| `{subdir}` | repo 裡的子資料夾 |
+
+`versions` 決定版本從哪裡來：`tag`（預設：最新的穩定版 tag，沒有就用預設分支）或 `veryl-pub`（套件 repo 的 `Veryl.pub`）。
+
+### 其他
+
+```toml
+[new]                        # rupm new <id> <名稱>
+command = ["veryl", "new", "{name}"]
+in_dir = false               # true：先建立資料夾，在裡面執行
+
+[list]                       # rupm list 怎麼列出依賴（預設依 install.style）
+pattern = '^\s*(?:require\s+)?([a-z0-9.-]+\.[a-z]{2,}/[\w./-]+)\s+(v[\w.+-]+)'   # 或
+table = "deps"
+
+[search]                     # adapter：網站怎麼搜尋（{q}、{limit}；結果的欄位用 {欄位名稱}）
+url = "https://api.github.com/search/repositories?q={q}+language:Go&sort=stars&per_page={limit}"
+items = "items"
+name = "github.com/{full_name}"
+strip_suffix = ".jl"
+
+[watch]                      # indexed：每小時監控 GitHub 的搜尋條件（{since} 換成日期）與最低星數
+stars = 1
+queries = ["language:Veryl pushed:>={since}", "topic:veryl pushed:>={since}"]
+```
+
+## 步驟
+
+1. 寫 `langs/<id>.toml`（參考 [veryl.toml](../langs/veryl.toml)、[zig.toml](../langs/zig.toml)、[verilog.toml](../langs/verilog.toml)、[go.toml](../langs/go.toml)）。
+2. `cargo build && ./target/debug/rupm langs` 確認讀得到；在一個範例專案試 `rupm install <id>:<套件> --no-sync`、`rupm list`、`rupm remove`。
+3. `python3 scripts/langs.py` 更新網站用的 `site/src/langs.js`（CI 會用 `--check` 檢查有沒有忘記）。
+4. 在 `tests/cli.rs` 的 `descriptor_languages` 加一段測試（用 `file://` 的 git repo，不連外網）。
+
+只想自己用、不想改 rupm：把描述檔放在 `~/.rupm/langs/`，`kind = "indexed"` 的語言要等網站也有同樣的描述檔才查得到套件；`adapter` 的語言（只執行指令）可以直接用。
+
+## 目前的語言
+
+| id | 種類 | 依賴寫在 | 做法 |
+|---|---|---|---|
+| `veryl` | indexed | `Veryl.toml` 的 `[dependencies]` | `name = { github = "owner/repo", version = "x.y.z" }`，再 `veryl update`；版本來自 `Veryl.pub` |
+| `zig` | indexed | `build.zig.zon` | `zig fetch --save=<名稱> git+<網址>#<commit>`（zig 會算 hash） |
+| `verilog` | indexed | `ip/<名稱>/`、`ip/rupm.f` | 下載 IP 核心，`.v` / `.sv` 列進 `ip/rupm.f`，`.vh` / `.svh` 的資料夾加 `+incdir+`；模擬或合成時用 `-f ip/rupm.f` |
+| `go` | adapter | `go.mod` | `go get <模組>@<版本>` |
+| `julia` | adapter | `Project.toml` | `Pkg.add` |
+
+Lean、C/C++、Cloudflare 應用、Rust、npm、pip 還是寫在程式裡：它們有描述檔表達不了的邏輯（Lean toolchain 相容、ConanCenter、應用部署）。

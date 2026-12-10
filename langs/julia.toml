@@ -1,0 +1,26 @@
+# Julia：轉接 GitHub 搜尋（套件 repo 名稱是 Foo.jl）；安裝用 Pkg
+id = "julia"
+label = "Julia"
+aliases = ["jl"]
+kind = "adapter"
+manifest = "Project.toml"
+tool = "julia"
+source = "GitHub（language:Julia）"
+
+[search]
+url = "https://api.github.com/search/repositories?q={q}+language:Julia&sort=stars&order=desc&per_page={limit}"
+items = "items"
+name = "{name}"
+strip_suffix = ".jl"
+
+[install]
+style = "command"
+command = ["julia", "--project=.", "-e", "using Pkg; Pkg.add(name=\"{name}\", version=\"{version}\")"]
+command_latest = ["julia", "--project=.", "-e", "using Pkg; Pkg.add(\"{name}\")"]
+remove_command = ["julia", "--project=.", "-e", "using Pkg; Pkg.rm(\"{name}\")"]
+
+[list]
+table = "deps"
+
+[new]
+command = ["julia", "-e", "using Pkg; Pkg.generate(\"{name}\")"]

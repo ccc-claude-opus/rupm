@@ -163,6 +163,11 @@ pub fn detect_eco() -> Result<String, String> {
     if has("CMakeLists.txt") {
         found.push("cpp");
     }
+    for l in crate::langs::all().iter().filter(|l| l.kind == "indexed" && !l.manifest.contains('/')) {
+        if has(&l.manifest) {
+            found.push(l.id.as_str());
+        }
+    }
     match found.as_slice() {
         [one] => Ok(one.to_string()),
         [] => Err("目前目錄看不出是 Lean（lakefile）、C/C++（CMakeLists.txt）還是 Cloudflare 應用（wrangler 設定）；請指定，例如 rupm publish app".into()),
@@ -185,8 +190,8 @@ pub fn publish(o: &PublishOpts) -> Result<(), String> {
         Some(e) => e.clone(),
         None => detect_eco()?,
     };
-    if !["lean", "cpp", "app"].contains(&eco.as_str()) {
-        return Err(format!("rupm 只收錄 lean、cpp、app；{eco} 請用它自己的套件管理器發佈（cargo publish / npm publish / twine upload）"));
+    if !crate::indexed_eco(&eco) {
+        return Err(format!("rupm 只收錄 lean、cpp、app 與描述檔裡 kind = \"indexed\" 的語言；{eco} 請用它自己的套件管理器發佈（cargo publish / npm publish / twine upload）"));
     }
     let repo = match &o.repo {
         Some(r) => r.clone(),

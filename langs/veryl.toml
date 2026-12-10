@@ -1,0 +1,27 @@
+# Veryl：https://veryl-lang.org/ —— Veryl.toml 的 [dependencies]，版本來自套件 repo 的 Veryl.pub
+id = "veryl"
+label = "Veryl"
+aliases = ["vl"]
+kind = "indexed"
+manifest = "Veryl.toml"
+tool = "veryl"
+languages = ["Veryl"]
+
+# 收錄時從 manifest 讀套件名稱（多行模式；第一個括號是名稱）
+[name]
+pattern = '^\s*name\s*=\s*"([A-Za-z_][\w-]*)"'
+
+[install]
+style = "toml"                       # 在 manifest 的 table 裡加一行
+table = "dependencies"
+entry = '{ github = "{repo}", version = "{version}" }'
+entry_git = '{ git = "{git}", version = "{version}" }'   # 不在 GitHub 上的
+versions = "veryl-pub"               # Veryl.pub 的 releases；沒有就用 tag
+after = ["veryl", "update"]
+
+[new]
+command = ["veryl", "new", "{name}"]
+
+[watch]
+stars = 1
+queries = ["language:Veryl pushed:>={since}", "topic:veryl pushed:>={since}"]

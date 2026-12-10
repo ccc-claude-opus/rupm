@@ -11,10 +11,11 @@ const get = async (path) => {
   return { status: res.status, body: await res.json() };
 };
 
-test('ecosystems 列出六種語言', async () => {
+test('ecosystems：內建的六種語言加上描述檔的語言', async () => {
   const { status, body } = await get('/api/ecosystems');
   assert.equal(status, 200);
-  assert.deepEqual(body.map((e) => e.id), ['lean', 'cpp', 'rust', 'npm', 'pip', 'app']);
+  assert.deepEqual(body.map((e) => e.id), ['lean', 'cpp', 'rust', 'npm', 'pip', 'app', 'go', 'julia', 'verilog', 'veryl', 'zig']);
+  assert.deepEqual(body.filter((e) => e.indexed).map((e) => e.id), ['lean', 'cpp', 'app', 'verilog', 'veryl', 'zig']);
 });
 
 test('top：Lean、C/C++、應用索引各約 100 個、依星數排序', async () => {

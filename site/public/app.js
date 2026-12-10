@@ -8,7 +8,7 @@
     pip: { label: 'Python (pip)', manifest: 'requirements.txt' },
     app: { label: 'Cloudflare 應用', manifest: 'rucloud deploy' },
   };
-  const INDEXED = ['lean', 'cpp', 'app'];
+  const INDEXED = ['lean', 'cpp', 'app']; // /api/ecosystems 回來後補上描述檔的語言
   const INSTALL_CODE = `cargo install rupm
 rupm search json
 rupm install lean:mathlib
@@ -52,7 +52,17 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
     try {
       const ecosystems = await api('/api/ecosystems');
       for (const item of ecosystems) {
-        if (isEco(item.id) && item.manifest) ECO[item.id].manifest = String(item.manifest);
+        if (!isEco(item.id)) {
+          // 描述檔加的語言（Veryl、Zig、Verilog、Go、Julia…）：補上篩選按鈕
+          ECO[item.id] = { label: String(item.label || item.id), manifest: String(item.manifest || '') };
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.dataset.eco = item.id;
+          b.setAttribute('aria-pressed', String(currentEco === item.id));
+          b.textContent = ECO[item.id].label;
+          tabs.appendChild(b);
+        } else if (item.manifest) ECO[item.id].manifest = String(item.manifest);
+        if (item.indexed && !INDEXED.includes(item.id)) INDEXED.push(item.id);
       }
     } catch { /* 靜態備用資料仍可使用 */ }
   }
@@ -389,6 +399,6 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
     }, 1500);
   });
   window.addEventListener('hashchange', route);
-  refreshEcosystems();
-  route();
+  // 先拿到語言清單（描述檔加的語言要先認得）再顯示
+  refreshEcosystems().finally(route);
 })();

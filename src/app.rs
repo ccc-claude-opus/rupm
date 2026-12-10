@@ -78,6 +78,16 @@ pub fn download(git_url: &str, rev: &str, path: &str, dest: &Path) -> Result<Opt
         }
         return Err(format!("{} 已經存在，而且不是 Cloudflare 應用（用 --to 換一個資料夾）", dest.display()));
     }
+    let commit = fetch_dir(git_url, rev, path, dest)?;
+    if !has_wrangler(dest) {
+        let _ = fs::remove_dir_all(dest);
+        return Err("這個資料夾沒有 wrangler.jsonc / wrangler.json / wrangler.toml，不是 Cloudflare 應用".into());
+    }
+    Ok(Some(commit))
+}
+
+/// 把 git repo 某個版本的（子）資料夾下載到 dest（dest 不能已經存在）；子資料夾用 sparse checkout。回傳 commit
+pub fn fetch_dir(git_url: &str, rev: &str, path: &str, dest: &Path) -> Result<String, String> {
     let name = dest.file_name().and_then(|n| n.to_str()).unwrap_or("app");
     let tmp: PathBuf = dest.with_file_name(format!(".{name}.rupm-tmp"));
     let _ = fs::remove_dir_all(&tmp);
@@ -99,16 +109,14 @@ pub fn download(git_url: &str, rev: &str, path: &str, dest: &Path) -> Result<Opt
         if path.is_empty() {
             let _ = fs::remove_dir_all(tmp.join(".git"));
         }
+        if let Some(parent) = dest.parent().filter(|p| !p.as_os_str().is_empty()) {
+            fs::create_dir_all(parent).map_err(|e| format!("建立 {} 失敗：{e}", parent.display()))?;
+        }
         fs::rename(&sub, dest).map_err(|e| format!("搬到 {} 失敗：{e}", dest.display()))?;
         Ok(commit)
     })();
     let _ = fs::remove_dir_all(&tmp);
-    let commit = result?;
-    if !has_wrangler(dest) {
-        let _ = fs::remove_dir_all(dest);
-        return Err("這個資料夾沒有 wrangler.jsonc / wrangler.json / wrangler.toml，不是 Cloudflare 應用".into());
-    }
-    Ok(Some(commit))
+    result
 }
 
 /// want：使用者指定的版本（分支、tag 或 SHA）；commit：rupm.lock 記錄的版本（還原時用）
