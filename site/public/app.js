@@ -14,6 +14,11 @@ rupm search json
 rupm install lean:mathlib
 rupm install cpp:fmt
 rupm install app:friendbook      # 部署到 rucloud（--wrangler 改部署到 Cloudflare）`;
+  const PUBLISH_CODE = `rupm login                 # 用 gh 的登入，或貼上 GitHub token
+cd my-lean-lib            # 或 repo 裡的子資料夾，例如 apps/blog
+rupm publish              # 自動判斷 lean / cpp / app
+rupm publish --name mylib # 名稱重複時換一個
+rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
   let debounceTimer = 0, renderToken = 0, currentEco = 'all', lastReturnHash = '#eco=all';
   const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -65,6 +70,10 @@ rupm install app:friendbook      # 部署到 rucloud（--wrangler 改部署到 C
     const items = packages.length ? packages.map((pkg) => hotItem(pkg, eco)).join('') : '<li class="empty-inline">暫無套件</li>';
     return `<ul class="hot-list${full ? ' hot-list-full' : ''}">${items}</ul>`;
   }
+  // 使用者用 rupm publish 收錄的套件
+  function userBadge(pkg) {
+    return pkg.origin === 'user' ? `<span class="tag tag-user" title="由 ${esc(pkg.publisher)} 用 rupm publish 收錄">使用者收錄 · ${esc(pkg.publisher)}</span>` : '';
+  }
   function resultCard(pkg, fallbackEco) {
     const eco = isEco(pkg.eco) ? pkg.eco : fallbackEco;
     const label = ECO[eco]?.label || eco;
@@ -74,9 +83,10 @@ rupm install app:friendbook      # 部署到 rucloud（--wrangler 改部署到 C
       : numeric(pkg.downloads)
         ? `<span class="result-stat">↓ ${compact(pkg.downloads)} 下載</span>` : '';
     const command = pkg.rupm || `rupm install ${eco}:${pkg.name}`;
+    const by = userBadge(pkg);
     return `<li class="result-card">
       <div class="result-main">
-        <div class="result-title-row"><a class="result-name" href="${pkgHref(eco, pkg.name)}">${esc(pkg.name)}</a><span class="tag tag-${eco}">${esc(label)}</span>${version}</div>
+        <div class="result-title-row"><a class="result-name" href="${pkgHref(eco, pkg.name)}">${esc(pkg.name)}</a><span class="tag tag-${eco}">${esc(label)}</span>${by}${version}</div>
         <p class="result-description">${esc(pkg.description || '暫無描述')}</p>
       </div>
       <div class="result-side">${metric}${copyButton(command)}</div>
@@ -127,6 +137,10 @@ rupm install app:friendbook      # 部署到 rucloud（--wrangler 改部署到 C
       </div>`;
     }).join('');
     app.innerHTML = `<section class="hero"><h1>rupm 多語言套件搜尋</h1><p>rupm 替 Lean（lake）、C/C++（conan / CMake）與 Cloudflare Workers / rucloud 應用整理 GitHub 上最重要的前 100 個套件（應用可以在 repo 的子資料夾裡）；Rust、npm、pip 直接轉接官方 registry。</p></section>
+      <section class="section"><h2 class="section-title">收錄你的專案</h2><div class="install-panel">
+        <p>Lean、C/C++ 或 Workers 應用已經放在 GitHub 上？在 repo（或它的子資料夾）裡執行下面的指令就能收錄進 rupm。rupm 用你的 GitHub 身分確認你對那個 repo 有 push 權限；名稱重複時可以換名稱，或用 GitHub 位址當名稱（<code>--github</code>）。</p>
+        <div class="code-block"><div class="code-heading"><span>Terminal</span>${copyButton(PUBLISH_CODE)}</div><pre>${esc(PUBLISH_CODE)}</pre></div>
+      </div></section>
       <section class="section"><h2 class="section-title">安裝 rupm CLI</h2><div class="install-panel">
         <p>安裝後即可跨語言搜尋與安裝套件：</p>
         <div class="code-block"><div class="code-heading"><span>Terminal</span>${copyButton(INSTALL_CODE)}</div><pre>${esc(INSTALL_CODE)}</pre></div>
@@ -174,9 +188,10 @@ rupm install app:friendbook      # 部署到 rucloud（--wrangler 改部署到 C
       let notice = '';
       if (eco === 'lean' && pkg.reservoir === false) notice = '<p class="detail-notice">這個套件 Reservoir 沒有收錄，rupm 直接用 GitHub 的 git 位址</p>';
       if (eco === 'app') notice = `<p class="detail-notice">Workers 應用：${pkg.bindings && pkg.bindings.length ? `用到 ${esc(pkg.bindings.join('、'))}；` : ''}${pkg.path ? `在 repo 的 ${esc(pkg.path)} 資料夾；` : ''}rupm install 會下載並用 rucloud deploy 部署（加 --wrangler 改用 wrangler deploy 部署到 Cloudflare）</p>`;
-      if (eco === 'cpp' && pkg.conan === false) notice = '<p class="detail-notice">ConanCenter 沒有這個套件，rupm 用 CMake FetchContent 取得</p>';
+      if (pkg.origin === 'user') notice += `<p class="detail-notice">由 GitHub 使用者 ${esc(pkg.publisher)} 用 rupm publish 收錄（${esc((pkg.published || '').slice(0, 10))}）；程式碼在 GitHub 上，rupm 只記錄位置。</p>`;
+      if (eco === 'cpp' && pkg.conan === false) notice += '<p class="detail-notice">ConanCenter 沒有這個套件，rupm 用 CMake FetchContent 取得</p>';
       app.innerHTML = `<article class="detail-page">
-        <header class="detail-header"><div class="detail-title-row"><h1>${esc(pkg.name)}</h1><span class="tag tag-${eco}">${esc(label)}</span></div><p class="detail-description">${esc(pkg.description || '暫無描述')}</p></header>
+        <header class="detail-header"><div class="detail-title-row"><h1>${esc(pkg.name)}</h1><span class="tag tag-${eco}">${esc(label)}</span>${userBadge(pkg)}</div><p class="detail-description">${esc(pkg.description || '暫無描述')}</p></header>
         <div class="detail-grid"><section class="detail-panel"><h2>套件資訊</h2><table class="info-table"><tbody>
           <tr><th scope="row">版本</th><td>${esc(pkg.version || '—')}</td></tr>
           <tr><th scope="row">星數</th><td>${numeric(pkg.stars) ? `★ ${exact(pkg.stars)}` : '—'}</td></tr>

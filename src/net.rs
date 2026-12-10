@@ -155,3 +155,24 @@ pub fn lake_name_from_github(full: &str, branch: &str) -> Option<String> {
     }
     None
 }
+
+/// 帶 GitHub token 的請求（publish / unpublish / whoami）；回傳 (狀態碼, JSON)
+pub fn request(method: &str, url: &str, token: &str, body: Option<&Value>) -> Result<(u16, Value), String> {
+    let agent: ureq::Agent = ureq::Agent::config_builder().http_status_as_error(false).build().into();
+    let auth = format!("Bearer {token}");
+    let res = match (method, body) {
+        ("POST", Some(b)) => agent.post(url).header("User-Agent", UA).header("Authorization", &auth).send_json(b),
+        ("DELETE", _) => agent.delete(url).header("User-Agent", UA).header("Authorization", &auth).call(),
+        _ => agent.get(url).header("User-Agent", UA).header("Authorization", &auth).header("Accept", "application/json").call(),
+    };
+    let mut res = res.map_err(|e| format!("連不上 {url}：{e}"))?;
+    let status = res.status().as_u16();
+    let text = res.body_mut().read_to_string().map_err(|e| format!("讀取 {url} 失敗：{e}"))?;
+    let v = serde_json::from_str(&text).unwrap_or_else(|_| serde_json::json!({ "error": text.chars().take(200).collect::<String>() }));
+    Ok((status, v))
+}
+
+/// GitHub API 的網址（測試時可以用 RUPM_GITHUB_API 換成假的）
+pub fn github_api() -> String {
+    std::env::var("RUPM_GITHUB_API").unwrap_or_else(|_| "https://api.github.com".into()).trim_end_matches('/').to_string()
+}

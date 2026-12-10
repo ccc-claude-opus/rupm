@@ -3,9 +3,13 @@
 //   GET /api/search?q=&eco=&limit=  搜尋；eco = lean | cpp | rust | npm | pip | app | all（預設 all）
 //   GET /api/top?eco=lean|cpp|app   rupm 自己的索引（依星數排序的前 100 名）
 //   GET /api/pkg/:eco/:name         單一套件的詳細資料與安裝方式
+//   POST /api/publish、DELETE /api/publish/:eco/:name、GET /api/whoami
+//                                   使用者收錄自己在 GitHub 上的專案（見 publish.js）
 //   其他                             靜態檔案（public/，由 Assets 提供）
 // Lean、C/C++ 與 Workers 應用（Cloudflare / rucloud）的索引存在 D1（資料來自 public/data/*.json，第一次請求時灌入，版本變了就重灌）；
 // Rust / npm / pip 已有完整的套件管理器，直接轉接 crates.io、npm registry、PyPI 的官方 API。
+
+import { publish, unpublish, whoami, HttpError } from './publish.js';
 
 const ECOSYSTEMS = [
   { id: 'lean', label: 'Lean', tool: 'lake', manifest: 'lakefile.toml', source: 'rupm 索引（Reservoir + GitHub）' },
@@ -29,10 +33,14 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
     if (!path.startsWith('/api/')) return env.ASSETS.fetch(request);
-    if (request.method !== 'GET') return json({ error: 'method not allowed' }, 405);
     try {
       if (path === '/api/ecosystems') return json(ECOSYSTEMS);
       await ensureData(env);
+      if (path === '/api/publish' && request.method === 'POST') return json(await publish(request, env, UA));
+      const del = path.match(/^\/api\/publish\/([a-z]+)\/(.+)$/);
+      if (del && request.method === 'DELETE') return json(await unpublish(request, env, del[1], decodeURIComponent(del[2]), UA));
+      if (path === '/api/whoami' && request.method === 'GET') return json(await whoami(request, env, UA));
+      if (request.method !== 'GET') return json({ error: 'method not allowed' }, 405);
       if (path === '/api/search') {
         const q = (url.searchParams.get('q') || '').trim();
         const eco = url.searchParams.get('eco') || 'all';
@@ -56,6 +64,7 @@ export default {
       }
       return json({ error: 'not found' }, 404);
     } catch (err) {
+      if (err instanceof HttpError) return json({ error: err.message, ...err.extra }, err.status);
       return json({ error: String(err.message || err) }, 500);
     }
   },
@@ -75,15 +84,20 @@ async function ensureData(env) {
     db.prepare('CREATE INDEX IF NOT EXISTS packages_stars ON packages (eco, stars DESC)'),
     db.prepare('CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)'),
   ]);
+  // 使用者收錄（origin = 'user'）的欄位；舊的資料庫補上
+  for (const col of ["origin TEXT NOT NULL DEFAULT 'index'", 'owner TEXT']) {
+    try { await db.prepare(`ALTER TABLE packages ADD COLUMN ${col}`).run(); } catch { /* 已經有了 */ }
+  }
   for (const eco of INDEXED) {
     const res = await env.ASSETS.fetch(new Request(`https://assets.local/data/${eco}.json`));
     if (!res.ok) continue;
     const doc = await res.json();
     const row = await db.prepare('SELECT value FROM meta WHERE key = ?').bind(`generated:${eco}`).first();
     if (row && row.value === doc.generated) continue;
-    const stmts = [db.prepare('DELETE FROM packages WHERE eco = ?').bind(eco)];
+    // 只換自動索引的部分；名稱被使用者收錄的套件佔走的就跳過（INSERT OR IGNORE）
+    const stmts = [db.prepare("DELETE FROM packages WHERE eco = ? AND origin = 'index'").bind(eco)];
     for (const p of doc.packages) {
-      stmts.push(db.prepare('INSERT OR REPLACE INTO packages (eco, name, repo, description, stars, topics, data) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      stmts.push(db.prepare('INSERT OR IGNORE INTO packages (eco, name, repo, description, stars, topics, data) VALUES (?, ?, ?, ?, ?, ?, ?)')
         .bind(eco, p.name, p.repo, p.description || '', p.stars || 0, (p.topics || []).join(' '), JSON.stringify(p)));
     }
     stmts.push(db.prepare('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)').bind(`generated:${eco}`, doc.generated));
@@ -202,7 +216,7 @@ function withInstall(p) {
     file = 'lakefile.toml';
     snippet = i.scope
       ? `[[require]]\nname = "${i.lake}"\nscope = "${i.scope}"`
-      : `[[require]]\nname = "${i.lake}"\ngit = "${i.git}"\nrev = "${i.rev}"`;
+      : `[[require]]\nname = "${i.lake}"\ngit = "${i.git}"\nrev = "${i.rev}"${i.subDir ? `\nsubDir = "${i.subDir}"` : ''}`;
   } else if (p.eco === 'cpp') {
     if (i.conan) {
       file = 'conanfile.txt';
@@ -210,7 +224,7 @@ function withInstall(p) {
     } else {
       file = 'cmake/rupm-deps.cmake';
       const id = p.name.replace(/[^A-Za-z0-9_]/g, '_');
-      snippet = `include(FetchContent)\nFetchContent_Declare(${id}\n  GIT_REPOSITORY ${i.git}\n  GIT_TAG ${i.tag}\n  GIT_SHALLOW TRUE)\nFetchContent_MakeAvailable(${id})`;
+      snippet = `include(FetchContent)\nFetchContent_Declare(${id}\n  GIT_REPOSITORY ${i.git}\n  GIT_TAG ${i.tag}\n  GIT_SHALLOW TRUE${i.subdir ? `\n  SOURCE_SUBDIR ${i.subdir}` : ''})\nFetchContent_MakeAvailable(${id})`;
     }
   } else if (p.eco === 'app') {
     file = 'rucloud deploy';

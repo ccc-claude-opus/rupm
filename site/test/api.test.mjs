@@ -94,3 +94,59 @@ test('app：rucloud 子資料夾裡的應用', async () => {
   const s = await get('/api/search?q=d1&eco=app');
   assert.ok(s.body.results[0].results.length > 0);
 });
+
+// ---------------------------------------------------------------- 使用者收錄（需要真的 GitHub token）
+// RUPM_TEST_TOKEN=$(gh auth token) node --test test/*.test.mjs
+// 會在 ccc-claude-opus/rupm 的 site/ 收錄一個測試用的應用，測完刪掉（帳號要對該 repo 有 push 權限）。
+const TOKEN = process.env.RUPM_TEST_TOKEN;
+const send = async (method, path, body, token = TOKEN) => {
+  const res = await fetch(BASE + path, {
+    method,
+    headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  return { status: res.status, body: await res.json() };
+};
+
+test('publish：沒登入、不支援的語言', async () => {
+  assert.equal((await send('POST', '/api/publish', { eco: 'app', repo: 'a/b' }, null)).status, 401);
+  assert.equal((await send('DELETE', '/api/publish/app/friendbook', null, null)).status, 401);
+  assert.equal((await send('POST', '/api/publish', { eco: 'app', repo: 'a/b' }, 'bad-token')).status, 401);
+});
+
+test('publish：收錄、名稱衝突、用 GitHub 位址、更新、移除', { skip: !TOKEN || !online }, async () => {
+  const repo = 'ccc-claude-opus/rupm';
+  assert.equal((await send('POST', '/api/publish', { eco: 'rust', repo })).status, 400);
+  // 已經在索引裡的不必收錄；自動索引的不能 unpublish
+  let r = await send('POST', '/api/publish', { eco: 'app', repo: 'ccc-claude-opus/rucloud', path: 'apps/friendbook' });
+  assert.equal(r.status, 409, JSON.stringify(r.body));
+  assert.equal(r.body.existing, 'friendbook');
+  assert.equal((await send('DELETE', '/api/publish/app/friendbook')).status, 403);
+  // 沒有 wrangler 設定的資料夾
+  assert.equal((await send('POST', '/api/publish', { eco: 'app', repo, path: 'src' })).status, 400);
+  // 名稱被佔：提示用 GitHub 位址
+  r = await send('POST', '/api/publish', { eco: 'app', repo, path: 'site', name: 'friendbook' });
+  assert.equal(r.status, 409);
+  assert.equal(r.body.suggestion, `${repo}/site`);
+  r = await send('POST', '/api/publish', { eco: 'app', repo, path: 'site', github: true });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.package.name, `${repo}/site`);
+  assert.equal((await get(`/api/pkg/app/${encodeURIComponent(`${repo}/site`)}`)).body.origin, 'user');
+  assert.equal((await send('DELETE', `/api/publish/app/${encodeURIComponent(`${repo}/site`)}`)).status, 200);
+  // 自己取名
+  r = await send('POST', '/api/publish', { eco: 'app', repo, path: 'site', name: 'rupm-site-test' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.updated, false);
+  const pkg = (await get('/api/pkg/app/rupm-site-test')).body;
+  assert.equal(pkg.origin, 'user');
+  assert.ok(pkg.publisher);
+  assert.ok(pkg.bindings.includes('D1'));
+  assert.match(pkg.snippet, /sparse-checkout set site/);
+  assert.equal((await send('POST', '/api/publish', { eco: 'app', repo, path: 'site', name: 'rupm-site-test' })).body.updated, true);
+  // 同一個資料夾不能用第二個名稱收錄
+  assert.equal((await send('POST', '/api/publish', { eco: 'app', repo, path: 'site', name: 'another-name' })).status, 409);
+  const me = (await send('GET', '/api/whoami')).body;
+  assert.ok(me.published.some((p) => p.name === 'rupm-site-test'));
+  assert.equal((await send('DELETE', '/api/publish/app/rupm-site-test')).status, 200);
+  assert.equal((await get('/api/pkg/app/rupm-site-test')).status, 404);
+});

@@ -95,6 +95,28 @@ rev = "main"
 
 C/C++ 用 FetchContent 時，rupm 會在 `CMakeLists.txt` 的 `project(...)` 後面自動加上 `include(cmake/rupm-deps.cmake)`。
 
+## 收錄自己的專案（rupm publish）
+
+已經放在 GitHub 上的 Lean、C/C++ 或 Workers 應用，可以登記進 rupm 的索引；**程式碼還是在 GitHub**，rupm 只記錄位置與說明。
+
+```bash
+rupm login                      # 有 gh 就用 gh auth token；沒有的話貼上 GitHub personal access token
+cd my-lean-lib                  # 在 repo 裡，或它的子資料夾（例如 apps/blog）
+rupm publish                    # 依 lakefile / CMakeLists.txt / wrangler 設定判斷 lean、cpp、app
+rupm publish app --name myblog  # 指定語言、名稱
+rupm publish --github           # 用 GitHub 位址當名稱：lean:owner/repo 或 app:owner/repo/apps/blog
+rupm publish --branch v1        # 預設收錄 repo 的預設分支
+rupm whoami                     # 帳號與自己收錄的套件
+rupm unpublish app:myblog
+rupm logout
+```
+
+- `repo` 取自 `git remote get-url origin`，子資料夾取自目前目錄相對於 repo 根目錄的位置（也可以用 `--repo owner/repo`、`--path 子資料夾` 指定）。收錄的是 GitHub 上的版本，本機沒 push 的修改不算。
+- 驗證：網站拿你的 GitHub token 問 GitHub「你是誰」「你對這個 repo 有沒有 push 權限」，問完就丟，不保存。只收公開 repo。token 存在本機 `~/.config/rupm/credentials.json`（權限 600），也可以用環境變數 `RUPM_GITHUB_TOKEN`。
+- 名稱：同一個語言裡不能重複。重複時會提示換名稱（`--name`），或用 GitHub 位址當名稱（`--github`）。已經在自動索引裡的專案不必收錄。同一個資料夾再 publish 一次就是更新說明、星數等資料。
+- 子資料夾的 Lean 套件安裝時寫成 `subDir = "…"`，C/C++ 寫成 FetchContent 的 `SOURCE_SUBDIR`。
+- Rust / npm / pip 請用它們自己的 `cargo publish` / `npm publish` / `twine upload`。
+
 ## 網站 API
 
 | 路徑 | 說明 |
@@ -102,6 +124,9 @@ C/C++ 用 FetchContent 時，rupm 會在 `CMakeLists.txt` 的 `project(...)` 後
 | `GET /api/ecosystems` | 支援的語言 |
 | `GET /api/search?q=&eco=all\|lean\|cpp\|rust\|npm\|pip\|app&limit=20` | 搜尋，每個語言一組結果；PyPI 沒有搜尋 API，只查完全同名的套件 |
 | `GET /api/top?eco=lean\|cpp\|app` | rupm 索引的全部套件（依星數） |
+| `POST /api/publish` | 收錄：body `{eco, repo, path?, branch?, name? \| github: true}`，`Authorization: Bearer <GitHub token>`；名稱重複回 409（帶 `suggestion`） |
+| `DELETE /api/publish/<eco>/<name>` | 移除自己收錄的套件（收錄者或對 repo 有 push 權限的人） |
+| `GET /api/whoami` | token 對應的 GitHub 帳號與他收錄的套件 |
 | `GET /api/pkg/<eco>/<name>` | 單一套件；回應帶 `rupm`（安裝指令）、`manifest`、`snippet`（手動要加的內容） |
 
 ## 更新索引
@@ -123,6 +148,7 @@ python3 scripts/build_index.py            # 全部；也可以只做 lean / cpp 
 ```bash
 cd site && rucloud dev . --d1-init DB=schema.sql   # http://localhost:8787（或 npx wrangler dev）
 cd site && node --test test/*.test.mjs             # API 測試（RUPM_URL 預設 http://localhost:8787）
+cd site && RUPM_TEST_TOKEN=$(gh auth token) node --test test/*.test.mjs   # 加上收錄的測試（在 rupm repo 的 site/ 收錄再刪掉）
 cargo test                                         # CLI 測試（假的索引網站、本機 git repo、假的 rucloud，不連外網）
 ```
 

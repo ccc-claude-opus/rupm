@@ -272,6 +272,7 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .tag-npm { color: #dc2626; background: #fee2e2; }
 .tag-pip { color: #15803d; background: #dcfce7; }
 .tag-app { color: #c2410c; background: #ffedd5; }
+.tag-user { color: #374151; background: #f3f4f6; margin-left: 6px; }
 .result-group { margin-top: 30px; }
 .result-group-header { margin-bottom: 10px; }
 .result-group-header h2 { font-size: 18px; }

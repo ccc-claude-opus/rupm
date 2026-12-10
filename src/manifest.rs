@@ -5,7 +5,7 @@
 #[derive(Debug, Clone, PartialEq)]
 pub enum LeanDep {
     Scope { name: String, scope: String },
-    Git { name: String, git: String, rev: String },
+    Git { name: String, git: String, rev: String, sub_dir: Option<String> },
 }
 
 impl LeanDep {
@@ -60,8 +60,9 @@ pub fn lakefile_toml_add(text: &str, dep: &LeanDep) -> Option<String> {
     }
     let block = match dep {
         LeanDep::Scope { name, scope } => format!("[[require]]\nname = \"{name}\"\nscope = \"{scope}\"\n"),
-        LeanDep::Git { name, git, rev } => {
-            format!("[[require]]\nname = \"{name}\"\ngit = \"{git}\"\nrev = \"{rev}\"\n")
+        LeanDep::Git { name, git, rev, sub_dir } => {
+            let sub = sub_dir.as_ref().map(|d| format!("subDir = \"{d}\"\n")).unwrap_or_default();
+            format!("[[require]]\nname = \"{name}\"\ngit = \"{git}\"\nrev = \"{rev}\"\n{sub}")
         }
     };
     let mut s = text.trim_end().to_string();
@@ -133,7 +134,10 @@ pub fn lakefile_lean_add(text: &str, dep: &LeanDep) -> Option<String> {
     }
     let line = match dep {
         LeanDep::Scope { name, scope } => format!("require \"{scope}\" / \"{name}\""),
-        LeanDep::Git { name, git, rev } => format!("require {} from git\n  \"{git}\" @ \"{rev}\"", lean_ident(name)),
+        LeanDep::Git { name, git, rev, sub_dir } => {
+            let sub = sub_dir.as_ref().map(|d| format!(" / \"{d}\"")).unwrap_or_default();
+            format!("require {} from git\n  \"{git}\" @ \"{rev}\"{sub}", lean_ident(name))
+        }
     };
     // 放在最後一個 require 後面；沒有的話放在 package 宣告前面（或檔尾）
     let lines: Vec<&str> = text.lines().collect();
@@ -250,14 +254,15 @@ pub fn deps_cmake_list(text: &str) -> Vec<String> {
     text.lines().filter_map(|l| l.trim().strip_prefix("# rupm:begin ")).map(|s| s.trim().to_string()).collect()
 }
 
-pub fn deps_cmake_add(text: &str, name: &str, git: &str, tag: &str) -> Option<String> {
+pub fn deps_cmake_add(text: &str, name: &str, git: &str, tag: &str, subdir: &str) -> Option<String> {
     if deps_cmake_list(text).iter().any(|n| n.eq_ignore_ascii_case(name)) {
         return None;
     }
     let id = cmake_id(name);
+    let sub = if subdir.is_empty() { String::new() } else { format!("\n  SOURCE_SUBDIR {subdir}") };
     let mut s = if text.trim().is_empty() { DEPS_HEADER.to_string() } else { text.trim_end().to_string() + "\n" };
     s.push_str(&format!(
-        "\n# rupm:begin {name}\nFetchContent_Declare({id}\n  GIT_REPOSITORY {git}\n  GIT_TAG {tag}\n  GIT_SHALLOW TRUE)\nFetchContent_MakeAvailable({id})\n# rupm:end {name}\n"
+        "\n# rupm:begin {name}\nFetchContent_Declare({id}\n  GIT_REPOSITORY {git}\n  GIT_TAG {tag}\n  GIT_SHALLOW TRUE{sub})\nFetchContent_MakeAvailable({id})\n# rupm:end {name}\n"
     ));
     Some(s)
 }
@@ -385,7 +390,7 @@ mod tests {
     use super::*;
 
     fn git(name: &str) -> LeanDep {
-        LeanDep::Git { name: name.into(), git: format!("https://github.com/x/{name}"), rev: "main".into() }
+        LeanDep::Git { name: name.into(), git: format!("https://github.com/x/{name}"), rev: "main".into(), sub_dir: None }
     }
 
     #[test]
@@ -411,7 +416,8 @@ mod tests {
         assert!(a.contains("require leanai from git\n  \"https://github.com/x/leanai\" @ \"main\"\n\n/-- 說明 -/\npackage demo"), "{a}");
         let b = lakefile_lean_add(&a, &LeanDep::Scope { name: "mathlib".into(), scope: "leanprover-community".into() }).unwrap();
         assert_eq!(lakefile_lean_list(&b), ["leanai", "mathlib"]);
-        let c = lakefile_lean_add(&b, &git("my-pkg")).unwrap();
+        let c = lakefile_lean_add(&b, &LeanDep::Git { name: "my-pkg".into(), git: "https://github.com/x/my-pkg".into(), rev: "main".into(), sub_dir: Some("lib".into()) }).unwrap();
+        assert!(c.contains("\"https://github.com/x/my-pkg\" @ \"main\" / \"lib\""), "{c}");
         assert!(c.contains("require «my-pkg» from git"));
         assert_eq!(lakefile_lean_list(&c), ["leanai", "mathlib", "my-pkg"]);
         let d = lakefile_lean_remove(&c, "leanai").unwrap();
@@ -435,12 +441,13 @@ mod tests {
 
     #[test]
     fn deps_cmake_and_cmakelists() {
-        let a = deps_cmake_add("", "stb", "https://github.com/nothings/stb", "master").unwrap();
+        let a = deps_cmake_add("", "stb", "https://github.com/nothings/stb", "master", "").unwrap();
         assert!(a.starts_with("# 由 rupm 管理"));
-        let b = deps_cmake_add(&a, "json.h", "https://github.com/x/json.h", "v1").unwrap();
+        let b = deps_cmake_add(&a, "json.h", "https://github.com/x/json.h", "v1", "lib").unwrap();
         assert!(b.contains("FetchContent_Declare(json_h"));
+        assert!(b.contains("GIT_SHALLOW TRUE\n  SOURCE_SUBDIR lib)"), "{b}");
         assert_eq!(deps_cmake_list(&b), ["stb", "json.h"]);
-        assert!(deps_cmake_add(&b, "stb", "x", "y").is_none());
+        assert!(deps_cmake_add(&b, "stb", "x", "y", "").is_none());
         let c = deps_cmake_remove(&b, "stb").unwrap();
         assert_eq!(deps_cmake_list(&c), ["json.h"]);
         assert!(c.contains("include(FetchContent)") && !c.contains("nothings"));

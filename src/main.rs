@@ -3,6 +3,7 @@
 mod app;
 mod manifest;
 mod net;
+mod publish;
 
 use manifest::*;
 use serde_json::Value;
@@ -20,6 +21,14 @@ const HELP: &str = "rupm — 多語言套件管理器（Lean、C/C++、Workers �
   rupm install <套件>... [--no-sync]        安裝（寫進專案的 manifest，再呼叫 lake / conan / cargo / npm / pip）
   rupm remove <套件>... [--no-sync]         移除
   rupm list                                 列出目前專案的依賴
+
+收錄自己的專案（專案留在 GitHub，rupm 只登記位置）：
+  rupm login [--token <GitHub token>]       登入（預設用 gh auth token，沒有 gh 就貼 personal access token）
+  rupm logout / rupm whoami
+  rupm publish [lean|cpp|app] [--name 名稱 | --github] [--path 子資料夾] [--branch 分支] [--repo owner/repo]
+                                            在 repo（或它的子資料夾）裡執行：收錄目前的專案；
+                                            名稱重複時換 --name，或 --github 用 owner/repo[/路徑] 當名稱
+  rupm unpublish <語言:名稱>                 移除自己收錄的套件
 
 Workers 應用（Cloudflare / rucloud）：
   rupm search blog -e app                   搜尋應用
@@ -74,7 +83,7 @@ fn run(args: &[String]) -> Result<(), String> {
         for a in rest {
             if skip {
                 skip = false;
-            } else if matches!(a.as_str(), "-e" | "--eco" | "-n" | "--limit" | "--to" | "--app" | "--admin") {
+            } else if matches!(a.as_str(), "-e" | "--eco" | "-n" | "--limit" | "--to" | "--app" | "--admin" | "--name" | "--path" | "--branch" | "--repo" | "--token") {
                 skip = true;
             } else if !a.starts_with("--") {
                 v.push(a);
@@ -135,6 +144,22 @@ fn run(args: &[String]) -> Result<(), String> {
             Ok(())
         }
         "list" | "ls" => cmd_list(),
+        "login" => publish::login(opt("--token", "--token")),
+        "logout" => publish::logout(),
+        "whoami" => publish::whoami(),
+        "publish" => publish::publish(&publish::PublishOpts {
+            eco: positional.first().map(|e| check_eco(e)).transpose()?,
+            name: opt("--name", "--name"),
+            github: flag("--github"),
+            path: opt("--path", "--path"),
+            branch: opt("--branch", "--branch"),
+            repo: opt("--repo", "--repo"),
+        }),
+        "unpublish" => {
+            let p = positional.first().ok_or("用法：rupm unpublish <語言:名稱>")?;
+            let (e, n) = p.split_once(':').ok_or("要寫成 語言:名稱，例如 rupm unpublish lean:mylib")?;
+            publish::unpublish(&check_eco(e)?, n)
+        }
         other => Err(format!("不認識的指令 {other}（rupm --help 看用法）")),
     }
 }
@@ -433,6 +458,7 @@ fn lean_dep(p: &Value) -> Result<LeanDep, String> {
             name,
             git: i["git"].as_str().ok_or("索引資料缺少 git 位址")?.to_string(),
             rev: i["rev"].as_str().unwrap_or("main").to_string(),
+            sub_dir: i["subDir"].as_str().filter(|s| !s.is_empty()).map(String::from),
         },
     })
 }
@@ -481,7 +507,7 @@ fn install_cpp(p: &Value, sync: bool) -> Result<(), String> {
     let git = i["git"].as_str().ok_or("索引資料缺少 git 位址")?;
     let tag = i["tag"].as_str().unwrap_or("main");
     let t = read(DEPS_CMAKE).unwrap_or_default();
-    match deps_cmake_add(&t, &name, git, tag) {
+    match deps_cmake_add(&t, &name, git, tag, i["subdir"].as_str().unwrap_or("")) {
         None => println!("{DEPS_CMAKE} 已經有 {name}"),
         Some(t) => {
             write(DEPS_CMAKE, &t)?;

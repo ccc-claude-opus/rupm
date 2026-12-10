@@ -15,18 +15,50 @@ fn fake_registry() -> String {
             let mut line = String::new();
             let mut r = BufReader::new(s.try_clone().unwrap());
             r.read_line(&mut line).unwrap();
+            let (mut len, mut auth) = (0usize, String::new());
             loop {
                 let mut h = String::new();
                 if r.read_line(&mut h).unwrap() == 0 || h == "\r\n" {
                     break;
                 }
+                let lower = h.to_ascii_lowercase();
+                if let Some(v) = lower.strip_prefix("content-length:") {
+                    len = v.trim().parse().unwrap_or(0);
+                }
+                if lower.starts_with("authorization:") {
+                    auth = h["authorization:".len()..].trim().to_string();
+                }
             }
+            let mut body = vec![0u8; len];
+            std::io::Read::read_exact(&mut r, &mut body).unwrap();
+            let method = line.split_whitespace().next().unwrap_or("GET").to_string();
             let path = line.split_whitespace().nth(1).unwrap_or("/").to_string();
-            let (status, body) = route(&path);
+            let (status, body) = route_auth(&method, &path, &auth, &String::from_utf8_lossy(&body));
             let _ = write!(s, "HTTP/1.1 {status}\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}", body.len());
         }
     });
     format!("http://{addr}")
+}
+
+/// 需要 token 的路徑（假的 GitHub API 與 rupm 的 publish）；其他交給 route
+fn route_auth(method: &str, path: &str, auth: &str, body: &str) -> (&'static str, String) {
+    let ok = |v: serde_json::Value| ("200 OK", v.to_string());
+    let good = auth == "Bearer good-token";
+    match (method, path) {
+        ("GET", "/user") if good => ok(serde_json::json!({"login": "alice"})),
+        ("GET", "/user") => ("401 Unauthorized", r#"{"message":"Bad credentials"}"#.into()),
+        ("POST", "/api/publish") if good => {
+            let b: serde_json::Value = serde_json::from_str(body).unwrap();
+            if b["name"] == "taken" {
+                return ("409 Conflict", serde_json::json!({"error": "名稱 lean:taken 已經被 x/y 使用", "suggestion": "alice/mylib/lib"}).to_string());
+            }
+            // 把收到的內容放進 description，讓測試檢查
+            ok(serde_json::json!({"ok": true, "updated": false, "package": {"name": b["name"].as_str().unwrap_or("mylib"), "description": b.to_string()}}))
+        }
+        ("DELETE", "/api/publish/lean/mylib") if good => ok(serde_json::json!({"ok": true, "removed": "lean:mylib"})),
+        ("POST", _) | ("DELETE", _) => ("401 Unauthorized", r#"{"error":"需要登入"}"#.into()),
+        _ => route(path),
+    }
 }
 
 fn route(path: &str) -> (&'static str, String) {
@@ -180,4 +212,55 @@ fn app_install_and_remove() {
     let (ok, out) = run(&["install", "app:hello", "--to", "h3", "--no-sync"]);
     assert!(ok && d.join("h3/wrangler.jsonc").exists(), "{out}");
     assert_eq!(fs::read_to_string(&log).unwrap().lines().count(), 3, "--no-sync 不呼叫 rucloud");
+}
+
+#[test]
+fn login_publish_unpublish() {
+    let reg = fake_registry();
+    let d = tmpdir("publish");
+    let home = d.join("home");
+    let run = |dir: &PathBuf, args: &[&str]| {
+        let out = Command::new(env!("CARGO_BIN_EXE_rupm")).args(args).current_dir(dir)
+            .env("RUPM_REGISTRY", &reg).env("RUPM_GITHUB_API", &reg).env("RUPM_HOME", &home).env_remove("RUPM_GITHUB_TOKEN")
+            .output().unwrap();
+        (out.status.success(), String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr))
+    };
+    // 還沒登入
+    let (ok, out) = run(&d, &["publish", "lean"]);
+    assert!(!ok && out.contains("rupm login"), "{out}");
+    let (ok, out) = run(&d, &["login", "--token", "bad"]);
+    assert!(!ok && out.contains("不接受"), "{out}");
+    let (ok, out) = run(&d, &["login", "--token", "good-token"]);
+    assert!(ok && out.contains("已登入：alice"), "{out}");
+    let cred = home.join("credentials.json");
+    assert!(fs::read_to_string(&cred).unwrap().contains("good-token"));
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(fs::metadata(&cred).unwrap().permissions().mode() & 0o777, 0o600);
+    }
+    // 子資料夾裡的 Lean 專案：repo 從 origin 取得，path 是相對 repo 根目錄的位置
+    let repo = d.join("mylib");
+    fs::create_dir_all(repo.join("lib")).unwrap();
+    fs::write(repo.join("lib/lakefile.toml"), "name = \"mylib\"\n").unwrap();
+    let git = |args: &[&str]| assert!(Command::new("git").args(args).current_dir(&repo).output().unwrap().status.success());
+    git(&["init", "-q"]);
+    git(&["remote", "add", "origin", "git@github.com:alice/mylib.git"]);
+    let lib = repo.join("lib");
+    let (ok, out) = run(&lib, &["publish"]);
+    assert!(ok, "{out}");
+    assert!(out.contains(r#""eco":"lean""#) && out.contains(r#""repo":"alice/mylib""#) && out.contains(r#""path":"lib""#), "{out}");
+    assert!(out.contains("rupm install lean:mylib"), "{out}");
+    // 名稱重複：提示換名稱或用 --github
+    let (ok, out) = run(&lib, &["publish", "--name", "taken"]);
+    assert!(!ok && out.contains("--github") && out.contains("lean:alice/mylib/lib"), "{out}");
+    let (ok, out) = run(&lib, &["publish", "--github"]);
+    assert!(ok && out.contains(r#""github":true"#), "{out}");
+    // Rust 不收
+    let (ok, out) = run(&lib, &["publish", "rust"]);
+    assert!(!ok && out.contains("cargo publish"), "{out}");
+    let (ok, out) = run(&d, &["unpublish", "lean:mylib"]);
+    assert!(ok && out.contains("已移除 lean:mylib"), "{out}");
+    let (ok, _) = run(&d, &["logout"]);
+    assert!(ok && !cred.exists());
 }
