@@ -41,7 +41,8 @@ scripts/build_index.py        產生索引
 ## rupm CLI
 
 ```bash
-cargo install --git https://github.com/ccc-claude-opus/rupm
+cargo install rupm
+# 最新的開發版：cargo install --git https://github.com/ccc-claude-opus/rupm
 # 或在 repo 裡：cargo install --path .
 ```
 

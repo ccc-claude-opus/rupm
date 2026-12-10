@@ -2,9 +2,14 @@
 name = "rupm"
 version = "0.1.0"
 edition = "2024"
-description = "rupm：Lean（lake）與 C/C++（conan / CMake）的套件管理器，Rust / npm / pip 直接轉接 cargo / npm / pip"
+description = "Package manager for Lean (lake), C/C++ (conan / CMake FetchContent) and Cloudflare Workers / rucloud apps; delegates Rust, npm and pip to cargo, npm and pip"
 license = "MIT"
 repository = "https://github.com/ccc-claude-opus/rupm"
+homepage = "https://rupm.rucloud.cc"
+readme = "README.md"
+keywords = ["package-manager", "lean", "conan", "cloudflare-workers", "cli"]
+categories = ["command-line-utilities", "development-tools"]
+include = ["/src/**/*", "/tests/**/*", "/Cargo.toml", "/Cargo.lock", "/README.md", "/LICENSE"]
 
 [[bin]]
 name = "rupm"

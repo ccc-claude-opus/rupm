@@ -9,7 +9,7 @@
     app: { label: 'Workers 應用', manifest: 'rucloud deploy' },
   };
   const INDEXED = ['lean', 'cpp', 'app'];
-  const INSTALL_CODE = `cargo install --git https://github.com/ccc-claude-opus/rupm
+  const INSTALL_CODE = `cargo install rupm
 rupm search json
 rupm install lean:mathlib
 rupm install cpp:fmt
