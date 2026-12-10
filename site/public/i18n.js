@@ -61,7 +61,7 @@
   const PUNCT = [['（', ' ('], ['）', ')'], ['：', ': '], ['、', ', '], ['，', ', '], ['。', '. '], ['；', '; '], ['？', '? '], ['…', '...']];
   const CJK = /[一-鿿（）：、，。；？]/;
   const SKIP = '.detail-description, .hot-description, .result-description, textarea, script, style, [data-noi18n]';
-  const ATTRS = ['placeholder', 'title', 'aria-label', 'alt', 'label'];
+  const ATTRS = ['placeholder', 'title', 'aria-label', 'alt', 'label', 'data-label'];
   let DICT = {}, KEYS = [];
   const tr = (s) => {
     if (!CJK.test(s)) return s;

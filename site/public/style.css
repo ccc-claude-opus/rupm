@@ -94,10 +94,9 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .search-form button:hover { background: var(--primary-dark); }
 .tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 7px;
   padding-bottom: 12px;
-  overflow-x: auto;
-  scrollbar-width: none;
 }
 .tabs::-webkit-scrollbar { display: none; }
 .tabs button {
@@ -477,10 +476,45 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .tabs { align-items: center; }
 .more-langs { flex: 0 0 auto; font: inherit; padding: 5px 10px; color: #4b5563; background: #fff; border: 1px solid var(--border); border-radius: 999px; cursor: pointer; }
 .more-langs.active { color: #fff; background: var(--primary); border-color: var(--primary); }
-.langs-link { flex: 0 0 auto; margin-left: 4px; color: var(--primary); font-size: 0.92rem; white-space: nowrap; }
+.langs-link { flex: 0 0 auto; margin-left: auto; color: var(--primary); font-size: 0.92rem; white-space: nowrap; }
 .table-wrap { overflow-x: auto; }
 .langs-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
 .langs-table th, .langs-table td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
 .langs-table th { color: var(--muted); font-weight: 600; }
 .search-form { gap: 6px; }
 .search-scope { flex: 0 0 auto; height: 42px; padding: 0 8px; font: inherit; font-size: 0.9rem; color: #4b5563; background: var(--soft); border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
+
+/* ---------- responsive（1.4） ---------- */
+html, body { overflow-x: hidden; }
+img, video, iframe { max-width: 100%; height: auto; }
+.result-name, .hot-name, .detail-header h1, .info-table td, .result-description { overflow-wrap: anywhere; }
+.results-heading { flex-wrap: wrap; row-gap: 4px; }
+.lang-name code { color: var(--muted); font-size: 0.85em; }
+.search-scope, .more-langs, .lang-select { max-width: 100%; text-overflow: ellipsis; }
+.tabs button, .more-langs { min-height: 34px; }
+@media (max-width: 960px) {
+  .header-main { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .brand-tagline { display: none; }
+}
+@media (max-width: 760px) {
+  .header-main { grid-template-columns: 1fr auto; }
+  .langs-link { margin-left: 0; }
+}
+@media (max-width: 639px) {
+  .container { width: min(100% - 24px, 960px); }
+  .search-form input { padding-left: 10px; padding-right: 66px; }
+  .search-form button { padding: 0 11px; }
+  .search-scope { width: 6.5em; padding: 0 4px; font-size: 0.85rem; }
+  .tabs { gap: 6px; }
+  .tabs button, .more-langs { padding: 5px 10px; font-size: 0.9rem; }
+  .more-langs { flex: 1 1 8em; }
+  /* 語言目錄：表格改成卡片 */
+  .langs-table thead { display: none; }
+  .langs-table, .langs-table tbody, .langs-table tr, .langs-table td { display: block; width: 100%; }
+  .langs-table tr { padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .langs-table td { padding: 2px 0; border: 0; }
+  .langs-table td.lang-name { font-weight: 600; padding-bottom: 4px; }
+  .langs-table td[data-label] { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); gap: 8px; font-size: 0.9rem; }
+  .langs-table td[data-label]::before { content: attr(data-label); color: var(--muted); }
+  .code-block pre { font-size: 12px; }
+}

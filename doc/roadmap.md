@@ -233,6 +233,7 @@ flowchart LR
 - [x] 網站：搜尋框左邊的範圍選單，網址記成 `#q=…&eco=…&in=name`，結果標題顯示範圍。
 - [x] API：`/api/v1/search?…&in=name`；rupm 索引的語言在 SQL 與評分都只看範圍內的欄位；轉接的語言（crates.io、npm、RubyGems…）由官方排序，網站多拿一些結果再過濾。
 - [x] CLI：`rupm search ai --in name`。
+- [x] 網站版面：上面那排只放「全部、Lean、C/C++、Cloudflare 應用」，Rust、npm、Python 與其他語言都在「更多語言」選單（「常用」一組放最前面）；手機與平板不再需要橫向捲動，語言目錄在手機上改成卡片。
 
 ## 1.4：發現還沒發佈的套件（npm、Rust、Python 等）
 

@@ -10,7 +10,9 @@
   };
   const INDEXED = ['lean', 'cpp', 'app']; // /api/ecosystems 回來後補上描述檔的語言
   // 語言列只放常用的；其他語言放在「更多語言」選單與語言目錄（#langs），依類別分組
-  const PRIMARY = ['all', 'lean', 'cpp', 'rust', 'npm', 'pip', 'app'];
+  // 上面那排只放這幾個；其他語言在「更多語言」選單（常用的放最前面，其餘依類別）
+  const PRIMARY = ['all', 'lean', 'cpp', 'app'];
+  const POPULAR = ['rust', 'npm', 'pip'];
   const CATEGORIES = [
     ['proof', '證明與數學'], ['systems', '系統程式'], ['web', '網頁與伺服器'], ['general', '應用程式'],
     ['functional', '函數式'], ['science', '科學計算'], ['hardware', '硬體描述'],
@@ -78,8 +80,15 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
   function buildMoreMenu() {
     if (!moreLangs) return;
     moreLangs.length = 1;
+    const popular = POPULAR.filter((id) => ECO[id]);
+    if (popular.length) {
+      const group = document.createElement('optgroup');
+      group.label = '常用';
+      for (const id of popular) group.append(new Option(ECO[id].label, id));
+      moreLangs.append(group);
+    }
     for (const [cat, label] of CATEGORIES) {
-      const ids = Object.keys(ECO).filter((id) => !PRIMARY.includes(id) && ECO[id].category === cat)
+      const ids = Object.keys(ECO).filter((id) => !PRIMARY.includes(id) && !POPULAR.includes(id) && ECO[id].category === cat)
         .sort((a, b) => ECO[a].label.localeCompare(ECO[b].label));
       if (!ids.length) continue;
       const group = document.createElement('optgroup');
@@ -96,12 +105,12 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
       if (!list.length) return '';
       const rows = list.map((id) => {
         const e = ECO[id];
-        return `<tr><td><a href="#eco=${esc(id)}">${esc(e.label)}</a></td><td><code>${esc(id)}</code></td>
-          <td>${esc(e.source || '—')}</td><td><code>${esc(e.manifest || '—')}</code></td><td>${esc(e.tool || '—')}</td>
-          <td>${e.indexed ? 'rupm 索引' : '轉接'}</td></tr>`;
+        return `<tr><td class="lang-name"><a href="#eco=${esc(id)}">${esc(e.label)}</a> <code>${esc(id)}</code></td>
+          <td data-label="套件來源">${esc(e.source || '—')}</td><td data-label="專案檔"><code>${esc(e.manifest || '—')}</code></td>
+          <td data-label="工具">${esc(e.tool || '—')}</td><td data-label="方式">${e.indexed ? 'rupm 索引' : '轉接'}</td></tr>`;
       }).join('');
       return `<section class="section"><h2 class="section-title">${esc(label)}</h2>
-        <div class="table-wrap"><table class="langs-table"><thead><tr><th>語言</th><th>代號</th><th>套件來源</th><th>專案檔</th><th>工具</th><th>方式</th></tr></thead>
+        <div class="table-wrap"><table class="langs-table"><thead><tr><th>語言（代號）</th><th>套件來源</th><th>專案檔</th><th>工具</th><th>方式</th></tr></thead>
         <tbody>${rows}</tbody></table></div></section>`;
     }).join('');
     app.innerHTML = `<section class="hero"><h1>語言目錄</h1><p>rupm 支援的 ${ids.length} 種語言。安裝時寫成 <code>rupm install 代號:套件名稱</code>；「rupm 索引」是 rupm 自己整理的套件，「轉接」直接查該語言官方的套件庫。</p></section>${sections}`;
