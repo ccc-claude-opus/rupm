@@ -201,8 +201,6 @@ flowchart LR
 | 1.1 ✓ | 多國語言介面 | 網站用下拉選單切換：繁中、簡中、English、Français、Deutsch、Español、日本語、한국어 |
 | 1.2 ✓ | 更多程式語言與語言目錄 | 語言列改成「常用分頁 + 更多語言選單」，加語言目錄頁；用描述檔加入 Ruby、PHP、Dart、C#、Gleam、Deno、R |
 | 1.3 ✓ | 搜尋範圍 | 可以只搜名稱或只搜說明（網站的範圍選單、API 的 `in=`、CLI 的 `--in`） |
-| 1.4 | 發現還沒發佈的套件 | npm、Rust、Python 也搜 GitHub；「已發佈／未發佈」過濾；依星數排序 |
-| 1.5 | CLI 多國語言 | `rupm` 的訊息依 `LANG` 顯示（先做英文） |
 
 ## 1.1：多國語言介面
 
@@ -235,8 +233,47 @@ flowchart LR
 - [x] CLI：`rupm search ai --in name`。
 - [x] 網站版面：上面那排只放「全部、Lean、C/C++、Cloudflare 應用」，Rust、npm、Python 與其他語言都在「更多語言」選單（「常用」一組放最前面）；手機與平板不再需要橫向捲動，語言目錄在手機上改成卡片。
 
-## 1.4：發現還沒發佈的套件（npm、Rust、Python 等）
+## 2.x 規劃：四大類
 
+rupm 從「多語言套件」擴充成四大類。在「語言（eco）」上面加一層**領域（area）**：
+
+| 領域 | `area` | 放什麼 | 套件來源 |
+|---|---|---|---|
+| 軟體套件 | `lib` | 給程式引用的函式庫 | Lean、C/C++、Rust、npm、Python、Go、Ruby…（1.x 的那些） |
+| 應用 | `app` | 可以直接跑、部署或改寫的完整專案 | Cloudflare（1.x 的 `app`）、iOS、Android、React…… |
+| 硬體專案 | `hw` | 晶片設計、FPGA、嵌入式 | Verilog、Veryl；Arduino、PlatformIO…… |
+| AI 模型 | `ai` | 模型與資料集 | Hugging Face…… |
+
+安裝指令的格式不變，仍是 `代號:名稱`；領域決定網站上看到哪些語言、首頁放什麼，以及「全部」搜哪些。
+
+```mermaid
+flowchart LR
+  A[領域 area] --> B[語言 eco] --> C[套件 / 專案 / 模型]
+```
+
+| 版本 | 主題 | 重點 |
+|---|---|---|
+| 2.0 | 四大類架構 | `area` 欄位（描述檔與 API）；網站最上面的領域選單，每類各自的常用語言、更多語言選單、首頁與目錄；Cloudflare 移到應用類、Verilog 與 Veryl 移到硬體類；`rupm search --area` |
+| 2.1 | 應用類 | iOS（`*.xcodeproj`）、Android（`com.android.application`）、React（`package.json` 依賴 react）：判斷規則、GitHub 收錄、`rupm install` 用 git clone 並提示怎麼跑 |
+| 2.2 | AI 模型 | Hugging Face：搜尋、任務過濾、模型頁（任務、函式庫、授權、大小、是否 gated）；`rupm install hf:…` 呼叫 `hf download`，預設放 Hugging Face 共用快取，`rupm.lock` 記 revision |
+| 2.3 | 硬體類 | Arduino（`arduino-cli lib install`）、PlatformIO（`pio pkg install`）；評估 VHDL、Chisel、FuseSoC |
+| 之後 | | Flutter、Electron、Tauri 等更多應用；資料集、Ollama；發現還沒發佈的套件；CLI 多國語言 |
+
+### 相容性
+
+- 舊的描述檔不用改：沒寫 `area` 等於 `lib`（`category = "hardware"` 的語言除外，歸到 `hw`）。
+- `/api/v1/search?eco=all` 沒寫 `area` 時只搜 `lib`；舊版 CLI 一個一個語言查，不受影響。
+- `app` 代號不變（`rupm.toml` 裡的 `app:…` 照樣能用），另加別名 `cloudflare`。
+- `rupm.toml`、`rupm.lock` 的格式不變。
+
+## 2.0：四大類架構
+
+- [ ] 描述檔與內建語言加 `area`；`/api/v1/ecosystems` 回傳 `area`，可用 `?area=` 過濾；`/api/v1/search` 加 `area=`。
+- [ ] 網站：最上面的領域選單（`#area=app`），每類各自的常用語言列、更多語言選單、首頁（熱門清單）與目錄。
+- [ ] CLI：`rupm search … --area app`；`rupm langs` 依領域分組。
+- [ ] 文件：spec、guide、add-language、README。
+
+## 之後：發現還沒發佈的套件（npm、Rust、Python 等）
 
 這些語言已經有很好的套件管理器，但 GitHub 上很多好用的專案從來沒有發佈到官方 registry。
 
@@ -245,7 +282,7 @@ flowchart LR
 - 網站與 `rupm search` 加上過濾選項：全部、已發佈、未發佈。
 - 未發佈的也能裝：npm 用 `npm install github:owner/repo`、cargo 用 `cargo add --git`、pip 用 `pip install git+https://...`，版本一樣記在 `rupm.lock`。
 
-## 1.5：CLI 多國語言
+## 之後：CLI 多國語言
 
 - [ ] CLI 的訊息抽成字典，依 `LANG` / `RUPM_LANG` 顯示；先做英文，其他語言照網站的字典流程加。
 
