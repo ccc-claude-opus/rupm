@@ -124,5 +124,7 @@ queries = ["language:Veryl pushed:>={since}", "topic:veryl pushed:>={since}"]
 | `ios` | indexed（應用） | `./<名稱>/` | 下載 Xcode 專案，提示 `open *.xcworkspace`（有 Podfile 時 `pod install`） |
 | `android` | indexed（應用） | `./<名稱>/` | 下載 Gradle 專案，提示 `./gradlew assembleDebug` |
 | `react` | indexed（應用） | `./<名稱>/` | 下載後 `npm install`，提示 `npm run dev` |
+| `vue` | indexed（應用） | `./<名稱>/` | 下載後 `npm install`，提示 `npm run dev`（Vue CLI 是 `npm run serve`） |
+| `html` | indexed（應用） | `./<名稱>/` | 純前端，不必建置：提示用瀏覽器開 `index.html` 或 `python3 -m http.server` |
 
 Lean、C/C++、Cloudflare 應用、Rust、npm、pip 還是寫在程式裡：它們有描述檔表達不了的邏輯（Lean toolchain 相容、ConanCenter、應用部署）。

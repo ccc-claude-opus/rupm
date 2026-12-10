@@ -1,0 +1,24 @@
+# 純前端應用（HTML + CSS + JavaScript）：最外層有 index.html、沒有 package.json（不必建置，直接用瀏覽器開）
+# rupm install 下載到 ./<名稱>，告訴你怎麼開啟
+id = "html"
+label = "HTML / CSS / JS"
+aliases = ["static", "vanilla", "webpage"]
+kind = "indexed"
+area = "app"
+category = "web"
+manifest = ""
+tool = "瀏覽器"
+source = "rupm 索引（GitHub）"
+markers = ["index.html"]
+marker_match = ['<script', '<html|<!DOCTYPE html|<!doctype html']   # 有 JavaScript 的網頁
+exclude_markers = ["package.json", "wrangler.jsonc", "wrangler.json", "wrangler.toml"]   # 要建置的算 React、Vue、Cloudflare…
+
+[install]
+style = "app"
+dir = "{name}"
+hints = ["直接用瀏覽器開啟 {dir}/index.html", "用到 ES 模組或 fetch 的話開本機伺服器：cd {dir} && python3 -m http.server 8000，再開 http://localhost:8000"]
+versions = "tag"
+
+[watch]
+stars = 20
+queries = ["topic:html5-game pushed:>={since}", "topic:browser-game language:JavaScript pushed:>={since}", "topic:pwa language:JavaScript pushed:>={since}", "topic:html-css-javascript pushed:>={since}", "topic:vanilla-javascript topic:app pushed:>={since}"]

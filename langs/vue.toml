@@ -1,0 +1,28 @@
+# Vue 網頁應用：package.json 依賴 vue 與建置工具（Vite、Vue CLI、Nuxt、Quasar），而且不是函式庫
+# rupm install 下載到 ./<名稱>，執行 npm install，再告訴你怎麼啟動
+id = "vue"
+label = "Vue"
+aliases = ["vuejs", "nuxt"]
+kind = "indexed"
+area = "app"
+category = "web"
+manifest = ""
+tool = "npm"
+source = "rupm 索引（GitHub）"
+markers = ["package.json"]
+marker_match = ['"vue"\s*:', '"(vite|@vue/cli-service|nuxt|@quasar/app-vite|@quasar/app-webpack|@rsbuild/core|webpack)"\s*:']
+marker_reject = ['"(main|module|exports|peerDependencies)"\s*:']   # 有這些欄位的是函式庫
+
+[name]
+pattern = '^\s*"name"\s*:\s*"([A-Za-z0-9][\w.-]*)"'
+
+[install]
+style = "app"
+dir = "{name}"
+setup = ["npm", "install"]
+hints = ["啟動：cd {dir} && npm run dev（Vue CLI 的專案是 npm run serve）"]
+versions = "tag"
+
+[watch]
+stars = 50
+queries = ["topic:vue-app pushed:>={since}", "topic:vue3 topic:vite pushed:>={since}", "topic:vue topic:webapp pushed:>={since}", "topic:nuxt topic:app pushed:>={since}"]

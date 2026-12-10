@@ -45,6 +45,9 @@ pub struct Lang {
     pub marker_match: Vec<String>,
     #[serde(default)]
     pub marker_reject: Vec<String>,
+    /// 有這些檔案就不算這種語言（例如純前端應用有 package.json 就不算）
+    #[serde(default)]
+    pub exclude_markers: Vec<String>,
     /// 從套件的 manifest 讀出它自己的名稱（依賴要用這個名稱）
     #[serde(default)]
     pub name: Option<NamePattern>,
@@ -703,6 +706,9 @@ pub fn markers_match(l: &Lang, dir: &Path) -> bool {
         let re = |p: &String| RegexBuilder::new(p).multi_line(true).build().map(|r| r.is_match(text)).unwrap_or(false);
         l.marker_match.iter().all(re) && !l.marker_reject.iter().any(re)
     };
+    if l.exclude_markers.iter().any(|m| dir.join(fill(m, &[("folder", folder.as_str())])).exists()) {
+        return false;
+    }
     l.markers.iter().any(|m| std::fs::read_to_string(dir.join(fill(m, &[("folder", folder.as_str())]))).is_ok_and(|t| ok(&t)))
 }
 
@@ -744,7 +750,7 @@ mod tests {
         assert_eq!(get("veryl").unwrap().area(), "hw");
         assert_eq!(get("zig").unwrap().area(), "lib");
         // 2.1：應用（style = "app"，沒有 manifest，不會被當成目前專案的語言）
-        for id in ["ios", "android", "react"] {
+        for id in ["ios", "android", "react", "vue", "html"] {
             let l = get(id).unwrap();
             assert_eq!((l.area(), l.install.style.as_str(), l.manifest.as_str()), ("app", "app", ""), "{id}");
             assert!(!l.markers.is_empty() && !l.marker_match.is_empty(), "{id}");
@@ -775,6 +781,13 @@ mod tests {
         std::fs::create_dir_all(and.join("app")).unwrap();
         std::fs::write(and.join("app/build.gradle.kts"), "android { defaultConfig { applicationId = \"x.y\" } }").unwrap();
         assert!(markers_match(get("android").unwrap(), &and));
+        // 純前端：index.html 有 script；加了 package.json 就不算
+        let st = base.join("static");
+        std::fs::create_dir_all(&st).unwrap();
+        std::fs::write(st.join("index.html"), "<!DOCTYPE html><html><script src=\"app.js\"></script></html>").unwrap();
+        assert!(markers_match(get("html").unwrap(), &st));
+        std::fs::write(st.join("package.json"), "{}").unwrap();
+        assert!(!markers_match(get("html").unwrap(), &st));
         let _ = std::fs::remove_dir_all(&base);
     }
 

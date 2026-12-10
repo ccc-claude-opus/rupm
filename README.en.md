@@ -154,13 +154,15 @@ rupm install deno:@std/path                      # deno add jsr:… (JSR)
 rupm install r:jsonlite                          # install.packages (R-universe / CRAN)
 ```
 
-### iOS, Android and React Apps (2.1)
+### iOS, Android, React, Vue and Pure Front-end Apps (2.1)
 
 ```bash
-rupm search tools --area app                     # Search all apps (Cloudflare, React, iOS, Android)
+rupm search tools --area app                     # Search all apps (Cloudflare, React, Vue, HTML, iOS, Android)
 rupm install react:omni-tools                    # Download to ./omni-tools, run npm install, print how to start it (npm run dev)
 rupm install ios:bark                            # Download to ./bark and tell you which file to open in Xcode (pod install if there is a Podfile)
 rupm install android:nowinandroid                # Download to ./nowinandroid; build with ./gradlew assembleDebug or open it in Android Studio
+rupm install vue:vue-element-admin               # Download, run npm install, print npm run dev
+rupm install html:2048                           # Pure front-end: open index.html in a browser (or python3 -m http.server)
 rupm list                                        # Downloaded apps, versions and folders
 rupm remove ios:bark                             # Remove from rupm.lock only; the folder is kept (it may contain your changes)
 ```
@@ -172,6 +174,8 @@ What counts as an app (the same checks are used by `rupm publish` and the hourly
 | iOS | `<folder name>.xcodeproj/project.pbxproj`, `Podfile` or `project.yml` | `SDKROOT = iphoneos` or `platform :ios` (macOS apps do not count) |
 | Android | `app/build.gradle.kts` or `app/build.gradle` | `com.android.application`, `libs.plugins.android.application` or `applicationId` (library modules do not count) |
 | React | `package.json` | Depends on `react-dom` and a build tool (Vite, Next.js, react-scripts…); packages with `main`, `exports` or `peerDependencies` are libraries and do not count |
+| Vue | `package.json` | Depends on `vue` and a build tool (Vite, Vue CLI, Nuxt, Quasar); libraries do not count |
+| Pure front-end (`html`) | `index.html` | Contains a `<script>`; projects with a `package.json` (they need a build) or a wrangler config do not count |
 
 ### Cloudflare Applications (Cloudflare Workers / rucloud)
 

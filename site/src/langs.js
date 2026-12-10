@@ -272,6 +272,56 @@ export const LANGS = [
     "watch": null
   },
   {
+    "id": "html",
+    "label": "HTML / CSS / JS",
+    "kind": "indexed",
+    "aliases": [
+      "static",
+      "vanilla",
+      "webpage"
+    ],
+    "manifest": "",
+    "tool": "瀏覽器",
+    "category": "web",
+    "area": "app",
+    "source": "rupm 索引（GitHub）",
+    "languages": [],
+    "markers": [
+      "index.html"
+    ],
+    "exclude_markers": [
+      "package.json",
+      "wrangler.jsonc",
+      "wrangler.json",
+      "wrangler.toml"
+    ],
+    "marker_match": [
+      "<script",
+      "<html|<!DOCTYPE html|<!doctype html"
+    ],
+    "marker_reject": [],
+    "name": "",
+    "install": {
+      "style": "app",
+      "dir": "{name}",
+      "hints": [
+        "直接用瀏覽器開啟 {dir}/index.html",
+        "用到 ES 模組或 fetch 的話開本機伺服器：cd {dir} && python3 -m http.server 8000，再開 http://localhost:8000"
+      ]
+    },
+    "search": null,
+    "watch": {
+      "stars": 20,
+      "queries": [
+        "topic:html5-game pushed:>={since}",
+        "topic:browser-game language:JavaScript pushed:>={since}",
+        "topic:pwa language:JavaScript pushed:>={since}",
+        "topic:html-css-javascript pushed:>={since}",
+        "topic:vanilla-javascript topic:app pushed:>={since}"
+      ]
+    }
+  },
+  {
     "id": "ios",
     "label": "iOS",
     "kind": "indexed",
@@ -632,6 +682,54 @@ export const LANGS = [
       "queries": [
         "language:Veryl pushed:>={since}",
         "topic:veryl pushed:>={since}"
+      ]
+    }
+  },
+  {
+    "id": "vue",
+    "label": "Vue",
+    "kind": "indexed",
+    "aliases": [
+      "vuejs",
+      "nuxt"
+    ],
+    "manifest": "",
+    "tool": "npm",
+    "category": "web",
+    "area": "app",
+    "source": "rupm 索引（GitHub）",
+    "languages": [],
+    "markers": [
+      "package.json"
+    ],
+    "exclude_markers": [],
+    "marker_match": [
+      "\"vue\"\\s*:",
+      "\"(vite|@vue/cli-service|nuxt|@quasar/app-vite|@quasar/app-webpack|@rsbuild/core|webpack)\"\\s*:"
+    ],
+    "marker_reject": [
+      "\"(main|module|exports|peerDependencies)\"\\s*:"
+    ],
+    "name": "^\\s*\"name\"\\s*:\\s*\"([A-Za-z0-9][\\w.-]*)\"",
+    "install": {
+      "style": "app",
+      "dir": "{name}",
+      "setup": [
+        "npm",
+        "install"
+      ],
+      "hints": [
+        "啟動：cd {dir} && npm run dev（Vue CLI 的專案是 npm run serve）"
+      ]
+    },
+    "search": null,
+    "watch": {
+      "stars": 50,
+      "queries": [
+        "topic:vue-app pushed:>={since}",
+        "topic:vue3 topic:vite pushed:>={since}",
+        "topic:vue topic:webapp pushed:>={since}",
+        "topic:nuxt topic:app pushed:>={since}"
       ]
     }
   },

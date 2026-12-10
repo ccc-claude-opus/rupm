@@ -154,13 +154,15 @@ rupm install deno:@std/path                      # deno add jsr:…（JSR）
 rupm install r:jsonlite                          # install.packages（R-universe / CRAN）
 ```
 
-### iOS、Android、React 應用（2.1）
+### iOS、Android、React、Vue、純前端應用（2.1）
 
 ```bash
-rupm search tools --area app                     # 搜尋全部應用（Cloudflare、React、iOS、Android）
+rupm search tools --area app                     # 搜尋全部應用（Cloudflare、React、Vue、HTML、iOS、Android）
 rupm install react:omni-tools                    # 下載到 ./omni-tools，執行 npm install，印出怎麼啟動（npm run dev）
 rupm install ios:bark                            # 下載到 ./bark，告訴你用 Xcode 開哪個檔（有 Podfile 時提示 pod install）
 rupm install android:nowinandroid                # 下載到 ./nowinandroid，提示 ./gradlew assembleDebug 或用 Android Studio 開啟
+rupm install vue:vue-element-admin               # 下載、npm install，提示 npm run dev
+rupm install html:2048                           # 純前端：下載後直接用瀏覽器開 index.html（或 python3 -m http.server）
 rupm list                                        # 已下載的應用、版本、資料夾
 rupm remove ios:bark                             # 只從 rupm.lock 移除；資料夾保留（裡面可能有你的修改）
 ```
@@ -172,6 +174,8 @@ rupm remove ios:bark                             # 只從 rupm.lock 移除；資
 | iOS | `<資料夾名稱>.xcodeproj/project.pbxproj`、`Podfile` 或 `project.yml` | `SDKROOT = iphoneos`、`platform :ios`（macOS 應用不算） |
 | Android | `app/build.gradle.kts` 或 `app/build.gradle` | `com.android.application`、`libs.plugins.android.application` 或 `applicationId`（函式庫模組不算） |
 | React | `package.json` | 依賴 `react-dom` 與建置工具（Vite、Next.js、react-scripts…）；有 `main`、`exports`、`peerDependencies` 的是函式庫，不算 |
+| Vue | `package.json` | 依賴 `vue` 與建置工具（Vite、Vue CLI、Nuxt、Quasar）；函式庫不算 |
+| 純前端（`html`） | `index.html` | 有 `<script>`；有 `package.json`（要建置）或 wrangler 設定的不算 |
 
 ### Cloudflare 應用（Cloudflare Workers / rucloud）
 

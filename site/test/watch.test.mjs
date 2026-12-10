@@ -103,7 +103,7 @@ test('WATCH_MAX 限制每輪檢查數；沒指定語言時 lean → cpp → app 
   assert.equal((await watch({ DB, WATCH_MAX: '3' }, 'test')).eco, 'cpp');
   assert.equal((await watch({ DB, WATCH_MAX: '3' }, 'test')).eco, 'app');
   // 描述檔的語言（langs/*.toml 有 [watch] 的）接在後面
-  for (const eco of ['android', 'ios', 'react', 'verilog', 'veryl', 'zig']) assert.equal((await watch({ DB, WATCH_MAX: '3' }, 'test')).eco, eco);
+  for (const eco of ['android', 'html', 'ios', 'react', 'verilog', 'veryl', 'vue', 'zig']) assert.equal((await watch({ DB, WATCH_MAX: '3' }, 'test')).eco, eco);
   const again = await watch({ DB, WATCH_MAX: '3' }, 'test');
   assert.equal(again.eco, 'lean');
   assert.deepEqual(again.rejected.map((x) => x.split('：')[0]), ['m/p3', 'm/p4', 'm/p5']); // 上一輪沒輪到的
