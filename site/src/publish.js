@@ -121,7 +121,7 @@ export async function inspect(eco, repo, info, branch, path, ua) {
   const git = `https://github.com/${info.full_name}`;
   if (path) base.description = readmeSummary(await raw(repo, branch, at('README.md'), ua)) || base.description;
   const folder = (path ? path.split('/').pop() : info.name).toLowerCase();
-  if (LANG[eco]) return inspectLang(LANG[eco], repo, info, branch, path, ua, base, git, folder);
+  if (LANG[eco]) return inspectLang(LANG[eco], repo, info, branch, path, ua, base, git, folder, path ? path.split('/').pop() : info.name);
   if (eco === 'lean') {
     for (const f of ['lakefile.toml', 'lakefile.lean']) {
       const t = await raw(repo, branch, at(f), ua);
@@ -151,21 +151,33 @@ export async function inspect(eco, repo, info, branch, path, ua) {
   throw new HttpError(400, `${repo} 的 ${branch} 分支${path ? `、${path} 資料夾` : ''}沒有 wrangler.jsonc / wrangler.json / wrangler.toml`);
 }
 
-/** 描述檔語言：有 markers 裡的檔案（或 repo 的主要語言相符）就收錄；名稱用描述檔的 [name] 從 manifest 讀 */
-async function inspectLang(l, repo, info, branch, path, ua, base, git, folder) {
+/** 描述檔語言：有 markers 裡的檔案（或 repo 的主要語言相符）就收錄；名稱用描述檔的 [name] 從 manifest 讀。
+ *  markers 可以用 {folder}（repo 或子資料夾的名稱，保留大小寫）；marker_match 的正規表示式都要符合檔案內容、marker_reject 都不能符合 */
+export function markerOk(l, text) {
+  const re = (p) => new RegExp(p, 'm').test(text);
+  return (l.marker_match || []).every(re) && !(l.marker_reject || []).some(re);
+}
+
+async function inspectLang(l, repo, info, branch, path, ua, base, git, folder, rawFolder = folder) {
   const at = (f) => (path ? `${path}/${f}` : f);
   const where = `${repo} 的 ${branch} 分支${path ? `、${path} 資料夾` : ''}`;
   for (const f of l.exclude_markers || []) {
     if ((await raw(repo, branch, at(f), ua)) !== null) throw new HttpError(400, `${where}有 ${f}，不算 ${l.label}`);
   }
-  let text = null;
-  for (const f of l.markers || []) {
-    text = await raw(repo, branch, at(f), ua);
-    if (text !== null) break;
+  let text = null, rejected = '';
+  for (const m of l.markers || []) {
+    const f = m.replaceAll('{folder}', rawFolder);
+    const t = await raw(repo, branch, at(f), ua);
+    if (t === null) continue;
+    if (markerOk(l, t)) { text = t; break; }
+    rejected = f;
+  }
+  if (text === null && rejected && !(l.languages || []).length) {
+    throw new HttpError(400, `${where}的 ${rejected} 看起來不是 ${l.label}（內容不符合收錄條件）`);
   }
   const byLanguage = !path && (l.languages || []).includes(info.language);
   if (text === null && !byLanguage) {
-    const need = [...(l.markers || []).map((m) => at(m)), ...(path ? [] : (l.languages || []).map((x) => `主要語言是 ${x}`))];
+    const need = [...(l.markers || []).map((m) => at(m.replaceAll('{folder}', rawFolder))), ...(path ? [] : (l.languages || []).map((x) => `主要語言是 ${x}`))];
     throw new HttpError(400, `${where}看不出是 ${l.label}（需要：${need.join(' 或 ')}）`);
   }
   let own = '';

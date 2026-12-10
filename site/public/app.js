@@ -14,11 +14,11 @@
   const AREAS = [['lib', '軟體套件'], ['app', '應用'], ['hw', '硬體專案'], ['ai', 'AI 模型']];
   const AREA_LABEL = Object.fromEntries(AREAS);
   const HOT = { lib: '熱門套件', app: '熱門應用', hw: '熱門專案', ai: '熱門模型' };
-  const PRIMARY = { lib: ['lean', 'cpp'], app: ['app'], hw: ['verilog', 'veryl'], ai: [] };
+  const PRIMARY = { lib: ['lean', 'cpp'], app: ['app', 'react', 'ios', 'android'], hw: ['verilog', 'veryl'], ai: [] };
   const POPULAR = { lib: ['rust', 'npm', 'pip'] };
   const HERO = {
     lib: ['rupm 多語言套件搜尋', 'rupm 替 Lean（lake）與 C/C++（conan / CMake）整理 GitHub 上最重要的前 100 個套件；Rust、npm、pip、Go、Ruby 等直接轉接官方 registry。'],
-    app: ['應用', '可以直接跑、部署或改寫的完整專案。目前收錄 Cloudflare Workers / rucloud 應用（可以在 repo 的子資料夾裡）；iOS、Android、React 等應用即將加入（2.1）。'],
+    app: ['應用', '可以直接跑、部署或改寫的完整專案：Cloudflare Workers / rucloud 應用（rupm install 直接部署）、React 網頁應用、iOS 與 Android 應用（rupm install 下載並告訴你怎麼跑起來）。'],
     hw: ['硬體專案', '晶片設計、FPGA 與嵌入式。目前收錄 Verilog / SystemVerilog 與 Veryl；Arduino、PlatformIO 即將加入（2.3）。'],
     ai: ['AI 模型', 'Hugging Face 的模型即將加入（2.2）：依任務搜尋，模型頁顯示授權與大小，rupm install 下載並在 rupm.lock 記下版本。'],
   };
@@ -29,7 +29,7 @@
   const primary = () => PRIMARY[currentArea] || [];
   const CATEGORIES = [
     ['proof', '證明與數學'], ['systems', '系統程式'], ['web', '網頁與伺服器'], ['general', '應用程式'],
-    ['functional', '函數式'], ['science', '科學計算'], ['hardware', '硬體描述'],
+    ['functional', '函數式'], ['science', '科學計算'], ['hardware', '硬體描述'], ['mobile', '行動應用'],
   ];
   const moreLangs = document.getElementById('more-langs');
   const INSTALL_CODE = `cargo install rupm
@@ -212,7 +212,9 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
     app.innerHTML = '<div class="loading" role="status">搜尋中…</div>';
     const area = currentArea;
     const [title, intro] = HERO[area];
-    const indexed = INDEXED.filter((eco) => areaOf(eco) === area);
+    // 照語言列的順序（常用的在前），其餘照原本的順序
+    const order = (eco) => { const i = (PRIMARY[area] || []).indexOf(eco); return i < 0 ? 99 : i; };
+    const indexed = INDEXED.filter((eco) => areaOf(eco) === area).sort((a, b) => order(a) - order(b));
     if (!indexed.length) {
       // 這個領域還沒有收錄任何來源（AI 模型在 2.2 加入）
       app.innerHTML = `<section class="hero"><h1>${esc(title)}</h1><p>${esc(intro)}</p></section>
@@ -240,7 +242,7 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
     document.title = area === 'lib' ? 'rupm — 多語言套件搜尋' : `rupm — ${title}`;
     app.innerHTML = `<section class="hero"><h1>${esc(title)}</h1><p>${esc(intro)}</p></section>
       <section class="section"><h2 class="section-title">收錄你的專案</h2><div class="install-panel">
-        <p>Lean、C/C++ 或 Cloudflare 應用已經放在 GitHub 上？在 repo（或它的子資料夾）裡執行下面的指令就能收錄進 rupm。rupm 用你的 GitHub 身分確認你對那個 repo 有 push 權限；名稱重複時可以換名稱，或用 GitHub 位址當名稱（<code>--github</code>）。</p>
+        <p>你的專案（Lean、C/C++、Cloudflare、React、iOS、Android、Verilog……）已經放在 GitHub 上？在 repo（或它的子資料夾）裡執行下面的指令就能收錄進 rupm。rupm 用你的 GitHub 身分確認你對那個 repo 有 push 權限；名稱重複時可以換名稱，或用 GitHub 位址當名稱（<code>--github</code>）。</p>
         <div class="code-block"><div class="code-heading"><span>Terminal</span>${copyButton(PUBLISH_CODE)}</div><pre>${esc(PUBLISH_CODE)}</pre></div>
         <p>或是安裝 <a href="https://github.com/apps/rupm-index" target="_blank" rel="noopener">rupm 的 GitHub App</a>：安裝到 repo 就自動收錄，之後 push、release、tag 時索引即時更新。</p>
       </div></section>
@@ -376,11 +378,11 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
         </tbody></table></section>
         <section class="detail-panel"><h2>安裝</h2>
           <div class="code-block"><div class="code-heading"><span>rupm 安裝指令</span>${copyButton(command)}</div><pre>${esc(command)}</pre></div>
-          <div class="code-block manual-code"><div class="code-heading"><span>${eco === 'app' ? '或手動下載部署' : `或手動加到 ${esc(manifest)}`}</span>${copyButton(snippet)}</div><pre>${esc(snippet)}</pre></div>
-        </section></div>${eco === 'app' ? `<section class="detail-panel app-preview" id="app-preview">${pkg.homepage ? `<p>線上示範：${externalLink(pkg.homepage, pkg.homepage)}</p>` : ''}</section>` : ''}${eco === 'lean' ? '<section class="detail-panel lean-versions" id="lean-versions"><h2>Lean 版本相容</h2><p class="muted">讀取各版本的 lean-toolchain…</p></section>' : ''}${notice}${INDEXED.includes(eco) ? trustPanel(eco, pkg) : ''}<a class="back-link" href="${esc(lastReturnHash)}">← 回到搜尋</a>
+          <div class="code-block manual-code"><div class="code-heading"><span>${eco === 'app' ? '或手動下載部署' : areaOf(eco) === 'app' ? '或手動下載' : `或手動加到 ${esc(manifest)}`}</span>${copyButton(snippet)}</div><pre>${esc(snippet)}</pre></div>
+        </section></div>${areaOf(eco) === 'app' ? `<section class="detail-panel app-preview" id="app-preview">${pkg.homepage ? `<p>線上示範：${externalLink(pkg.homepage, pkg.homepage)}</p>` : ''}</section>` : ''}${eco === 'lean' ? '<section class="detail-panel lean-versions" id="lean-versions"><h2>Lean 版本相容</h2><p class="muted">讀取各版本的 lean-toolchain…</p></section>' : ''}${notice}${INDEXED.includes(eco) ? trustPanel(eco, pkg) : ''}<a class="back-link" href="${esc(lastReturnHash)}">← 回到搜尋</a>
       </article>`;
       if (eco === 'lean') renderLeanVersions(pkg.name, token);
-      if (eco === 'app') renderAppPreview(pkg, token);
+      if (areaOf(eco) === 'app') renderAppPreview(pkg, token);
     } catch (error) {
       if (token === renderToken) app.innerHTML = errorHtml('無法載入套件', error.message, lastReturnHash);
     }

@@ -254,7 +254,7 @@ flowchart LR
 | 版本 | 主題 | 重點 |
 |---|---|---|
 | 2.0 ✓ | 四大類架構 | `area` 欄位（描述檔與 API）；網站最上面的領域選單，每類各自的常用語言、更多語言選單、首頁與目錄；Cloudflare 移到應用類、Verilog 與 Veryl 移到硬體類；`rupm search --area` |
-| 2.1 | 應用類 | iOS（`*.xcodeproj`）、Android（`com.android.application`）、React（`package.json` 依賴 react）：判斷規則、GitHub 收錄、`rupm install` 用 git clone 並提示怎麼跑 |
+| 2.1 ✓ | 應用類 | iOS（`*.xcodeproj`）、Android（`com.android.application`）、React（`package.json` 依賴 react）：判斷規則、GitHub 收錄、`rupm install` 用 git clone 並提示怎麼跑 |
 | 2.2 | AI 模型 | Hugging Face：搜尋、任務過濾、模型頁（任務、函式庫、授權、大小、是否 gated）；`rupm install hf:…` 呼叫 `hf download`，預設放 Hugging Face 共用快取，`rupm.lock` 記 revision |
 | 2.3 | 硬體類 | Arduino（`arduino-cli lib install`）、PlatformIO（`pio pkg install`）；評估 VHDL、Chisel、FuseSoC |
 | 之後 | | Flutter、Electron、Tauri 等更多應用；資料集、Ollama；發現還沒發佈的套件；CLI 多國語言 |
@@ -273,6 +273,14 @@ flowchart LR
 - [x] 網站：語言列最前面的領域選單（`#area=app`），每類各自的語言按鈕、更多語言選單（沒有其他語言時隱藏）、首頁（介紹與熱門清單；AI 模型先顯示「即將推出」）；套件頁與語言自動切到所屬領域；語言目錄依領域分組。
 - [x] CLI：`rupm search … --area app|hw|ai|all`（預設 `lib`）；`rupm langs` 依領域分組。
 - [x] 文件：spec、guide、add-language、README。
+
+## 2.1：應用類（iOS、Android、React）
+
+- [x] 三個描述檔 `ios`、`android`、`react`（`area = "app"`），新的安裝方式 `style = "app"`：整個（子）資料夾下載到 `./<名稱>`，執行 `setup`（React 的 `npm install`），印出怎麼跑起來（iOS 找出 `.xcworkspace` / `.xcodeproj`；有 Podfile 才提示 `pod install`）；記在 `rupm.lock`，`rupm list` 列出；`rupm remove` 保留資料夾。
+- [x] 收錄的判斷：`markers` 可以用 `{folder}`（iOS 的 `<名稱>.xcodeproj`），`marker_match` / `marker_reject` 檢查內容。實際試過：IceCubesApp、Bark（iOS）、Now in Android、Element X（Android）、shadcn taxonomy、omni-tools（React）收錄；OkHttp（Android 函式庫）、zustand、facebook/react（React 函式庫）、CodeEdit（macOS 應用）不收。
+- [x] 監控 GitHub：`topic:ios-app`、`topic:android-app`、`topic:react-app` 等，50 星以上。
+- [x] 網站：應用類的語言列是 Cloudflare、React、iOS、Android；應用頁顯示手動下載與啟動方式、README 的截圖。
+- 之後：Flutter、React Native、Electron、Tauri、Vue 等（每種一個描述檔）；子資料夾裡的 iOS 專案（`ios/Runner.xcodeproj` 是 Flutter）。
 
 ## 之後：發現還沒發佈的套件（npm、Rust、Python 等）
 

@@ -1,6 +1,48 @@
 // 由 scripts/langs.py 從 langs/*.toml 產生，請不要手動修改
 export const LANGS = [
   {
+    "id": "android",
+    "label": "Android",
+    "kind": "indexed",
+    "aliases": [
+      "apk",
+      "gradle-app"
+    ],
+    "manifest": "",
+    "tool": "Android Studio / Gradle",
+    "category": "mobile",
+    "area": "app",
+    "source": "rupm 索引（GitHub）",
+    "languages": [],
+    "markers": [
+      "app/build.gradle.kts",
+      "app/build.gradle"
+    ],
+    "exclude_markers": [],
+    "marker_match": [
+      "android[.-]application|androidApplication|applicationId"
+    ],
+    "marker_reject": [],
+    "name": "",
+    "install": {
+      "style": "app",
+      "dir": "{name}",
+      "hints": [
+        "建置：cd {dir} && ./gradlew assembleDebug（需要 Android SDK）",
+        "或用 Android Studio 開啟 {dir}"
+      ]
+    },
+    "search": null,
+    "watch": {
+      "stars": 50,
+      "queries": [
+        "topic:android-app pushed:>={since}",
+        "topic:jetpack-compose topic:android-app pushed:>={since}",
+        "language:Kotlin topic:android topic:app pushed:>={since}"
+      ]
+    }
+  },
+  {
     "id": "csharp",
     "label": "C# / .NET",
     "kind": "adapter",
@@ -19,6 +61,8 @@ export const LANGS = [
       "*.csproj"
     ],
     "exclude_markers": [],
+    "marker_match": [],
+    "marker_reject": [],
     "name": "",
     "install": {
       "style": "command",
@@ -69,6 +113,8 @@ export const LANGS = [
       "pubspec.yaml"
     ],
     "exclude_markers": [],
+    "marker_match": [],
+    "marker_reject": [],
     "name": "",
     "install": {
       "style": "command",
@@ -112,6 +158,8 @@ export const LANGS = [
       "deno.json"
     ],
     "exclude_markers": [],
+    "marker_match": [],
+    "marker_reject": [],
     "name": "",
     "install": {
       "style": "command",
@@ -156,6 +204,8 @@ export const LANGS = [
       "gleam.toml"
     ],
     "exclude_markers": [],
+    "marker_match": [],
+    "marker_reject": [],
     "name": "",
     "install": {
       "style": "command",
@@ -202,6 +252,8 @@ export const LANGS = [
       "go.mod"
     ],
     "exclude_markers": [],
+    "marker_match": [],
+    "marker_reject": [],
     "name": "",
     "install": {
       "style": "command",
@@ -220,6 +272,58 @@ export const LANGS = [
     "watch": null
   },
   {
+    "id": "ios",
+    "label": "iOS",
+    "kind": "indexed",
+    "aliases": [
+      "iphone",
+      "ipad",
+      "xcode",
+      "swiftui"
+    ],
+    "manifest": "",
+    "tool": "Xcode",
+    "category": "mobile",
+    "area": "app",
+    "source": "rupm 索引（GitHub）",
+    "languages": [],
+    "markers": [
+      "{folder}.xcodeproj/project.pbxproj",
+      "Podfile",
+      "project.yml"
+    ],
+    "exclude_markers": [],
+    "marker_match": [
+      "SDKROOT = iphoneos|platform\\s*:ios|platform:\\s*iOS"
+    ],
+    "marker_reject": [],
+    "name": "",
+    "install": {
+      "style": "app",
+      "dir": "{name}",
+      "hints": [
+        "用 Xcode 開啟：open {open}"
+      ],
+      "hints_if": {
+        "Podfile": "先安裝 CocoaPods 依賴：cd {dir} && pod install",
+        "project.yml": "先用 XcodeGen 產生專案：cd {dir} && xcodegen"
+      },
+      "open": [
+        "*.xcworkspace",
+        "*.xcodeproj"
+      ]
+    },
+    "search": null,
+    "watch": {
+      "stars": 50,
+      "queries": [
+        "topic:ios-app pushed:>={since}",
+        "topic:swiftui-app pushed:>={since}",
+        "language:Swift topic:ios topic:app pushed:>={since}"
+      ]
+    }
+  },
+  {
     "id": "julia",
     "label": "Julia",
     "kind": "adapter",
@@ -236,6 +340,8 @@ export const LANGS = [
       "Project.toml"
     ],
     "exclude_markers": [],
+    "marker_match": [],
+    "marker_reject": [],
     "name": "",
     "install": {
       "style": "command",
@@ -278,6 +384,8 @@ export const LANGS = [
       "composer.json"
     ],
     "exclude_markers": [],
+    "marker_match": [],
+    "marker_reject": [],
     "name": "",
     "install": {
       "style": "command",
@@ -323,6 +431,8 @@ export const LANGS = [
       "DESCRIPTION"
     ],
     "exclude_markers": [],
+    "marker_match": [],
+    "marker_reject": [],
     "name": "",
     "install": {
       "style": "command",
@@ -349,6 +459,54 @@ export const LANGS = [
     "watch": null
   },
   {
+    "id": "react",
+    "label": "React",
+    "kind": "indexed",
+    "aliases": [
+      "reactjs",
+      "nextjs",
+      "vite"
+    ],
+    "manifest": "",
+    "tool": "npm",
+    "category": "web",
+    "area": "app",
+    "source": "rupm 索引（GitHub）",
+    "languages": [],
+    "markers": [
+      "package.json"
+    ],
+    "exclude_markers": [],
+    "marker_match": [
+      "\"react-dom\"\\s*:",
+      "\"(vite|next|react-scripts|@remix-run/dev|@react-router/dev|parcel|webpack|@rsbuild/core|gatsby)\"\\s*:"
+    ],
+    "marker_reject": [
+      "\"(main|module|exports|peerDependencies)\"\\s*:"
+    ],
+    "name": "^\\s*\"name\"\\s*:\\s*\"([A-Za-z0-9][\\w.-]*)\"",
+    "install": {
+      "style": "app",
+      "dir": "{name}",
+      "setup": [
+        "npm",
+        "install"
+      ],
+      "hints": [
+        "啟動：cd {dir} && npm run dev（Create React App 是 npm start）"
+      ]
+    },
+    "search": null,
+    "watch": {
+      "stars": 50,
+      "queries": [
+        "topic:react-app pushed:>={since}",
+        "topic:react topic:webapp pushed:>={since}",
+        "topic:react topic:vite topic:app pushed:>={since}"
+      ]
+    }
+  },
+  {
     "id": "ruby",
     "label": "Ruby",
     "kind": "adapter",
@@ -366,6 +524,8 @@ export const LANGS = [
       "Gemfile"
     ],
     "exclude_markers": [],
+    "marker_match": [],
+    "marker_reject": [],
     "name": "",
     "install": {
       "style": "command",
@@ -419,6 +579,8 @@ export const LANGS = [
     "exclude_markers": [
       "Veryl.toml"
     ],
+    "marker_match": [],
+    "marker_reject": [],
     "name": "",
     "install": {
       "style": "vendor",
@@ -455,6 +617,8 @@ export const LANGS = [
       "Veryl.toml"
     ],
     "exclude_markers": [],
+    "marker_match": [],
+    "marker_reject": [],
     "name": "^\\s*name\\s*=\\s*\"([A-Za-z_][\\w-]*)\"",
     "install": {
       "style": "toml",
@@ -488,6 +652,8 @@ export const LANGS = [
       "build.zig.zon"
     ],
     "exclude_markers": [],
+    "marker_match": [],
+    "marker_reject": [],
     "name": "^\\s*\\.name\\s*=\\s*\\.?\"?@?\"?([A-Za-z_][\\w-]*)",
     "install": {
       "style": "command",

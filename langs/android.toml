@@ -1,0 +1,22 @@
+# Android 應用：GitHub 上的 Gradle 專案（com.android.application）。rupm install 下載到 ./<名稱>
+id = "android"
+label = "Android"
+aliases = ["apk", "gradle-app"]
+kind = "indexed"
+area = "app"
+category = "mobile"
+manifest = ""
+tool = "Android Studio / Gradle"
+source = "rupm 索引（GitHub）"
+markers = ["app/build.gradle.kts", "app/build.gradle"]   # 只看 app 模組：根目錄的 build.gradle 常常列出所有外掛（apply false），會誤判
+marker_match = ['android[.-]application|androidApplication|applicationId']   # com.android.application、版本目錄的 libs.plugins.android.application，或 applicationId（只有應用模組有）
+
+[install]
+style = "app"
+dir = "{name}"
+hints = ["建置：cd {dir} && ./gradlew assembleDebug（需要 Android SDK）", "或用 Android Studio 開啟 {dir}"]
+versions = "tag"
+
+[watch]
+stars = 50
+queries = ["topic:android-app pushed:>={since}", "topic:jetpack-compose topic:android-app pushed:>={since}", "language:Kotlin topic:android topic:app pushed:>={since}"]

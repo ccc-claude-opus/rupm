@@ -32,8 +32,10 @@ area = "hw"                  # 領域（2.0）：lib 軟體套件（預設）、
 manifest = "Veryl.toml"      # 依賴寫在哪個檔案；目前目錄有這個檔案就當成這種專案（可以寫 *.csproj：任何副檔名相符的檔案）
 tool = "veryl"               # 用到的工具（rupm langs 會列出）
 languages = ["Veryl"]        # GitHub 的 repo 語言（收錄時，沒有 markers 的檔案也可以靠這個認）
-markers = ["Veryl.toml"]     # 收錄時用來確認的檔案（預設是 manifest）
+markers = ["Veryl.toml"]     # 收錄時用來確認的檔案（預設是 manifest）；{folder} 是 repo 或子資料夾的名稱
 exclude_markers = []         # 有這些檔案就不算這種語言
+marker_match = []            # marker 檔案的內容：這些正規表示式都要符合（例如 Android 的 applicationId）
+marker_reject = []           # 符合任何一個就不算（例如 React 的 "main"、"peerDependencies"：那是函式庫）
 
 [name]                       # 從套件的 manifest 讀出它自己的名稱（多行模式的正規表示式，第一個括號）
 pattern = '^\s*name\s*=\s*"([A-Za-z_][\w-]*)"'
@@ -48,6 +50,7 @@ pattern = '^\s*name\s*=\s*"([A-Za-z_][\w-]*)"'
 | `toml` | 在 manifest 的 `[table]` 加一行 `<名稱> = <entry>`，保留原本的排版 | `table`、`entry`、`entry_git`（不在 GitHub 上的套件）、`after`（加完執行，`--no-sync` 時不執行） |
 | `command` | 執行指令 | `command`、`command_latest`（沒指定版本時）、`latest`（沒指定版本時 `{version}` 換成什麼）、`remove_command` 或 `remove = "zon"` |
 | `vendor` | 把套件下載到資料夾，HDL 之類的檔案列進檔案清單 | `dir`、`filelist`、`files`（副檔名）、`skip_dirs` |
+| `app` | 應用（2.1）：整個（子）資料夾下載到 `./<名稱>`，不改專案檔；`manifest = ""`；移除時資料夾保留 | `dir`、`setup`（在資料夾裡執行，例如 `["npm", "install"]`）、`hints`（印出的提示，`{dir}`、`{open}`）、`hints_if`（有某個檔案才印，例如 `{ Podfile = "…pod install" }`）、`open`（要開啟的檔案，例如 `["*.xcworkspace", "*.xcodeproj"]`） |
 
 指令與 `entry` 裡可以用：
 
@@ -118,5 +121,8 @@ queries = ["language:Veryl pushed:>={since}", "topic:veryl pushed:>={since}"]
 | `gleam` | adapter（Hex） | `gleam.toml` | `gleam add`（Hex 上的 Erlang、Elixir 套件也能用） |
 | `deno` | adapter（JSR） | `deno.json` | `deno add jsr:…` |
 | `r` | adapter（R-universe / CRAN） | `DESCRIPTION` | `install.packages`（裝到 R 的函式庫，不改 DESCRIPTION） |
+| `ios` | indexed（應用） | `./<名稱>/` | 下載 Xcode 專案，提示 `open *.xcworkspace`（有 Podfile 時 `pod install`） |
+| `android` | indexed（應用） | `./<名稱>/` | 下載 Gradle 專案，提示 `./gradlew assembleDebug` |
+| `react` | indexed（應用） | `./<名稱>/` | 下載後 `npm install`，提示 `npm run dev` |
 
 Lean、C/C++、Cloudflare 應用、Rust、npm、pip 還是寫在程式裡：它們有描述檔表達不了的邏輯（Lean toolchain 相容、ConanCenter、應用部署）。

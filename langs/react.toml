@@ -1,0 +1,28 @@
+# React 網頁應用：package.json 依賴 react-dom 與建置工具（Vite、Next.js…），而且不是函式庫
+# rupm install 下載到 ./<名稱>，執行 npm install，再告訴你怎麼啟動
+id = "react"
+label = "React"
+aliases = ["reactjs", "nextjs", "vite"]
+kind = "indexed"
+area = "app"
+category = "web"
+manifest = ""
+tool = "npm"
+source = "rupm 索引（GitHub）"
+markers = ["package.json"]
+marker_match = ['"react-dom"\s*:', '"(vite|next|react-scripts|@remix-run/dev|@react-router/dev|parcel|webpack|@rsbuild/core|gatsby)"\s*:']
+marker_reject = ['"(main|module|exports|peerDependencies)"\s*:']   # 有這些欄位的是函式庫
+
+[name]
+pattern = '^\s*"name"\s*:\s*"([A-Za-z0-9][\w.-]*)"'
+
+[install]
+style = "app"
+dir = "{name}"
+setup = ["npm", "install"]
+hints = ["啟動：cd {dir} && npm run dev（Create React App 是 npm start）"]
+versions = "tag"
+
+[watch]
+stars = 50
+queries = ["topic:react-app pushed:>={since}", "topic:react topic:webapp pushed:>={since}", "topic:react topic:vite topic:app pushed:>={since}"]

@@ -1,0 +1,25 @@
+# iOS 應用：GitHub 上的 Xcode 專案。rupm install 下載到 ./<名稱>，再告訴你用 Xcode 開哪個檔
+id = "ios"
+label = "iOS"
+aliases = ["iphone", "ipad", "xcode", "swiftui"]
+kind = "indexed"
+area = "app"
+category = "mobile"
+manifest = ""                        # 應用不是依賴，不改專案檔
+tool = "Xcode"
+source = "rupm 索引（GitHub）"
+# 收錄時的判斷：有其中一個檔案，而且內容符合 marker_match（{folder} 是 repo 或子資料夾的名稱）
+markers = ["{folder}.xcodeproj/project.pbxproj", "Podfile", "project.yml"]
+marker_match = ['SDKROOT = iphoneos|platform\s*:ios|platform:\s*iOS']   # macOS 應用的 SDKROOT 是 macosx
+
+[install]
+style = "app"
+dir = "{name}"
+open = ["*.xcworkspace", "*.xcodeproj"]
+hints = ["用 Xcode 開啟：open {open}"]
+hints_if = { Podfile = "先安裝 CocoaPods 依賴：cd {dir} && pod install", "project.yml" = "先用 XcodeGen 產生專案：cd {dir} && xcodegen" }
+versions = "tag"
+
+[watch]
+stars = 50
+queries = ["topic:ios-app pushed:>={since}", "topic:swiftui-app pushed:>={since}", "language:Swift topic:ios topic:app pushed:>={since}"]

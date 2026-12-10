@@ -33,5 +33,5 @@ test('沒寫 fields 的（Go）用 GitHub 搜尋的欄位', () => {
 });
 
 test('每個語言都有類別', () => {
-  for (const l of Object.values(LANG)) assert.ok(['proof', 'systems', 'web', 'general', 'functional', 'science', 'hardware'].includes(l.category), l.id);
+  for (const l of Object.values(LANG)) assert.ok(['proof', 'systems', 'web', 'general', 'functional', 'science', 'hardware', 'mobile'].includes(l.category), l.id);
 });

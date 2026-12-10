@@ -168,8 +168,10 @@ pub fn detect_eco() -> Result<String, String> {
     if has("CMakeLists.txt") {
         found.push("cpp");
     }
-    for l in crate::langs::all().iter().filter(|l| l.kind == "indexed" && !l.manifest.contains('/')) {
-        if has(&l.manifest) {
+    for l in crate::langs::all().iter().filter(|l| l.kind == "indexed") {
+        // 有 manifest 的看 manifest；應用（沒有 manifest）看 markers 與內容
+        let hit = if l.manifest.is_empty() { crate::langs::markers_match(l, std::path::Path::new(".")) } else { !l.manifest.contains('/') && has(&l.manifest) };
+        if hit {
             found.push(l.id.as_str());
         }
     }

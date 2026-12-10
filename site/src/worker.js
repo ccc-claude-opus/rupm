@@ -341,6 +341,17 @@ function withInstall(p) {
     file = l.manifest;
     if (li.style === 'toml') {
       snippet = `[${li.table || 'dependencies'}]\n${dep} = ${fill(git.startsWith('https://github.com/') ? li.entry : li.entry_git || li.entry, p.version || '<版本>')}`;
+    } else if (li.style === 'app') {
+      // 應用：下載整個（子）資料夾，再照描述檔的 setup、hints 跑起來
+      const dir = fill(li.dir || '{name}', '');
+      const sub = i.subdir || p.path || '';
+      snippet = sub
+        ? `git clone --depth 1 --filter=blob:none --sparse ${git} ${dir}-src\ngit -C ${dir}-src sparse-checkout set ${sub}\nmv ${dir}-src/${sub} ${dir} && rm -rf ${dir}-src`
+        : `git clone --depth 1 ${git} ${dir}`;
+      if (li.setup && li.setup.length) snippet += `\ncd ${dir} && ${li.setup.join(' ')}`;
+      const open = li.open && li.open.length ? `${dir}/${li.open[li.open.length - 1]}` : dir;
+      for (const h of li.hints || []) snippet += `\n# ${h.replaceAll('{dir}', dir).replaceAll('{open}', open)}`;
+      for (const [f, h] of Object.entries(li.hints_if || {})) snippet += `\n# （有 ${f} 時）${h.replaceAll('{dir}', dir)}`;
     } else if (li.style === 'vendor') {
       snippet = `git clone --depth 1 ${git} ${fill(li.dir || 'vendor/{name}', '')}`;
     } else if (li.command) {

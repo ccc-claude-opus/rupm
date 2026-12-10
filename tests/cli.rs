@@ -99,6 +99,7 @@ fn route(path: &str) -> (&'static str, String) {
             "install":{"git": format!("file://{}", upg_repo().display()),"branch":"main","path":"","app":"upg"}})),
         "/api/pkg/veryl/vlib" => ok(serde_json::json!({"eco":"veryl","name":"vlib","repo":"x/vlib","install":{"git": format!("file://{}", hdl_repo("vlib").display())}})),
         "/api/pkg/verilog/uart" => ok(serde_json::json!({"eco":"verilog","name":"uart","repo":"x/uart","install":{"git": format!("file://{}", hdl_repo("uart").display())}})),
+        "/api/pkg/react/webapp" => ok(serde_json::json!({"eco":"react","name":"webapp","repo":"x/webapp","install":{"git": format!("file://{}", hdl_repo("uart").display())}})),
         "/api/pkg/zig/zl" => ok(serde_json::json!({"eco":"zig","name":"zl","repo":"x/zl","install":{"git": format!("file://{}", hdl_repo("uart").display())}})),
         "/api/pkg/toy/vlib" => ok(serde_json::json!({"eco":"toy","name":"vlib","repo":"x/vlib","install":{"git": format!("file://{}", hdl_repo("vlib").display())}})),
         "/api/pkg/cpp/syncc" => ok(serde_json::json!({"eco":"cpp","name":"syncc","repo":"x/syncc","install":{"conan":null,"git": format!("file://{}", hdl_repo("sync").display()),"tag":"main","cmake":true}})),
@@ -656,6 +657,16 @@ fn descriptor_languages() {
     // Zig：--no-sync 只印出 zig fetch 指令
     let (ok, out) = rupm_env(&d, &reg, &["install", "zig:zl", "--no-sync"], &env);
     assert!(ok && out.contains(&format!("zig fetch --save=zl git+file://{}#", hdl_repo("uart").display())), "{out}");
+
+    // 應用（2.1，style = "app"）：整個 repo 下載到 ./webapp，不改專案檔；--no-sync 只印出 npm install；remove 保留資料夾
+    let (ok, out) = rupm_env(&d, &reg, &["install", "react:webapp", "--no-sync"], &env);
+    assert!(ok && d.join("webapp/rtl/uart.sv").exists() && !d.join("webapp/.git").exists(), "{out}");
+    assert!(out.contains("cd webapp && npm install") && out.contains("npm run dev"), "{out}");
+    let (_, out) = rupm_env(&d, &reg, &["list"], &env);
+    assert!(out.contains("react") && out.contains("webapp @ v1.0"), "{out}");
+    let (ok, out) = rupm_env(&d, &reg, &["remove", "react:webapp"], &env);
+    assert!(ok && d.join("webapp").exists() && out.contains("資料夾保留"), "{out}");
+    assert!(!fs::read_to_string(d.join("rupm.lock")).unwrap().contains("webapp"));
 
     // 使用者自己加的語言（~/.rupm/langs/toy.toml），不改 rupm
     fs::create_dir_all(home.join("langs")).unwrap();

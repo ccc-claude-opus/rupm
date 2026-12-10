@@ -714,6 +714,22 @@ fn cmd_list() -> Result<(), String> {
                 println!("  {} @ {}（{c}）  資料夾 {}  部署名稱 {}", p.name, p.rev.as_deref().unwrap_or("?"), p.dir.as_deref().unwrap_or(&p.name), p.app.as_deref().unwrap_or(&p.name));
             }
         }
+        // 描述檔的應用（iOS、Android、React…）：下載到資料夾，記在 rupm.lock
+        for lang in langs::all().iter().filter(|x| x.install.style == "app") {
+            let apps: Vec<_> = l.packages.iter().filter(|p| p.eco == lang.id).collect();
+            if apps.is_empty() {
+                continue;
+            }
+            any = true;
+            println!("\x1b[1m{}\x1b[0m（rupm.lock，{} 個）", lang.id, apps.len());
+            for p in apps {
+                let c = p.commit.as_deref().map(|c| &c[..12.min(c.len())]).unwrap_or("?");
+                let short = p.name.rsplit('/').next().unwrap_or(&p.name);
+                let dir = langs::fill(lang.install.dir.as_deref().unwrap_or("{name}"), &[("name", short)]);
+                let gone = if std::path::Path::new(&dir).exists() { "" } else { "（資料夾不在了）" };
+                println!("  {} @ {}（{c}）  資料夾 {dir}{gone}", p.name, p.rev.as_deref().unwrap_or("?"));
+            }
+        }
     }
     if !any {
         println!("目前目錄沒有認得的 manifest（lakefile、conanfile.txt、Cargo.toml、package.json、requirements.txt）");

@@ -34,8 +34,11 @@ def load():
             # 收錄時用來確認語言的檔案（預設是 manifest）
             "markers": d.get("markers", [manifest] if manifest and "/" not in manifest else []),
             "exclude_markers": d.get("exclude_markers", []),
+            # 收錄時 marker 檔案的內容：marker_match 都要符合、marker_reject 都不能符合（正規表示式）
+            "marker_match": d.get("marker_match", []),
+            "marker_reject": d.get("marker_reject", []),
             "name": (d.get("name") or {}).get("pattern", ""),
-            "install": {k: i[k] for k in ("style", "table", "entry", "entry_git", "command", "command_latest", "latest", "dir", "filelist") if k in i},
+            "install": {k: i[k] for k in ("style", "table", "entry", "entry_git", "command", "command_latest", "latest", "dir", "filelist", "setup", "hints", "hints_if", "open") if k in i},
             "search": d.get("search"),
             "watch": d.get("watch"),
         })

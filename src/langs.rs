@@ -38,6 +38,13 @@ pub struct Lang {
     /// 領域：lib 軟體套件（預設）、app 應用、hw 硬體專案、ai AI 模型
     #[serde(default)]
     pub area: Option<String>,
+    /// 收錄時用來確認的檔案（{folder} 是資料夾名稱）；marker_match 都要符合、marker_reject 都不能符合
+    #[serde(default)]
+    pub markers: Vec<String>,
+    #[serde(default)]
+    pub marker_match: Vec<String>,
+    #[serde(default)]
+    pub marker_reject: Vec<String>,
     /// 從套件的 manifest 讀出它自己的名稱（依賴要用這個名稱）
     #[serde(default)]
     pub name: Option<NamePattern>,
@@ -76,6 +83,18 @@ pub struct Install {
     pub files: Vec<String>,
     #[serde(default)]
     pub skip_dirs: Vec<String>,
+    /// style = "app"：下載後在應用資料夾裡執行的指令（例如 npm install）
+    #[serde(default)]
+    pub setup: Vec<String>,
+    /// style = "app"：下載後印出的提示（{dir} 資料夾、{open} 是 open 找到的第一個檔案）
+    #[serde(default)]
+    pub hints: Vec<String>,
+    /// style = "app"：要開啟的檔案（*.xcworkspace 之類，依序找第一個）
+    #[serde(default)]
+    pub open: Vec<String>,
+    /// style = "app"：應用資料夾裡有這個檔案才印出的提示（檔名 = 提示）
+    #[serde(default)]
+    pub hints_if: std::collections::BTreeMap<String, String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Default)]
@@ -112,8 +131,8 @@ pub fn parse(text: &str) -> Result<Lang, String> {
     if !matches!(l.kind.as_str(), "indexed" | "adapter") {
         return Err(format!("{}：kind 要是 indexed 或 adapter", l.id));
     }
-    if !matches!(l.install.style.as_str(), "toml" | "command" | "vendor") {
-        return Err(format!("{}：install.style 要是 toml、command 或 vendor", l.id));
+    if !matches!(l.install.style.as_str(), "toml" | "command" | "vendor" | "app") {
+        return Err(format!("{}：install.style 要是 toml、command、vendor 或 app", l.id));
     }
     Ok(l)
 }
@@ -446,7 +465,7 @@ pub fn install(l: &Lang, name: &str, pkg: Option<&Value>, want: Option<&str>, sy
     };
     let short = &commit[..12.min(commit.len())];
     // 依賴的名稱：套件 manifest 裡它自己的名稱；讀不到就用索引裡的名稱的最後一段（owner/repo 形式時用 repo）
-    let own = (l.name.is_some() && !l.manifest.contains('/'))
+    let own = (l.name.is_some() && !l.manifest.is_empty() && !l.manifest.contains('/'))
         .then(|| crate::lean::file_at(&git_url, &commit, &if subdir.is_empty() { l.manifest.clone() } else { format!("{subdir}/{}", l.manifest) }))
         .flatten()
         .and_then(|t| name_in(l, &t));
@@ -483,6 +502,35 @@ pub fn install(l: &Lang, name: &str, pkg: Option<&Value>, want: Option<&str>, sy
                 return Ok(());
             }
             run(&cmd, None)?;
+        }
+        "app" => {
+            // 應用：整個（子）資料夾下載到 ./<名稱>，不改任何專案檔；名稱用索引裡的名稱（owner/repo 形式時用最後一段）
+            let short = name.rsplit('/').next().unwrap_or(&name).to_string();
+            let dir = fill(i.dir.as_deref().unwrap_or("{name}"), &[("name", short.as_str())]);
+            let dest = Path::new(&dir);
+            if dest.exists() && !replace {
+                println!("{dir} 已經存在，沒有重新下載");
+            } else {
+                if dest.exists() {
+                    std::fs::remove_dir_all(dest).map_err(|e| format!("刪除 {dir} 失敗：{e}"))?;
+                }
+                crate::app::fetch_dir(&git_url, &commit, &subdir, dest)?;
+                let _ = std::fs::remove_dir_all(dest.join(".git"));
+                println!("已下載 {} {name} @ {label}（{short_commit}）到 {dir}", l.label, short_commit = &commit[..12.min(commit.len())]);
+                if !i.setup.is_empty() {
+                    let cmd: Vec<String> = i.setup.iter().map(|c| fill(c, &[("dir", dir.as_str())])).collect();
+                    if sync {
+                        run(&cmd, Some(dest))?;
+                    } else {
+                        println!("--no-sync：請自己執行 cd {dir} && {}", cmd.join(" "));
+                    }
+                }
+            }
+            let open = find_open(dest, &i.open).unwrap_or_else(|| dir.clone());
+            let conditional = i.hints_if.iter().filter(|(f, _)| dest.join(f).exists()).map(|(_, h)| h);
+            for h in i.hints.iter().chain(conditional) {
+                println!("  {}", fill(h, &[("dir", dir.as_str()), ("open", open.as_str())]));
+            }
         }
         "vendor" => {
             let dir = fill(i.dir.as_deref().unwrap_or("vendor/{name}"), &vars);
@@ -554,6 +602,15 @@ fn dep_name(l: &Lang, name: &str) -> String {
 /// 從 manifest（或資料夾、檔案清單）移除
 pub fn remove_manifest(l: &Lang, name: &str, sync: bool) -> Result<(), String> {
     let i = &l.install;
+    if i.style == "app" {
+        // 應用資料夾裡可能有使用者的修改：不刪除，只從 rupm.lock 移除
+        let short = name.rsplit('/').next().unwrap_or(name);
+        let dir = fill(i.dir.as_deref().unwrap_or("{name}"), &[("name", short)]);
+        if Path::new(&dir).exists() {
+            println!("{dir} 資料夾保留（裡面可能有你的修改）；不需要的話請自己刪除");
+        }
+        return Ok(());
+    }
     let dep = &dep_name(l, name);
     if !i.remove_command.is_empty() {
         let cmd: Vec<String> = i.remove_command.iter().map(|c| fill(c, &[("name", name)])).collect();
@@ -623,6 +680,32 @@ pub fn list(l: &Lang) -> Vec<String> {
     }
 }
 
+/// dir 裡第一個符合 patterns（*.xcworkspace 之類）的檔案或資料夾，回傳含 dir 的路徑
+fn find_open(dir: &Path, patterns: &[String]) -> Option<String> {
+    let names: Vec<String> = std::fs::read_dir(dir).ok()?.flatten().map(|e| e.file_name().to_string_lossy().to_string()).collect();
+    for p in patterns {
+        let mut hits: Vec<&String> = names.iter().filter(|n| match p.strip_prefix('*') {
+            Some(ext) => n.ends_with(ext),
+            None => *n == p,
+        }).collect();
+        hits.sort();
+        if let Some(n) = hits.first() {
+            return Some(dir.join(n).to_string_lossy().to_string());
+        }
+    }
+    None
+}
+
+/// 目前目錄（dir）像不像這種語言：有 markers 裡的檔案（{folder} 換成資料夾名稱），內容符合 marker_match、不符合 marker_reject
+pub fn markers_match(l: &Lang, dir: &Path) -> bool {
+    let folder = dir.canonicalize().ok().and_then(|p| p.file_name().map(|n| n.to_string_lossy().to_string())).unwrap_or_default();
+    let ok = |text: &str| {
+        let re = |p: &String| RegexBuilder::new(p).multi_line(true).build().map(|r| r.is_match(text)).unwrap_or(false);
+        l.marker_match.iter().all(re) && !l.marker_reject.iter().any(re)
+    };
+    l.markers.iter().any(|m| std::fs::read_to_string(dir.join(fill(m, &[("folder", folder.as_str())]))).is_ok_and(|t| ok(&t)))
+}
+
 pub fn new_project(l: &Lang, name: &str) -> Result<(), String> {
     let n = l.new.as_ref().ok_or_else(|| format!("{} 的描述檔沒有 [new]", l.id))?;
     let cmd: Vec<String> = n.command.iter().map(|c| fill(c, &[("name", name)])).collect();
@@ -660,6 +743,39 @@ mod tests {
         assert_eq!(get("verilog").unwrap().area(), "hw");
         assert_eq!(get("veryl").unwrap().area(), "hw");
         assert_eq!(get("zig").unwrap().area(), "lib");
+        // 2.1：應用（style = "app"，沒有 manifest，不會被當成目前專案的語言）
+        for id in ["ios", "android", "react"] {
+            let l = get(id).unwrap();
+            assert_eq!((l.area(), l.install.style.as_str(), l.manifest.as_str()), ("app", "app", ""), "{id}");
+            assert!(!l.markers.is_empty() && !l.marker_match.is_empty(), "{id}");
+        }
+        assert_eq!(get("xcode").unwrap().id, "ios");
+    }
+
+    #[test]
+    fn app_markers() {
+        let base = std::env::temp_dir().join(format!("rupm-markers-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        // iOS：{folder}.xcodeproj，SDKROOT = iphoneos；macOS 的不算
+        let ios = base.join("Demo");
+        std::fs::create_dir_all(ios.join("Demo.xcodeproj")).unwrap();
+        std::fs::write(ios.join("Demo.xcodeproj/project.pbxproj"), "SDKROOT = iphoneos;").unwrap();
+        assert!(markers_match(get("ios").unwrap(), &ios));
+        std::fs::write(ios.join("Demo.xcodeproj/project.pbxproj"), "SDKROOT = macosx;").unwrap();
+        assert!(!markers_match(get("ios").unwrap(), &ios));
+        // React：react-dom 加建置工具；有 main / peerDependencies 的是函式庫
+        let web = base.join("web");
+        std::fs::create_dir_all(&web).unwrap();
+        std::fs::write(web.join("package.json"), r#"{"private":true,"dependencies":{"react-dom":"19"},"devDependencies":{"vite":"6"}}"#).unwrap();
+        assert!(markers_match(get("react").unwrap(), &web));
+        std::fs::write(web.join("package.json"), r#"{"main":"index.js","peerDependencies":{"react-dom":"19"},"devDependencies":{"vite":"6"}}"#).unwrap();
+        assert!(!markers_match(get("react").unwrap(), &web));
+        // Android：app 模組有 applicationId
+        let and = base.join("and");
+        std::fs::create_dir_all(and.join("app")).unwrap();
+        std::fs::write(and.join("app/build.gradle.kts"), "android { defaultConfig { applicationId = \"x.y\" } }").unwrap();
+        assert!(markers_match(get("android").unwrap(), &and));
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]

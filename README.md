@@ -154,6 +154,25 @@ rupm install deno:@std/path                      # deno add jsr:…（JSR）
 rupm install r:jsonlite                          # install.packages（R-universe / CRAN）
 ```
 
+### iOS、Android、React 應用（2.1）
+
+```bash
+rupm search tools --area app                     # 搜尋全部應用（Cloudflare、React、iOS、Android）
+rupm install react:omni-tools                    # 下載到 ./omni-tools，執行 npm install，印出怎麼啟動（npm run dev）
+rupm install ios:bark                            # 下載到 ./bark，告訴你用 Xcode 開哪個檔（有 Podfile 時提示 pod install）
+rupm install android:nowinandroid                # 下載到 ./nowinandroid，提示 ./gradlew assembleDebug 或用 Android Studio 開啟
+rupm list                                        # 已下載的應用、版本、資料夾
+rupm remove ios:bark                             # 只從 rupm.lock 移除；資料夾保留（裡面可能有你的修改）
+```
+
+收錄的條件（`rupm publish` 與每小時的 GitHub 監控都用同一套判斷）：
+
+| 應用 | 要有的檔案 | 內容 |
+|---|---|---|
+| iOS | `<資料夾名稱>.xcodeproj/project.pbxproj`、`Podfile` 或 `project.yml` | `SDKROOT = iphoneos`、`platform :ios`（macOS 應用不算） |
+| Android | `app/build.gradle.kts` 或 `app/build.gradle` | `com.android.application`、`libs.plugins.android.application` 或 `applicationId`（函式庫模組不算） |
+| React | `package.json` | 依賴 `react-dom` 與建置工具（Vite、Next.js、react-scripts…）；有 `main`、`exports`、`peerDependencies` 的是函式庫，不算 |
+
 ### Cloudflare 應用（Cloudflare Workers / rucloud）
 
 ```bash
