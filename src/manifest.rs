@@ -276,7 +276,7 @@ pub fn deps_cmake_add(text: &str, name: &str, git: &str, tag: &str, label: &str,
     };
     let mut s = if text.trim().is_empty() { DEPS_HEADER.to_string() } else { text.trim_end().to_string() + "\n" };
     s.push_str(&format!(
-        "\n# rupm:begin {name}\nFetchContent_Declare({id}\n  GIT_REPOSITORY {git}\n  {tag_line}{sub})\nFetchContent_MakeAvailable({id})\n# rupm:end {name}\n"
+        "\n# rupm:begin {name}\nFetchContent_Declare({id}\n  GIT_REPOSITORY {git}\n  {tag_line}{sub}\n)\nFetchContent_MakeAvailable({id})\n# rupm:end {name}\n"
     ));
     Some(s)
 }
@@ -331,12 +331,26 @@ pub fn deps_cmake_remove(text: &str, name: &str) -> Option<String> {
 
 /// 在 CMakeLists.txt 的 project(...) 之後加上 include(cmake/rupm-deps.cmake)；已經有了回傳 None。
 pub fn cmakelists_include(text: &str) -> Option<String> {
-    if text.contains("rupm-deps.cmake") {
+    // 註解裡提到不算，要有真的 include(...rupm-deps.cmake...)
+    if text.lines().any(|l| {
+        let code = l.split('#').next().unwrap_or("");
+        code.contains("include(") && code.contains("rupm-deps.cmake")
+    }) {
         return None;
     }
     let lower = text.to_ascii_lowercase();
     let line = "include(cmake/rupm-deps.cmake)";
-    let insert_at = lower.find("project(").and_then(|p| {
+    // 第一個不在註解裡的 project(
+    let mut offset = 0;
+    let mut found = None;
+    for l in lower.split_inclusive('\n') {
+        if let Some(i) = l.find("project(").filter(|&i| !l[..i].contains('#')) {
+            found = Some(offset + i);
+            break;
+        }
+        offset += l.len();
+    }
+    let insert_at = found.and_then(|p| {
         let mut depth = 0;
         for (k, c) in text[p..].char_indices() {
             match c {
@@ -510,12 +524,13 @@ mod tests {
         assert!(a.starts_with("# 由 rupm 管理"));
         let b = deps_cmake_add(&a, "json.h", "https://github.com/x/json.h", "v1", "", "lib").unwrap();
         assert!(b.contains("FetchContent_Declare(json_h"));
-        assert!(b.contains("GIT_SHALLOW TRUE\n  SOURCE_SUBDIR lib)"), "{b}");
+        assert!(b.contains("GIT_SHALLOW TRUE\n  SOURCE_SUBDIR lib\n)"), "{b}");
         assert_eq!(deps_cmake_list(&b), ["stb", "json.h"]);
         assert!(deps_cmake_add(&b, "stb", "x", "y", "", "").is_none());
         let sha = "a".repeat(40);
         let p = deps_cmake_add(&b, "fmt", "https://github.com/fmtlib/fmt", &sha, "12.0.0", "").unwrap();
-        assert!(p.contains(&format!("GIT_TAG {sha}  # 12.0.0)")), "{p}");
+        // 註解後面的 ) 會被當成註解：右括號要在下一行
+        assert!(p.contains(&format!("GIT_TAG {sha}  # 12.0.0\n)")), "{p}");
         assert_eq!(deps_cmake_tag(&p, "fmt").as_deref(), Some(sha.as_str()));
         assert_eq!(deps_cmake_tag(&p, "json.h").as_deref(), Some("v1"));
         let c = deps_cmake_remove(&b, "stb").unwrap();
@@ -523,6 +538,10 @@ mod tests {
         assert!(c.contains("include(FetchContent)") && !c.contains("nothings"));
 
         let cm = "cmake_minimum_required(VERSION 3.20)\nproject(demo\n  LANGUAGES CXX)\nadd_executable(demo main.cpp)\n";
+        // 註解裡的 project() 不算
+        let c2 = cmakelists_include("# 在 project() 之後\ncmake_minimum_required(VERSION 3.16)\nproject(x C)\nadd_library(a a.c)\n").unwrap();
+        assert!(c2.contains("project(x C)\ninclude(cmake/rupm-deps.cmake)\n"), "{c2}");
+        assert!(cmakelists_include("# 會載入 rupm-deps.cmake\nproject(x)\n").is_some());
         let x = cmakelists_include(cm).unwrap();
         assert_eq!(x, "cmake_minimum_required(VERSION 3.20)\nproject(demo\n  LANGUAGES CXX)\ninclude(cmake/rupm-deps.cmake)\nadd_executable(demo main.cpp)\n");
         assert!(cmakelists_include(&x).is_none());

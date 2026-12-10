@@ -370,7 +370,12 @@ fn resolve(l: &Lang, git_url: &str, subdir: &str, want: Option<&str>) -> Result<
         let head = remote.head_sha.clone().ok_or("找不到預設分支")?;
         let path = if subdir.is_empty() { "Veryl.pub".to_string() } else { format!("{subdir}/Veryl.pub") };
         let rels = crate::lean::file_at(git_url, &head, &path).map(|t| veryl_pub(&t)).unwrap_or_default();
-        if let Some(r) = rels.iter().find(|(v, _)| want.is_none_or(|w| w.trim_start_matches('v') == v)) {
+        let fits = |v: &str| match want {
+            None => true,
+            Some(w) if git::is_req(w) => git::version_key(v).is_some_and(|(n, _)| git::satisfies(&n, w)),
+            Some(w) => w.trim_start_matches('v') == v,
+        };
+        if let Some(r) = rels.iter().find(|(v, _)| fits(v)) {
             return Ok(r.clone());
         }
         if let Some(w) = want {

@@ -228,6 +228,8 @@ pub fn install_cpp(p: &Value, sync: bool, want: Option<&str>) -> Result<(), Stri
     let name = p["name"].as_str().unwrap_or("").to_string();
     if let Some(index_ref) = i["conan"].as_str() {
         let reference = match want {
+            // 版本範圍：conan 的寫法是 name/[^1.7]、name/[>=1.2 <2]
+            Some(v) if crate::git::is_req(v) => format!("{}/[{v}]", index_ref.split('/').next().unwrap_or(&name)),
             Some(v) => format!("{}/{v}", index_ref.split('/').next().unwrap_or(&name)),
             None => index_ref.to_string(),
         };

@@ -23,7 +23,7 @@ flowchart LR
   v06["0.6 ✓<br/>GitHub App<br/>建置驗證"]
   v07["0.7 ✓<br/>Cloudflare 應用商店"]
   v08["0.8 ✓<br/>語言描述檔<br/>Veryl / Verilog / Zig"]
-  v09["0.9<br/>跨語言專案<br/>rupm.toml"]
+  v09["0.9 ✓<br/>跨語言專案<br/>rupm.toml"]
   v10["1.0<br/>格式凍結<br/>穩定承諾"]
   v02 --> v03 --> v04 --> v05 --> v06 --> v07 --> v08 --> v09 --> v10
 ```
@@ -37,7 +37,7 @@ flowchart LR
 | 0.6 ✓ | GitHub App 與建置驗證 | webhook 即時更新取代輪詢；CI 實際建置，網站顯示通過與否 |
 | 0.7 ✓ | Cloudflare 應用商店 | 安裝時自動建立 D1 / KV / secrets；`upgrade` 保留資料；網站一鍵安裝到 rucloud |
 | 0.8 ✓ | 語言描述檔與新語言 | 語言的處理改成資料描述；加入 Veryl、Verilog / SystemVerilog、Zig |
-| 0.9 | 跨語言專案與推廣 | `rupm.toml` 一份宣告各語言依賴、`rupm sync`；英文版網站與文件 |
+| 0.9 ✓ | 跨語言專案與推廣 | `rupm.toml` 一份宣告各語言依賴、`rupm sync`；英文版網站與文件 |
 | 1.0 | 穩定 | 凍結 `rupm.toml`、`rupm.lock`、網站 API 的格式；相容性承諾；安全檢查 |
 
 每個版本完成時都要：CLI 與網站的測試全過、README 更新、發佈到 crates.io、部署 rupm.rucloud.cc。
@@ -157,28 +157,15 @@ flowchart LR
 
 **目標**：一個專案用到好幾種語言時，一份設定、一個指令就裝好。
 
-- [ ] `rupm.toml`：一份檔案宣告各語言的依賴，例如：
+- [x] `rupm.toml`：一份檔案宣告各語言的依賴，格式見 [doc/rupm-toml.md](rupm-toml.md)。原本計畫應用用 `git = …`，實際改成 `source = "github:…"`（跟 `rupm install` 的寫法一致）；另外加了 `github = "owner/repo"`，不查索引直接用 repo。
+- [x] 版本範圍：`^`、`~`、`>=`、`<`、`=`、`1.x`。git 來源的套件由 rupm 在 tag 裡挑符合的最新穩定版；轉接的套件管理器把範圍交給它們。
+- [x] `rupm sync`：先照 `rupm.lock` 補齊，再安裝 `rupm.toml` 裡還沒裝的。`rupm.toml` 拿掉的依賴只列出、不自動移除（避免誤刪手動裝的套件）。
+- [x] 範本 `rupm new lean-c`：Lean 呼叫 C（FFI），C 函式庫（cJSON）由 rupm 用 CMake FetchContent 取得，lake 建置時執行 cmake。其他組合（Cloudflare 應用 + npm 前端、Rust + Python 綁定）延到 1.x：前者 `rupm install app:` 已經涵蓋，後者已有 maturin 的範本可用。
+- [x] 英文版：`README.en.md`；網站依瀏覽器語言顯示英文介面（`?lang=en` / `?lang=zh` 切換，`site/public/i18n.js` 翻譯畫面文字，不動 app.js）。
+- [ ] 社群介紹（Lean Zulip、Reddit）：由維護者在部署 0.9 之後手動張貼。
+- 順便修正：`rupm-deps.cmake` 的 `GIT_TAG <sha>  # 版本` 後面的 `)` 被當成註解（CMake 錯誤），右括號改到下一行；CMakeLists.txt 註解裡提到 `project()` 或 `rupm-deps.cmake` 不再誤判。
 
-  ```toml
-  [lean]
-  mathlib = "*"
-
-  [cpp]
-  fmt = "^11"
-
-  [npm]
-  hono = "^4"
-
-  [app]
-  friendbook = { git = "github:ccc-claude-opus/rucloud/apps/friendbook" }
-  ```
-
-- [ ] `rupm sync`：依 `rupm.toml` 更新各語言自己的 manifest（lakefile、conanfile、package.json…）並安裝，寫出 `rupm.lock`。
-- [ ] 常見組合的範本：Lean 呼叫 C 函式庫（FFI）、Cloudflare 應用的前端用 npm、Rust 加 Python 綁定。
-- [ ] `rupm new`：用範本建立跨語言專案。
-- [ ] 英文版網站與 README（網站依瀏覽器語言切換）；在 Lean Zulip、Reddit 等社群介紹。
-
-**完成條件**：一個 Lean + C 的專案，clone 下來 `rupm sync` 就能 `lake build`。
+**完成條件**：一個 Lean + C 的專案，clone 下來 `rupm sync` 就能 `lake build`。✓（`rupm new lean-c` 建立、git commit、clone 到別處、`rupm sync && lake build` 後執行成功）
 
 ## 1.0：穩定
 

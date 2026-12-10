@@ -95,6 +95,57 @@ pub fn latest_tag(tags: &[(String, String)]) -> Option<(String, String)> {
     best.map(|(t, _)| t.clone())
 }
 
+/// 是不是版本範圍（rupm.toml 的寫法）：*、^1.2、~1.2、>=1.2、<2、=1.2.3、1.x、1.*
+pub fn is_req(w: &str) -> bool {
+    w == "*" || w.starts_with(['^', '~', '>', '<', '=']) || w.ends_with(".x") || w.ends_with(".*")
+}
+
+fn req_nums(s: &str) -> Vec<u64> {
+    s.trim_start_matches(['v', 'V']).split('.').take_while(|p| !matches!(*p, "x" | "*" | "")).map(|p| p.parse().unwrap_or(0)).collect()
+}
+
+fn cmp_nums(a: &[u64], b: &[u64]) -> std::cmp::Ordering {
+    for i in 0..a.len().max(b.len()) {
+        let o = a.get(i).unwrap_or(&0).cmp(b.get(i).unwrap_or(&0));
+        if o.is_ne() {
+            return o;
+        }
+    }
+    std::cmp::Ordering::Equal
+}
+
+/// 版本號 v 符不符合範圍 req（只看數字；以空白或逗號分隔的多個條件要同時符合）
+pub fn satisfies(v: &[u64], req: &str) -> bool {
+    use std::cmp::Ordering::*;
+    req.split([',', ' ']).filter(|r| !r.is_empty()).all(|r| {
+        if r == "*" {
+            return true;
+        }
+        let (op, rest) = match r {
+            _ if r.starts_with(">=") || r.starts_with("<=") => r.split_at(2),
+            _ if r.starts_with(['^', '~', '>', '<', '=']) => r.split_at(1),
+            _ => ("=", r),
+        };
+        let n = req_nums(rest);
+        if n.is_empty() {
+            return true;
+        }
+        let prefix_eq = |k: usize| v.len() >= k && v[..k] == n[..k];
+        match op {
+            ">=" => cmp_nums(v, &n) != Less,
+            "<=" => cmp_nums(v, &n) != Greater,
+            ">" => cmp_nums(v, &n) == Greater,
+            "<" => cmp_nums(v, &n) == Less,
+            // ^1.2 → >=1.2 且主版本相同（主版本是 0 時次版本也要相同）
+            "^" => cmp_nums(v, &n) != Less && if n[0] == 0 && n.len() > 1 { prefix_eq(2) } else { prefix_eq(1) },
+            // ~1.2 → >=1.2 且主、次版本相同（~1 → 主版本相同）
+            "~" => cmp_nums(v, &n) != Less && prefix_eq(n.len().min(2)),
+            // =1.2、1.x、1.2.*：前面的數字相同
+            _ => prefix_eq(n.len()),
+        }
+    })
+}
+
 /// 解析出的版本：label 是寫進 manifest 的名稱（tag 或分支），commit 是它的 SHA
 #[derive(Debug, Clone, PartialEq)]
 pub struct Resolved {
@@ -107,6 +158,20 @@ impl Remote {
     /// prefer_tag：want 是索引給的（不是使用者指定的）：是預設分支或找不到時改用最新的 tag
     pub fn resolve(&self, want: Option<&str>, prefer_tag: bool) -> Option<Resolved> {
         let r = |l: &str, c: &str| Some(Resolved { label: l.to_string(), commit: c.to_string() });
+        if let Some(w) = want.filter(|w| is_req(w)) {
+            // 版本範圍：符合的穩定版 tag 裡最新的
+            let mut best: Option<(&(String, String), Vec<u64>)> = None;
+            for t in &self.tags {
+                let Some((nums, pre)) = version_key(&t.0) else { continue };
+                if pre || !satisfies(&nums, w) {
+                    continue;
+                }
+                if best.as_ref().is_none_or(|(_, b)| cmp_nums(&nums, b).is_gt()) {
+                    best = Some((t, nums));
+                }
+            }
+            return best.and_then(|(t, _)| r(&t.0, &t.1));
+        }
         if let Some(w) = want {
             if is_sha(w) {
                 return r(w, w);
@@ -138,6 +203,21 @@ impl Remote {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn requirements() {
+        let ok = |v: &[u64], r: &str| satisfies(v, r);
+        assert!(ok(&[1, 7, 19], "^1.7") && !ok(&[2, 0, 0], "^1.7") && !ok(&[1, 6, 0], "^1.7"));
+        assert!(ok(&[0, 4, 1], "^0.4") && !ok(&[0, 5, 0], "^0.4"));
+        assert!(ok(&[1, 2, 9], "~1.2") && !ok(&[1, 3, 0], "~1.2"));
+        assert!(ok(&[3, 0], ">=2, <4") && !ok(&[4, 0], ">=2 <4"));
+        assert!(ok(&[11, 0, 2], "11.x") && ok(&[11, 0, 2], "=11.0") && !ok(&[11, 1], "=11.0") && ok(&[5], "*"));
+        assert!(is_req("^1") && is_req("*") && is_req("2.x") && !is_req("v1.2.0") && !is_req("main"));
+        let remote = parse_ls_remote("a\tHEAD\nb\trefs/tags/v1.6.0\nc\trefs/tags/v1.7.19\nd\trefs/tags/v2.0.0\ne\trefs/tags/v1.8.0-rc1\n");
+        assert_eq!(remote.resolve(Some("^1.7"), false).unwrap().label, "v1.7.19");
+        assert_eq!(remote.resolve(Some("*"), false).unwrap().label, "v2.0.0");
+        assert!(remote.resolve(Some("^3"), false).is_none());
+    }
 
     const LS: &str = "ref: refs/heads/main\tHEAD\n\
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\tHEAD\n\

@@ -3,6 +3,8 @@
 mod app;
 mod audit;
 mod langs;
+mod sync;
+mod template;
 mod git;
 mod lean;
 mod lock;
@@ -33,6 +35,9 @@ const HELP: &str = "rupm — 多語言套件管理器（Lean、C/C++、Cloudflar
   rupm tree                                 依賴樹（rupm.lock 與 lake 的間接依賴）
   rupm doctor                               檢查需要的工具（lake、cmake、conan、npm、rucloud…）有沒有裝
   rupm new lean <名稱> [--toolchain v4.x.0]  用最新的 Lean 正式版建立專案
+  rupm new lean-c <名稱>                    範本：Lean 呼叫 C（FFI），C 函式庫用 rupm 裝（見 rupm.toml）
+  rupm new <語言> <名稱>                    描述檔語言的新專案（veryl new、zig init、go mod init…）
+  rupm sync                                 依 rupm.toml 安裝各語言的依賴（有 rupm.lock 就照 lock 的版本）
   rupm langs                                列出支援的語言（描述檔加的 Veryl、Zig、Verilog、Go、Julia…）
   rupm audit                                用 OSV.dev 檢查依賴的已知漏洞（Cargo.lock、package-lock.json、
                                             requirements.txt、rupm.lock）；有漏洞時結束碼不是 0
@@ -185,6 +190,7 @@ fn run(args: &[String]) -> Result<(), String> {
         "tree" => project::tree(),
         "doctor" => project::doctor(),
         "audit" => audit::audit(),
+        "sync" => crate::sync::sync(&opts),
         "langs" | "languages" => {
             println!("內建：lean、cpp、rust、npm、pip、app");
             println!("描述檔（langs/*.toml，也讀 ~/.rupm/langs/）：");
@@ -196,11 +202,12 @@ fn run(args: &[String]) -> Result<(), String> {
             Ok(())
         }
         "new" => match positional.as_slice() {
+            [kind, name] if template::get(kind).is_some() => template::create(template::get(kind).unwrap(), name, opt("--toolchain", "--toolchain")),
             [eco, name] => match langs::get(&check_eco(eco)?) {
                 Some(l) => langs::new_project(l, name),
                 None => project::new_project(&check_eco(eco)?, name, opt("--toolchain", "--toolchain")),
             },
-            _ => Err("用法：rupm new lean <名稱> [--toolchain v4.x.0]".into()),
+            _ => Err("用法：rupm new lean <名稱> [--toolchain v4.x.0]、rupm new lean-c <名稱>、rupm new <語言> <名稱>".into()),
         },
         "login" => publish::login(opt("--token", "--token")),
         "logout" => publish::logout(),
@@ -222,7 +229,7 @@ fn run(args: &[String]) -> Result<(), String> {
     }
 }
 
-fn check_eco(e: &str) -> Result<String, String> {
+pub(crate) fn check_eco(e: &str) -> Result<String, String> {
     let e = match e {
         "c" | "c++" | "cxx" | "conan" => "cpp",
         "lake" => "lean",
@@ -254,15 +261,15 @@ pub(crate) fn indexed_eco(eco: &str) -> bool {
 // ---------------------------------------------------------------- 套件寫法
 
 #[derive(Debug)]
-struct Spec {
-    eco: String,
-    name: String,
+pub(crate) struct Spec {
+    pub eco: String,
+    pub name: String,
     /// github:owner/repo 的 owner/repo
-    github: Option<String>,
+    pub github: Option<String>,
     /// Cloudflare 應用在 GitHub 上的位置（app:owner/repo/路徑 或網址）
-    app: Option<app::Source>,
-    /// 名稱後面的 @版本（tag、分支、commit 或版本號）
-    version: Option<String>,
+    pub app: Option<app::Source>,
+    /// 名稱後面的 @版本（tag、分支、commit、版本號或版本範圍）
+    pub version: Option<String>,
 }
 
 /// 依目前目錄的檔案判斷是哪一種專案
@@ -422,7 +429,11 @@ fn app_pkg(src: &app::Source) -> Result<Value, String> {
 /// 不在索引裡的 GitHub repo → 跟索引一樣格式的記錄
 fn github_pkg(eco: &str, full: &str) -> Result<Value, String> {
     // 先看索引裡有沒有（用 owner/repo 查）
-    if let Ok(Some(v)) = net::info(eco, full) {
+    if let Ok(Some(mut v)) = net::info(eco, full) {
+        // 明確寫 github: 就用 GitHub 上的原始碼（C/C++ 不走 ConanCenter，改用 CMake FetchContent）
+        if eco == "cpp" && v["install"]["git"].is_string() {
+            v["install"]["conan"] = Value::Null;
+        }
         return Ok(v);
     }
     let repo = net::github_repo(full);
@@ -516,7 +527,7 @@ fn python() -> String {
     env::var("RUPM_PYTHON").unwrap_or_else(|_| "python3".into())
 }
 
-fn cmd_install(spec: &Spec, opts: &app::AppOpts) -> Result<(), String> {
+pub(crate) fn cmd_install(spec: &Spec, opts: &app::AppOpts) -> Result<(), String> {
     let sync = opts.sync;
     match spec.eco.as_str() {
         "app" => app::install(&fetch_pkg(spec)?, opts, spec.version.as_deref(), None),
@@ -524,7 +535,7 @@ fn cmd_install(spec: &Spec, opts: &app::AppOpts) -> Result<(), String> {
         "npm" => tool("npm", &["install", &with_version(&spec.name, spec.version.as_deref(), "@")]),
         "pip" => {
             if sync {
-                tool(&python(), &["-m", "pip", "install", &with_version(&spec.name, spec.version.as_deref(), "==")])?;
+                tool(&python(), &["-m", "pip", "install", &pip_spec(&spec.name, spec.version.as_deref())])?;
             }
             if let Some(t) = read("requirements.txt") {
                 if let Some(t) = requirements_add(&t, &spec.name) {
@@ -541,6 +552,17 @@ fn cmd_install(spec: &Spec, opts: &app::AppOpts) -> Result<(), String> {
             let pkg = if l.kind == "indexed" { Some(fetch_pkg(spec)?) } else { None };
             langs::install(l, &spec.name, pkg.as_ref(), spec.version.as_deref(), sync, None, false)
         }
+    }
+}
+
+/// pip 的版本寫法：1.2 → ==1.2；^1.2、~1.2 → ~=1.2；>=、<、== 原樣
+fn pip_spec(name: &str, v: Option<&str>) -> String {
+    match v {
+        None => name.to_string(),
+        Some(v) if v.starts_with('^') || v.starts_with("~=") => format!("{name}~={}", v.trim_start_matches(['^', '~', '='])),
+        Some(v) if v.starts_with('~') => format!("{name}~={}.0", v.trim_start_matches('~')),
+        Some(v) if v.starts_with(['>', '<', '=', '!']) => format!("{name}{v}"),
+        Some(v) => format!("{name}=={v}"),
     }
 }
 

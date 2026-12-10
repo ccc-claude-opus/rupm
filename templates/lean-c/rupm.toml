@@ -1,0 +1,10 @@
+# 這個專案的依賴（各語言寫在一起）。clone 之後：rupm sync && lake build
+# 版本：* 最新的穩定版、^1.7（1.x 且 >= 1.7）、~1.7（1.7.x）、>=1.7、=1.7.19
+# 實際裝的版本記在 rupm.lock（要 commit）
+
+[cpp]
+# C 函式庫：用 CMake FetchContent 抓下來，由 CMakeLists.txt 編進 libnative.a
+cjson = { github = "DaveGamble/cJSON", version = "^1.7" }
+
+# [lean]
+# batteries = "*"

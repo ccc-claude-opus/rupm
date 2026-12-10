@@ -101,6 +101,8 @@ fn route(path: &str) -> (&'static str, String) {
         "/api/pkg/verilog/uart" => ok(serde_json::json!({"eco":"verilog","name":"uart","repo":"x/uart","install":{"git": format!("file://{}", hdl_repo("uart").display())}})),
         "/api/pkg/zig/zl" => ok(serde_json::json!({"eco":"zig","name":"zl","repo":"x/zl","install":{"git": format!("file://{}", hdl_repo("uart").display())}})),
         "/api/pkg/toy/vlib" => ok(serde_json::json!({"eco":"toy","name":"vlib","repo":"x/vlib","install":{"git": format!("file://{}", hdl_repo("vlib").display())}})),
+        "/api/pkg/cpp/syncc" => ok(serde_json::json!({"eco":"cpp","name":"syncc","repo":"x/syncc","install":{"conan":null,"git": format!("file://{}", hdl_repo("sync").display()),"tag":"main","cmake":true}})),
+        "/api/pkg/lean/synl" => ok(serde_json::json!({"eco":"lean","name":"synl","repo":"x/synl","reservoir":false,"install":{"lake":"synl","git": format!("file://{}", hdl_repo("sync").display()),"rev":"main"}})),
         "/api/pkg/lean/foo" => ok(serde_json::json!({"eco":"lean","name":"foo","repo":"x/foo","reservoir":false,
             "install":{"lake":"foo","git": format!("file://{}", tagged_repo().display()),"rev":"main"}})),
         "/api/pkg/cpp/bar" => ok(serde_json::json!({"eco":"cpp","name":"bar","repo":"x/bar","conan":false,
@@ -662,4 +664,47 @@ fn descriptor_languages() {
     assert!(fs::read_to_string(d.join("toy.toml")).unwrap().starts_with("[deps]\nvlib = \""), "{out}");
     let (_, out) = rupm_env(&d, &reg, &["langs"], &env);
     assert!(out.contains("toy") && out.contains("veryl"), "{out}");
+}
+
+#[test]
+fn rupm_toml_sync() {
+    // 有 v1.2.0、v1.2.5、v1.9.0、v2.0.0 的 repo（同時是 Lean 與 CMake 套件）
+    let r = hdl_repo("sync");
+    let _ = fs::remove_dir_all(&r);
+    fs::create_dir_all(&r).unwrap();
+    let git = |args: &[&str]| assert!(Command::new("git").args(args).current_dir(&r).output().unwrap().status.success(), "git {args:?}");
+    fs::write(r.join("lakefile.toml"), "name = \"synl\"\n").unwrap();
+    fs::write(r.join("CMakeLists.txt"), "project(syncc)\n").unwrap();
+    git(&["init", "-q", "-b", "main"]);
+    for v in ["v1.2.0", "v1.2.5", "v1.9.0", "v2.0.0"] {
+        fs::write(r.join("VERSION"), v).unwrap();
+        git(&["add", "-A"]);
+        git(&["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", v]);
+        git(&["tag", v]);
+    }
+    let reg = fake_registry();
+    let d = tmpdir("sync");
+    let env = [("RUPM_NO_TELEMETRY", "1")];
+    fs::write(d.join("lakefile.toml"), "name = \"app\"\n").unwrap();
+    fs::write(d.join("CMakeLists.txt"), "# project() 之後會加上 include\ncmake_minimum_required(VERSION 3.16)\nproject(app C)\n").unwrap();
+    fs::write(d.join("rupm.toml"), "[cpp]\nsyncc = \"^1.2\"\n\n[lean]\nsynl = \"~1.2\"\n").unwrap();
+    let (ok, out) = rupm_env(&d, &reg, &["sync", "--no-sync"], &env);
+    assert!(ok && out.contains("新裝 2 個"), "{out}");
+    let deps = fs::read_to_string(d.join("cmake/rupm-deps.cmake")).unwrap();
+    assert!(deps.contains("# v1.9.0\n)"), "^1.2 → v1.9.0：{deps}");
+    let lake = fs::read_to_string(d.join("lakefile.toml")).unwrap();
+    assert!(lake.contains("rev = \"v1.2.5\""), "~1.2 → v1.2.5：{lake}");
+    let cm = fs::read_to_string(d.join("CMakeLists.txt")).unwrap();
+    assert!(cm.contains("project(app C)\ninclude(cmake/rupm-deps.cmake)"), "{cm}");
+    // 再跑一次：都裝好了
+    let (ok, out) = rupm_env(&d, &reg, &["sync", "--no-sync"], &env);
+    assert!(ok && out.contains("新裝 0 個"), "{out}");
+    // 產生的檔案不見了（例如沒有 commit）：照 rupm.lock 補回同一個版本
+    fs::remove_file(d.join("cmake/rupm-deps.cmake")).unwrap();
+    let (ok, out) = rupm_env(&d, &reg, &["sync", "--no-sync"], &env);
+    assert!(ok && fs::read_to_string(d.join("cmake/rupm-deps.cmake")).unwrap().contains("# v1.9.0"), "{out}");
+    // 不認得的語言
+    fs::write(d.join("rupm.toml"), "[cobol]\nx = \"1\"\n").unwrap();
+    let (ok, out) = rupm_env(&d, &reg, &["sync"], &env);
+    assert!(!ok && out.contains("不支援的語言"), "{out}");
 }

@@ -1,5 +1,7 @@
 # rupm — 多語言套件管理器與搜尋網站
 
+[English](README.en.md) | 繁體中文
+
 rupm 替兩種**沒有好用中央套件管理**的語言，以及 **Cloudflare Workers / [rucloud](https://github.com/ccc-claude-opus/rucloud) 應用**整理索引，並對已經有完整套件管理器的語言直接轉接：
 
 | 語言 | 索引來源 | `rupm install` 做什麼 |
@@ -105,6 +107,27 @@ cd myproj && rupm install lean:batteries # → batteries @ v4.x（跟 lean-toolc
 ```
 
 網站的 Lean 套件頁也列出各版本用的 toolchain（`GET /api/lean/versions/<名稱>`）。
+
+### 跨語言專案：rupm.toml 與 rupm sync
+
+一份 `rupm.toml` 宣告各語言的依賴，`rupm sync` 一次裝好（格式見 [doc/rupm-toml.md](doc/rupm-toml.md)）：
+
+```toml
+[lean]
+batteries = "*"
+
+[cpp]
+cjson = { github = "DaveGamble/cJSON", version = "^1.7" }
+
+[npm]
+hono = "^4"
+```
+
+```bash
+rupm sync                                        # 先照 rupm.lock 補齊，再裝 rupm.toml 裡還沒裝的
+rupm new lean-c hello-ffi                        # 範本：Lean 呼叫 C（FFI），C 函式庫由 rupm 取得
+cd hello-ffi && rupm sync && lake build && .lake/build/bin/hello-ffi
+```
 
 ### Veryl、Zig、Verilog、Go、Julia（語言描述檔）
 
