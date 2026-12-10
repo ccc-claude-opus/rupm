@@ -28,6 +28,7 @@ label = "Veryl"              # 顯示名稱
 aliases = ["vl"]             # 其他寫法
 kind = "indexed"             # indexed 或 adapter
 category = "hardware"        # 網站語言目錄的類別：proof、systems、web、general、functional、science、hardware
+area = "hw"                  # 領域（2.0）：lib 軟體套件（預設）、app 應用、hw 硬體專案、ai AI 模型
 manifest = "Veryl.toml"      # 依賴寫在哪個檔案；目前目錄有這個檔案就當成這種專案（可以寫 *.csproj：任何副檔名相符的檔案）
 tool = "veryl"               # 用到的工具（rupm langs 會列出）
 languages = ["Veryl"]        # GitHub 的 repo 語言（收錄時，沒有 markers 的檔案也可以靠這個認）

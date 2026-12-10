@@ -7,6 +7,7 @@ curl -fsSL https://rupm.rucloud.cc/install.sh | sh   # 預先編好的執行檔�
 cargo install rupm                                     # 或用 cargo 編譯
 rupm search json                 # 搜尋所有語言
 rupm search ai --in name         # 只搜名稱（--in desc 只搜說明）；網站在搜尋框左邊選範圍
+rupm search blog --area app      # 搜應用；--area hw 硬體專案、ai AI 模型、all 全部；網站在最上面的領域選單切換
 rupm install lean:batteries      # 安裝到目前的專案（自動判斷 lakefile、CMakeLists.txt、package.json…）
 rupm list                        # 目前專案用到的套件
 rupm doctor                      # 檢查需要的工具（lake、cmake、conan、npm…）有沒有裝

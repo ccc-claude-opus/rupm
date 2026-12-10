@@ -12,6 +12,7 @@ export const LANGS = [
     "manifest": "*.csproj",
     "tool": "dotnet",
     "category": "general",
+    "area": "lib",
     "source": "NuGet",
     "languages": [],
     "markers": [
@@ -61,6 +62,7 @@ export const LANGS = [
     "manifest": "pubspec.yaml",
     "tool": "dart",
     "category": "general",
+    "area": "lib",
     "source": "pub.dev",
     "languages": [],
     "markers": [
@@ -103,6 +105,7 @@ export const LANGS = [
     "manifest": "deno.json",
     "tool": "deno",
     "category": "web",
+    "area": "lib",
     "source": "JSR",
     "languages": [],
     "markers": [
@@ -146,6 +149,7 @@ export const LANGS = [
     "manifest": "gleam.toml",
     "tool": "gleam",
     "category": "functional",
+    "area": "lib",
     "source": "Hex",
     "languages": [],
     "markers": [
@@ -191,6 +195,7 @@ export const LANGS = [
     "manifest": "go.mod",
     "tool": "go",
     "category": "systems",
+    "area": "lib",
     "source": "GitHub（language:Go）",
     "languages": [],
     "markers": [
@@ -224,6 +229,7 @@ export const LANGS = [
     "manifest": "Project.toml",
     "tool": "julia",
     "category": "science",
+    "area": "lib",
     "source": "GitHub（language:Julia）",
     "languages": [],
     "markers": [
@@ -265,6 +271,7 @@ export const LANGS = [
     "manifest": "composer.json",
     "tool": "composer",
     "category": "web",
+    "area": "lib",
     "source": "Packagist",
     "languages": [],
     "markers": [
@@ -309,6 +316,7 @@ export const LANGS = [
     "manifest": "DESCRIPTION",
     "tool": "Rscript",
     "category": "science",
+    "area": "lib",
     "source": "CRAN / R-universe",
     "languages": [],
     "markers": [
@@ -351,6 +359,7 @@ export const LANGS = [
     "manifest": "Gemfile",
     "tool": "bundle",
     "category": "web",
+    "area": "lib",
     "source": "RubyGems",
     "languages": [],
     "markers": [
@@ -400,6 +409,7 @@ export const LANGS = [
     "manifest": "ip/rupm.f",
     "tool": "",
     "category": "hardware",
+    "area": "hw",
     "source": "rupm 索引（GitHub）",
     "languages": [
       "Verilog",
@@ -436,6 +446,7 @@ export const LANGS = [
     "manifest": "Veryl.toml",
     "tool": "veryl",
     "category": "hardware",
+    "area": "hw",
     "source": "rupm 索引（GitHub）",
     "languages": [
       "Veryl"
@@ -468,6 +479,7 @@ export const LANGS = [
     "manifest": "build.zig.zon",
     "tool": "zig",
     "category": "systems",
+    "area": "lib",
     "source": "rupm 索引（GitHub）",
     "languages": [
       "Zig"

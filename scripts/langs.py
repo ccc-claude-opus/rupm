@@ -27,6 +27,8 @@ def load():
             "manifest": manifest,
             "tool": d.get("tool", ""),
             "category": d.get("category", ""),
+            # 領域：lib 軟體套件、app 應用、hw 硬體專案、ai AI 模型（沒寫等於 lib）
+            "area": d.get("area", "lib"),
             "source": d.get("source", "rupm 索引（GitHub）" if d["kind"] == "indexed" else ""),
             "languages": d.get("languages", []),
             # 收錄時用來確認語言的檔案（預設是 manifest）

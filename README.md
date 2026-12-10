@@ -2,6 +2,8 @@
 
 [English](README.en.md) | 繁體中文
 
+> **2.0 起分成四大領域**：軟體套件（`lib`）、應用（`app`）、硬體專案（`hw`）、AI 模型（`ai`）。網站最上面用選單切換；CLI 用 `rupm search … --area app`。各領域的進度見 [路線圖](doc/roadmap.md#2x-規劃四大類)。
+
 rupm 替兩種**沒有好用中央套件管理**的語言，以及 **Cloudflare Workers / [rucloud](https://github.com/ccc-claude-opus/rucloud) 應用**整理索引，並對已經有完整套件管理器的語言直接轉接：
 
 | 語言 | 索引來源 | `rupm install` 做什麼 |
@@ -64,6 +66,7 @@ cargo install rupm                                     # 或用 cargo 從原始�
 ```bash
 rupm search json                 # 搜全部語言
 rupm search ai --in name         # 只搜名稱（--in desc 只搜說明）
+rupm search blog --area app      # 搜應用（hw 硬體專案、ai AI 模型、all 全部領域；預設 lib 軟體套件）
 rupm search math -e lean         # 只搜 Lean
 rupm info lean:mathlib           # 詳細資料與手動安裝的寫法
 rupm install mathlib             # 在 Lean 專案裡（看得到 lakefile）不用寫 lean:
@@ -154,7 +157,7 @@ rupm install r:jsonlite                          # install.packages（R-universe
 ### Cloudflare 應用（Cloudflare Workers / rucloud）
 
 ```bash
-rupm search blog -e app                          # 搜尋應用
+rupm search blog --area app                      # 搜尋應用
 rupm info app:friendbook                         # 用到哪些綁定（D1、KV…）、在哪個資料夾
 rupm install app:friendbook                      # 下載到 ./friendbook，再 rucloud deploy
 rupm install https://github.com/ccc-claude-opus/rucloud/tree/main/apps/map   # 不在索引裡也行
@@ -226,8 +229,8 @@ rupm logout
 
 | 路徑 | 說明 |
 |---|---|
-| `GET /api/ecosystems` | 支援的語言 |
-| `GET /api/search?q=&eco=all\|lean\|cpp\|rust\|npm\|pip\|app&limit=20&in=all\|name\|desc` | 搜尋，每個語言一組結果；`in` 是範圍：`all` 名稱與說明（預設）、`name` 只搜名稱（套件名稱、repo 名稱）、`desc` 只搜說明（說明、topics）；PyPI 沒有搜尋 API，只查完全同名的套件 |
+| `GET /api/ecosystems?area=` | 支援的語言，每個都帶 `area`（領域）；`area=lib\|app\|hw\|ai` 只列一個領域 |
+| `GET /api/search?q=&eco=all\|lean\|cpp\|rust\|npm\|pip\|app&limit=20&in=all\|name\|desc&area=lib\|app\|hw\|ai\|all` | 搜尋，每個語言一組結果；`eco=all` 只搜 `area` 指定的領域（沒寫等於 `all`，跟 1.x 一樣）；`in` 是範圍：`all` 名稱與說明（預設）、`name` 只搜名稱（套件名稱、repo 名稱）、`desc` 只搜說明（說明、topics）；PyPI 沒有搜尋 API，只查完全同名的套件 |
 | `GET /api/top?eco=lean\|cpp\|app` | rupm 索引的全部套件（依星數） |
 | `POST /api/publish` | 收錄：body `{eco, repo, path?, branch?, name? \| github: true}`，`Authorization: Bearer <GitHub token>`；名稱重複回 409（帶 `suggestion`） |
 | `DELETE /api/publish/<eco>/<name>` | 移除自己收錄的套件（收錄者或對 repo 有 push 權限的人） |

@@ -21,11 +21,12 @@ use std::{env, fs};
 
 const ECOS: [&str; 6] = ["lean", "cpp", "rust", "npm", "pip", "app"];
 
-const HELP: &str = "rupm — 多語言套件管理器（Lean、C/C++、Cloudflare 應用、Veryl、Zig、Verilog；Rust、npm、pip、Go、Julia 轉接各自的工具）
+const HELP: &str = "rupm — 軟體套件、應用、硬體專案與 AI 模型的管理器（Lean、C/C++、Zig；Cloudflare 應用；Verilog、Veryl；Rust、npm、pip、Go、Ruby 等轉接各自的工具）
 
 用法：
-  rupm search <關鍵字> [-e 語言] [-n 筆數] [--in name|desc]
-                                            搜尋套件（預設搜全部語言，每種 10 筆；--in name 只搜名稱、desc 只搜說明）
+  rupm search <關鍵字> [-e 語言] [-n 筆數] [--in name|desc] [--area app|hw|ai|all]
+                                            搜尋（預設搜軟體套件的全部語言，每種 10 筆；--in name 只搜名稱、desc 只搜說明；
+                                            --area app 應用、hw 硬體專案、ai AI 模型、all 全部領域）
   rupm info <套件>                          套件的詳細資料與安裝方式
   rupm install <套件>[@版本]... [--no-sync] 安裝（寫進專案的 manifest 與 rupm.lock，再呼叫 lake / conan / cargo / npm / pip）
   rupm install                              照 rupm.lock 安裝（clone 專案後用這個，版本跟 lock 一樣）
@@ -58,7 +59,7 @@ Lean 版本相容：專案有 lean-toolchain 時，只裝 toolchain 相同的版
   rupm unpublish <語言:名稱>                 移除自己收錄的套件
 
 Cloudflare 應用（Cloudflare Workers / rucloud）：
-  rupm search blog -e app                   搜尋應用
+  rupm search blog --area app               搜尋應用（-e app 只搜 Cloudflare 應用）
   rupm install veryl:<套件>                 加到 Veryl.toml 的 [dependencies]，再 veryl update
   rupm install zig:<套件>                   zig fetch --save（寫進 build.zig.zon）
   rupm install verilog:<IP>                 下載到 ip/<名稱>，HDL 檔案列進 ip/rupm.f（模擬、合成用 -f ip/rupm.f）
@@ -119,7 +120,7 @@ fn run(args: &[String]) -> Result<(), String> {
         for a in rest {
             if skip {
                 skip = false;
-            } else if matches!(a.as_str(), "-e" | "--eco" | "-n" | "--limit" | "--to" | "--app" | "--admin" | "--name" | "--path" | "--branch" | "--repo" | "--token" | "--toolchain" | "--in") {
+            } else if matches!(a.as_str(), "-e" | "--eco" | "-n" | "--limit" | "--to" | "--app" | "--admin" | "--name" | "--path" | "--branch" | "--repo" | "--token" | "--toolchain" | "--in" | "--area") {
                 skip = true;
             } else if !a.starts_with("--") {
                 v.push(a);
@@ -155,11 +156,25 @@ fn run(args: &[String]) -> Result<(), String> {
             if !matches!(scope.as_str(), "all" | "name" | "desc") {
                 return Err(format!("--in 只能是 all（名稱與說明）、name（只搜名稱）或 desc（只搜說明），收到 {scope}"));
             }
+            let area = opt("--area", "--area").unwrap_or_else(|| "lib".into());
+            if area != "all" && !AREAS.iter().any(|(a, _)| *a == area) {
+                return Err(format!("--area 只能是 all、lib（軟體套件）、app（應用）、hw（硬體專案）或 ai（AI 模型），收到 {area}"));
+            }
             let ecos: Vec<String> = match opt("-e", "--eco") {
                 Some(e) if e != "all" => vec![check_eco(&e)?],
-                // 全部：內建的加上索引裡的描述檔語言（轉接的 Go、Julia 用 -e 指定，避免每次都用到 GitHub 搜尋的額度）
-                _ => all_ecos().into_iter().filter(|e| ECOS.contains(e) || indexed_eco(e)).map(String::from).collect(),
+                // 全部：一個領域（--area，預設 lib）裡內建的加上索引裡的描述檔語言
+                // （轉接的 Go、Julia 用 -e 指定，避免每次都用到 GitHub 搜尋的額度）
+                _ => all_ecos()
+                    .into_iter()
+                    .filter(|e| ECOS.contains(e) || indexed_eco(e))
+                    .filter(|e| area == "all" || eco_area(e) == area)
+                    .map(String::from)
+                    .collect(),
             };
+            if ecos.is_empty() {
+                println!("這個領域還沒有可以搜尋的來源（AI 模型在 2.2 加入）");
+                return Ok(());
+            }
             cmd_search(&q, &ecos, limit, &scope)
         }
         "info" | "show" => {
@@ -197,13 +212,25 @@ fn run(args: &[String]) -> Result<(), String> {
         "audit" => audit::audit(),
         "sync" => crate::sync::sync(&opts),
         "langs" | "languages" => {
-            println!("內建：lean、cpp、rust、npm、pip、app");
-            println!("描述檔（langs/*.toml，也讀 ~/.rupm/langs/）：");
-            for l in langs::all() {
-                let kind = if l.kind == "indexed" { "rupm 索引" } else { "轉接" };
-                let alias = if l.aliases.is_empty() { String::new() } else { format!("（別名 {}）", l.aliases.join("、")) };
-                let cat = l.category.as_deref().unwrap_or("-");
-                println!("  {:<8} {:<24} {cat:<10} {kind:<8} {:<16} {}{alias}", l.id, l.label, l.manifest, l.tool.as_deref().unwrap_or("-"));
+            // 依領域分組：內建的語言在前，描述檔（langs/*.toml，也讀 ~/.rupm/langs/）在後
+            let all = langs::all();
+            for (area, label) in AREAS {
+                println!("\x1b[1m{label}\x1b[0m（{area}）");
+                let builtin: Vec<&str> = ECOS.iter().copied().filter(|e| eco_area(e) == area).collect();
+                if !builtin.is_empty() {
+                    println!("  內建：{}", builtin.join("、"));
+                }
+                let mut n = builtin.len();
+                for l in all.iter().filter(|l| l.area() == area) {
+                    n += 1;
+                    let kind = if l.kind == "indexed" { "rupm 索引" } else { "轉接" };
+                    let alias = if l.aliases.is_empty() { String::new() } else { format!("（別名 {}）", l.aliases.join("、")) };
+                    let cat = l.category.as_deref().unwrap_or("-");
+                    println!("  {:<8} {:<24} {cat:<10} {kind:<8} {:<16} {}{alias}", l.id, l.label, l.manifest, l.tool.as_deref().unwrap_or("-"));
+                }
+                if n == 0 {
+                    println!("  （即將推出）");
+                }
             }
             Ok(())
         }
@@ -255,6 +282,22 @@ pub(crate) fn check_eco(e: &str) -> Result<String, String> {
 }
 
 /// 所有語言：內建的加上描述檔（langs/*.toml）的
+/// 領域（2.0）：lib 軟體套件、app 應用、hw 硬體專案、ai AI 模型
+pub(crate) const AREAS: [(&str, &str); 4] = [("lib", "軟體套件"), ("app", "應用"), ("hw", "硬體專案"), ("ai", "AI 模型")];
+
+/// 語言屬於哪個領域
+pub(crate) fn eco_area(eco: &str) -> &'static str {
+    match eco {
+        "app" => "app",
+        e => match langs::get(e).map(|l| l.area().to_string()).as_deref() {
+            Some("app") => "app",
+            Some("hw") => "hw",
+            Some("ai") => "ai",
+            _ => "lib",
+        },
+    }
+}
+
 pub(crate) fn all_ecos() -> Vec<&'static str> {
     ECOS.iter().copied().chain(langs::ids()).collect()
 }

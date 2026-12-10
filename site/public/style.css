@@ -518,3 +518,13 @@ img, video, iframe { max-width: 100%; height: auto; }
   .langs-table td[data-label]::before { content: attr(data-label); color: var(--muted); }
   .code-block pre { font-size: 12px; }
 }
+
+/* ---------- 領域（2.0） ---------- */
+.eco-buttons { display: contents; }
+.area-select { flex: 0 0 auto; min-height: 34px; padding: 5px 10px; font: inherit; font-weight: 700; color: var(--primary); background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; cursor: pointer; }
+.more-langs[hidden] { display: none; }
+.langs-category { margin: 18px 0 6px; font-size: 1rem; color: var(--muted); }
+.section-title .result-count { margin-left: 6px; font-weight: 400; }
+@media (max-width: 639px) {
+  .area-select { flex: 1 1 100%; }
+}

@@ -4,6 +4,7 @@ label = "Verilog / SystemVerilog"
 aliases = ["sv", "systemverilog", "v", "hdl"]
 kind = "indexed"
 category = "hardware"
+area = "hw"
 manifest = "ip/rupm.f"
 languages = ["Verilog", "SystemVerilog"]
 markers = []                         # 收錄時看 repo 的語言（Verilog / SystemVerilog）；名稱用資料夾或 repo 名稱

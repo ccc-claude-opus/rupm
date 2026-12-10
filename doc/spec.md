@@ -1,4 +1,6 @@
-# rupm 1.x 格式規格與相容性承諾
+# rupm 格式規格與相容性承諾（1.0 起）
+
+> 2.0 只**新增**欄位與參數（`area`），`rupm.toml`、`rupm.lock`（`version = 1`）與 `/api/v1` 都跟 1.x 相容；1.x 的 CLI 可以繼續使用。
 
 這份文件定義 rupm 1.x 期間固定的格式：`rupm.toml`、`rupm.lock`、語言描述檔（`langs/*.toml`）與網站 API（`/api/v1`）。
 
@@ -89,8 +91,8 @@ commit = "0123…"                 # rev 當時的 commit（40 字元 SHA）
 
 | 方法與路徑 | 說明 |
 |---|---|
-| `GET /api/v1/ecosystems` | 支援的語言：`[{id, label, indexed, …}]` |
-| `GET /api/v1/search?q=&eco=&limit=&in=` | 搜尋；`eco=all` 回每個語言一組結果；`in`（1.3 起）是範圍：`all`、`name`、`desc`，沒寫等於 `all` |
+| `GET /api/v1/ecosystems?area=` | 支援的語言：`[{id, label, indexed, area, …}]`；`area`（2.0 起）是領域：`lib` 軟體套件、`app` 應用、`hw` 硬體專案、`ai` AI 模型；帶 `?area=` 只列一個領域 |
+| `GET /api/v1/search?q=&eco=&limit=&in=&area=` | 搜尋；`eco=all` 回每個語言一組結果；`in`（1.3 起）是範圍：`all`、`name`、`desc`，沒寫等於 `all`；`area`（2.0 起）限定 `eco=all` 搜哪個領域：`lib`、`app`、`hw`、`ai`、`all`，沒寫等於 `all`（跟 1.x 一樣） |
 | `GET /api/v1/top?eco=` | 索引的全部套件（依星數） |
 | `GET /api/v1/pkg/<eco>/<name>` | 單一套件；`install` 物件給 CLI 用（`git`、`rev`／`tag`、`lake`、`conan`、`cmake`、`path`…） |
 | `GET /api/v1/lean/versions/<name>` | Lean 套件各版本的 `lean-toolchain` |

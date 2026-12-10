@@ -35,6 +35,9 @@ pub struct Lang {
     /// 網站的語言目錄用的類別：proof、systems、web、general、functional、science、hardware
     #[serde(default)]
     pub category: Option<String>,
+    /// 領域：lib 軟體套件（預設）、app 應用、hw 硬體專案、ai AI 模型
+    #[serde(default)]
+    pub area: Option<String>,
     /// 從套件的 manifest 讀出它自己的名稱（依賴要用這個名稱）
     #[serde(default)]
     pub name: Option<NamePattern>,
@@ -164,6 +167,11 @@ pub fn detect(dir: &Path) -> Vec<&'static str> {
 }
 
 impl Lang {
+    /// 領域，沒寫等於 lib
+    pub fn area(&self) -> &str {
+        self.area.as_deref().unwrap_or("lib")
+    }
+
     /// dir 裡的 manifest 檔案；manifest 可以寫成 *.csproj（找第一個副檔名相符的檔案，依檔名排序）
     pub fn manifest_file(&self, dir: &Path) -> Option<std::path::PathBuf> {
         if self.manifest.is_empty() {
@@ -646,7 +654,12 @@ mod tests {
         assert_eq!(get("flutter").unwrap().id, "dart");
         for l in all() {
             assert!(l.category.is_some(), "{} 沒有 category", l.id);
+            assert!(["lib", "app", "hw", "ai"].contains(&l.area()), "{} 的 area 不對", l.id);
         }
+        // 2.0：硬體描述語言在 hw；沒寫 area 的等於 lib
+        assert_eq!(get("verilog").unwrap().area(), "hw");
+        assert_eq!(get("veryl").unwrap().area(), "hw");
+        assert_eq!(get("zig").unwrap().area(), "lib");
     }
 
     #[test]

@@ -2,6 +2,8 @@
 
 English | [繁體中文](README.md)
 
+> **Since 2.0, rupm is organized into four areas**: libraries (`lib`), apps (`app`), hardware (`hw`) and AI models (`ai`). Switch between them with the menu at the top of the site; on the command line use `rupm search … --area app`. See the [roadmap](doc/roadmap.md) for each area's progress.
+
 rupm maintains indexes for two languages that lack a usable central package manager, as well as Cloudflare Workers / [rucloud](https://github.com/ccc-claude-opus/rucloud) applications. For languages that already have complete package managers, it delegates directly to them:
 
 | Language | Index Source | What `rupm install` Does |
@@ -64,6 +66,7 @@ cargo install rupm                                     # Or build from source wi
 ```bash
 rupm search json                 # Search all languages
 rupm search ai --in name         # name only (--in desc: description only)
+rupm search blog --area app      # search apps (hw: hardware, ai: AI models, all: every area; default lib: libraries)
 rupm search math -e lean         # Search only Lean
 rupm info lean:mathlib           # Show details and manual installation instructions
 rupm install mathlib             # In a Lean project (where a lakefile is visible), lean: is optional
@@ -154,7 +157,7 @@ rupm install r:jsonlite                          # install.packages (R-universe 
 ### Cloudflare Applications (Cloudflare Workers / rucloud)
 
 ```bash
-rupm search blog -e app                          # Search for applications
+rupm search blog --area app                      # Search for applications
 rupm info app:friendbook                         # Show the bindings used (D1, KV, etc.) and their directories
 rupm install app:friendbook                      # Download to ./friendbook, then run rucloud deploy
 rupm install https://github.com/ccc-claude-opus/rucloud/tree/main/apps/map   # Works even when the application is not in the index
@@ -226,8 +229,8 @@ rupm logout
 
 | Path | Description |
 |---|---|
-| `GET /api/ecosystems` | Supported languages |
-| `GET /api/search?q=&eco=all\|lean\|cpp\|rust\|npm\|pip\|app&limit=20&in=all\|name\|desc` | Search results grouped by language; `in` limits where to match: `all` name and description (default), `name` name only (package and repo name), `desc` description and topics only; PyPI has no search API, so only exact-name matches are queried |
+| `GET /api/ecosystems?area=` | Supported languages, each with its `area`; `area=lib\|app\|hw\|ai` lists one area only |
+| `GET /api/search?q=&eco=all\|lean\|cpp\|rust\|npm\|pip\|app&limit=20&in=all\|name\|desc&area=lib\|app\|hw\|ai\|all` | Search results grouped by language; `eco=all` searches only the given `area` (default `all`, as in 1.x); `in` limits where to match: `all` name and description (default), `name` name only (package and repo name), `desc` description and topics only; PyPI has no search API, so only exact-name matches are queried |
 | `GET /api/top?eco=lean\|cpp\|app` | All packages in the rupm index, ordered by star count |
 | `POST /api/publish` | Publish a package: body `{eco, repo, path?, branch?, name? \| github: true}`, `Authorization: Bearer <GitHub token>`; duplicate names return 409 with a `suggestion` |
 | `DELETE /api/publish/<eco>/<name>` | Remove a package you published (the publisher or anyone with push access to the repository) |

@@ -36,10 +36,13 @@
       </form>
     </div>
     <nav class="container tabs" id="ecosystem-tabs" aria-label="套件語言">
-      <button type="button" data-eco="all" aria-pressed="true">全部</button>
-      <button type="button" data-eco="lean" aria-pressed="false">Lean</button>
-      <button type="button" data-eco="cpp" aria-pressed="false">C/C++</button>
-      <button type="button" data-eco="app" aria-pressed="false">Cloudflare 應用</button>
+      <select id="area-select" class="area-select" aria-label="領域">
+        <option value="lib">軟體套件</option>
+        <option value="app">應用</option>
+        <option value="hw">硬體專案</option>
+        <option value="ai">AI 模型</option>
+      </select>
+      <span class="eco-buttons" id="eco-buttons"><button type="button" data-eco="all" aria-pressed="true">全部</button></span>
       <select id="more-langs" class="more-langs" aria-label="更多語言"><option value="">更多語言…</option></select>
       <a class="langs-link" href="#langs">語言目錄</a>
     </nav>

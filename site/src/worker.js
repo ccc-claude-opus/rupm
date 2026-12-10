@@ -25,15 +25,17 @@ import * as builds from './builds.js';
 import { LANGS, LANG } from './langs.js';
 import { searchAdapter } from './adapter.js';
 
+// 領域（2.0）：lib 軟體套件、app 應用、hw 硬體專案、ai AI 模型
+export const AREAS = ['lib', 'app', 'hw', 'ai'];
 const ECOSYSTEMS = [
-  { id: 'lean', label: 'Lean', tool: 'lake', manifest: 'lakefile.toml', source: 'rupm 索引（Reservoir + GitHub）', indexed: true, category: 'proof' },
-  { id: 'cpp', label: 'C/C++', tool: 'conan / CMake', manifest: 'conanfile.txt', source: 'rupm 索引（GitHub + ConanCenter）', indexed: true, category: 'systems' },
-  { id: 'rust', label: 'Rust', tool: 'cargo', manifest: 'Cargo.toml', source: 'crates.io', category: 'systems' },
-  { id: 'npm', label: 'npm', tool: 'npm', manifest: 'package.json', source: 'registry.npmjs.org', category: 'web' },
-  { id: 'pip', label: 'Python', tool: 'pip', manifest: 'requirements.txt', source: 'pypi.org', category: 'general' },
-  { id: 'app', label: 'Cloudflare 應用', tool: 'rucloud / wrangler', manifest: 'wrangler.jsonc', source: 'rupm 索引（GitHub，含子資料夾）', indexed: true, category: 'web' },
+  { id: 'lean', label: 'Lean', tool: 'lake', manifest: 'lakefile.toml', source: 'rupm 索引（Reservoir + GitHub）', indexed: true, category: 'proof', area: 'lib' },
+  { id: 'cpp', label: 'C/C++', tool: 'conan / CMake', manifest: 'conanfile.txt', source: 'rupm 索引（GitHub + ConanCenter）', indexed: true, category: 'systems', area: 'lib' },
+  { id: 'rust', label: 'Rust', tool: 'cargo', manifest: 'Cargo.toml', source: 'crates.io', category: 'systems', area: 'lib' },
+  { id: 'npm', label: 'npm', tool: 'npm', manifest: 'package.json', source: 'registry.npmjs.org', category: 'web', area: 'lib' },
+  { id: 'pip', label: 'Python', tool: 'pip', manifest: 'requirements.txt', source: 'pypi.org', category: 'general', area: 'lib' },
+  { id: 'app', label: 'Cloudflare', tool: 'rucloud / wrangler', manifest: 'wrangler.jsonc', source: 'rupm 索引（GitHub，含子資料夾）', indexed: true, category: 'web', area: 'app' },
   // 語言描述檔（langs/*.toml → scripts/langs.py → src/langs.js）
-  ...LANGS.map((l) => ({ id: l.id, label: l.label, tool: l.tool, manifest: l.manifest, source: l.source, indexed: l.kind === 'indexed', category: l.category || 'general' })),
+  ...LANGS.map((l) => ({ id: l.id, label: l.label, tool: l.tool, manifest: l.manifest, source: l.source, indexed: l.kind === 'indexed', category: l.category || 'general', area: l.area || 'lib' })),
 ];
 const INDEXED = ECOSYSTEMS.filter((e) => e.indexed).map((e) => e.id);
 const UA = 'rupm (https://rupm.rucloud.cc)';
@@ -67,7 +69,11 @@ export default {
     }
     if (!path.startsWith('/api/')) return env.ASSETS.fetch(request);
     try {
-      if (path === '/api/ecosystems') return json(ECOSYSTEMS);
+      if (path === '/api/ecosystems') {
+        const area = url.searchParams.get('area');
+        if (area && !AREAS.includes(area)) return json({ error: `area 只能是 ${AREAS.join('、')}` }, 400);
+        return json(area ? ECOSYSTEMS.filter((e) => e.area === area) : ECOSYSTEMS);
+      }
       await ensureData(env);
       if (path === '/api/publish' && request.method === 'POST') return json(await publish(request, env, UA));
       const del = path.match(/^\/api\/publish\/([a-z]+)\/(.+)$/);
@@ -100,11 +106,16 @@ export default {
         if (!q) return json({ error: '缺少 q' }, 400);
         const scope = url.searchParams.get('in') || 'all';
         if (!trust.SCOPES.includes(scope)) return json({ error: `in 只能是 ${trust.SCOPES.join('、')}` }, 400);
-        // 全部：不含轉接 GitHub 搜尋的語言（Go、Julia），避免每次都用到 GitHub 搜尋的額度；要搜它們請指定 eco
-        const ecos = eco === 'all' ? ECOSYSTEMS.filter((e) => !(LANG[e.id] && LANG[e.id].search)).map((e) => e.id) : [eco];
+        // 全部：只搜 area 指定的領域（沒寫等於 all，跟 1.x 一樣搜全部領域；網站一律帶 area），
+        // 而且不含轉接 GitHub 搜尋的語言（Go、Julia…），避免每次都用到 GitHub 搜尋的額度；要搜它們請指定 eco
+        const area = url.searchParams.get('area') || 'all';
+        if (area !== 'all' && !AREAS.includes(area)) return json({ error: `area 只能是 all、${AREAS.join('、')}` }, 400);
+        const ecos = eco === 'all'
+          ? ECOSYSTEMS.filter((e) => (area === 'all' || e.area === area) && !(LANG[e.id] && LANG[e.id].search)).map((e) => e.id)
+          : [eco];
         if (ecos.some((e) => !ECOSYSTEMS.find((x) => x.id === e))) return json({ error: `不支援的 eco：${eco}` }, 400);
         const parts = await Promise.all(ecos.map((e) => search(env, e, q, limit, scope).catch((err) => ({ eco: e, error: String(err.message || err), results: [] }))));
-        return json({ q, in: scope, results: parts });
+        return json({ q, in: scope, ...(eco === 'all' ? { area } : {}), results: parts });
       }
       if (path === '/api/top') {
         const eco = url.searchParams.get('eco') || 'lean';

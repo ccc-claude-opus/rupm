@@ -253,7 +253,7 @@ flowchart LR
 
 | 版本 | 主題 | 重點 |
 |---|---|---|
-| 2.0 | 四大類架構 | `area` 欄位（描述檔與 API）；網站最上面的領域選單，每類各自的常用語言、更多語言選單、首頁與目錄；Cloudflare 移到應用類、Verilog 與 Veryl 移到硬體類；`rupm search --area` |
+| 2.0 ✓ | 四大類架構 | `area` 欄位（描述檔與 API）；網站最上面的領域選單，每類各自的常用語言、更多語言選單、首頁與目錄；Cloudflare 移到應用類、Verilog 與 Veryl 移到硬體類；`rupm search --area` |
 | 2.1 | 應用類 | iOS（`*.xcodeproj`）、Android（`com.android.application`）、React（`package.json` 依賴 react）：判斷規則、GitHub 收錄、`rupm install` 用 git clone 並提示怎麼跑 |
 | 2.2 | AI 模型 | Hugging Face：搜尋、任務過濾、模型頁（任務、函式庫、授權、大小、是否 gated）；`rupm install hf:…` 呼叫 `hf download`，預設放 Hugging Face 共用快取，`rupm.lock` 記 revision |
 | 2.3 | 硬體類 | Arduino（`arduino-cli lib install`）、PlatformIO（`pio pkg install`）；評估 VHDL、Chisel、FuseSoC |
@@ -262,16 +262,17 @@ flowchart LR
 ### 相容性
 
 - 舊的描述檔不用改：沒寫 `area` 等於 `lib`（`category = "hardware"` 的語言除外，歸到 `hw`）。
-- `/api/v1/search?eco=all` 沒寫 `area` 時只搜 `lib`；舊版 CLI 一個一個語言查，不受影響。
+- `/api/v1/search?eco=all` 沒寫 `area` 時跟 1.x 一樣搜全部領域（網站一律帶 `area`）；舊版 CLI 一個一個語言查，也不受影響。
 - `app` 代號不變（`rupm.toml` 裡的 `app:…` 照樣能用），另加別名 `cloudflare`。
 - `rupm.toml`、`rupm.lock` 的格式不變。
 
 ## 2.0：四大類架構
 
-- [ ] 描述檔與內建語言加 `area`；`/api/v1/ecosystems` 回傳 `area`，可用 `?area=` 過濾；`/api/v1/search` 加 `area=`。
-- [ ] 網站：最上面的領域選單（`#area=app`），每類各自的常用語言列、更多語言選單、首頁（熱門清單）與目錄。
-- [ ] CLI：`rupm search … --area app`；`rupm langs` 依領域分組。
-- [ ] 文件：spec、guide、add-language、README。
+- [x] 描述檔與內建語言加 `area`（描述檔原本的 `kind` 是 indexed / adapter，所以新欄位叫 `area`）；`/api/v1/ecosystems` 回傳 `area`，可用 `?area=` 過濾；`/api/v1/search` 加 `area=`（沒寫等於 `all`，跟 1.x 相容）。
+- [x] Cloudflare 應用移到 `app`（代號仍是 `app`，別名 `cloudflare`），Verilog、Veryl 移到 `hw`。
+- [x] 網站：語言列最前面的領域選單（`#area=app`），每類各自的語言按鈕、更多語言選單（沒有其他語言時隱藏）、首頁（介紹與熱門清單；AI 模型先顯示「即將推出」）；套件頁與語言自動切到所屬領域；語言目錄依領域分組。
+- [x] CLI：`rupm search … --area app|hw|ai|all`（預設 `lib`）；`rupm langs` 依領域分組。
+- [x] 文件：spec、guide、add-language、README。
 
 ## 之後：發現還沒發佈的套件（npm、Rust、Python 等）
 

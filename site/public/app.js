@@ -6,13 +6,27 @@
     lean: { label: 'Lean', manifest: 'lakefile.toml' }, cpp: { label: 'C/C++', manifest: 'conanfile.txt' },
     rust: { label: 'Rust', manifest: 'Cargo.toml' }, npm: { label: 'npm', manifest: 'package.json' },
     pip: { label: 'Python (pip)', manifest: 'requirements.txt' },
-    app: { label: 'Cloudflare 應用', manifest: 'rucloud deploy' },
+    app: { label: 'Cloudflare', manifest: 'rucloud deploy' },
   };
+  for (const id of Object.keys(ECO)) ECO[id].area = id === 'app' ? 'app' : 'lib';
   const INDEXED = ['lean', 'cpp', 'app']; // /api/ecosystems 回來後補上描述檔的語言
-  // 語言列只放常用的；其他語言放在「更多語言」選單與語言目錄（#langs），依類別分組
-  // 上面那排只放這幾個；其他語言在「更多語言」選單（常用的放最前面，其餘依類別）
-  const PRIMARY = ['all', 'lean', 'cpp', 'app'];
-  const POPULAR = ['rust', 'npm', 'pip'];
+  // 領域（2.0）：最上面的領域選單；每個領域的語言列只放常用的，其他放在「更多語言」選單（依類別分組）與語言目錄（#langs）
+  const AREAS = [['lib', '軟體套件'], ['app', '應用'], ['hw', '硬體專案'], ['ai', 'AI 模型']];
+  const AREA_LABEL = Object.fromEntries(AREAS);
+  const HOT = { lib: '熱門套件', app: '熱門應用', hw: '熱門專案', ai: '熱門模型' };
+  const PRIMARY = { lib: ['lean', 'cpp'], app: ['app'], hw: ['verilog', 'veryl'], ai: [] };
+  const POPULAR = { lib: ['rust', 'npm', 'pip'] };
+  const HERO = {
+    lib: ['rupm 多語言套件搜尋', 'rupm 替 Lean（lake）與 C/C++（conan / CMake）整理 GitHub 上最重要的前 100 個套件；Rust、npm、pip、Go、Ruby 等直接轉接官方 registry。'],
+    app: ['應用', '可以直接跑、部署或改寫的完整專案。目前收錄 Cloudflare Workers / rucloud 應用（可以在 repo 的子資料夾裡）；iOS、Android、React 等應用即將加入（2.1）。'],
+    hw: ['硬體專案', '晶片設計、FPGA 與嵌入式。目前收錄 Verilog / SystemVerilog 與 Veryl；Arduino、PlatformIO 即將加入（2.3）。'],
+    ai: ['AI 模型', 'Hugging Face 的模型即將加入（2.2）：依任務搜尋，模型頁顯示授權與大小，rupm install 下載並在 rupm.lock 記下版本。'],
+  };
+  const areaSelect = document.getElementById('area-select');
+  const ecoButtons = document.getElementById('eco-buttons');
+  let currentArea = 'lib';
+  const areaOf = (eco) => (ECO[eco] && ECO[eco].area) || 'lib';
+  const primary = () => PRIMARY[currentArea] || [];
   const CATEGORIES = [
     ['proof', '證明與數學'], ['systems', '系統程式'], ['web', '網頁與伺服器'], ['general', '應用程式'],
     ['functional', '函數式'], ['science', '科學計算'], ['hardware', '硬體描述'],
@@ -71,6 +85,7 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
         e.source = String(item.source || '');
         e.tool = String(item.tool || '');
         e.indexed = !!item.indexed;
+        e.area = String(item.area || 'lib');
         if (item.indexed && !INDEXED.includes(item.id)) INDEXED.push(item.id);
       }
       buildMoreMenu();
@@ -79,8 +94,13 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
   // 「更多語言」選單：常用分頁以外的語言，依類別用 <optgroup> 分組
   function buildMoreMenu() {
     if (!moreLangs) return;
+    const shown = primary().filter((id) => ECO[id]);
+    if (ecoButtons) {
+      ecoButtons.innerHTML = ['all', ...shown].map((id) =>
+        `<button type="button" data-eco="${esc(id)}" aria-pressed="false">${id === 'all' ? '全部' : esc(ECO[id].label)}</button>`).join('');
+    }
     moreLangs.length = 1;
-    const popular = POPULAR.filter((id) => ECO[id]);
+    const popular = (POPULAR[currentArea] || []).filter((id) => ECO[id]);
     if (popular.length) {
       const group = document.createElement('optgroup');
       group.label = '常用';
@@ -88,7 +108,7 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
       moreLangs.append(group);
     }
     for (const [cat, label] of CATEGORIES) {
-      const ids = Object.keys(ECO).filter((id) => !PRIMARY.includes(id) && !POPULAR.includes(id) && ECO[id].category === cat)
+      const ids = Object.keys(ECO).filter((id) => areaOf(id) === currentArea && !shown.includes(id) && !popular.includes(id) && ECO[id].category === cat)
         .sort((a, b) => ECO[a].label.localeCompare(ECO[b].label));
       if (!ids.length) continue;
       const group = document.createElement('optgroup');
@@ -96,24 +116,30 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
       for (const id of ids) group.append(new Option(ECO[id].label, id));
       moreLangs.append(group);
     }
+    moreLangs.hidden = moreLangs.length <= 1; // 這個領域沒有其他語言
     updateTabs();
   }
   function renderLangs() {
     const ids = Object.keys(ECO);
-    const sections = CATEGORIES.map(([cat, label]) => {
-      const list = ids.filter((id) => (ECO[id].category || 'general') === cat);
-      if (!list.length) return '';
-      const rows = list.map((id) => {
-        const e = ECO[id];
-        return `<tr><td class="lang-name"><a href="#eco=${esc(id)}">${esc(e.label)}</a> <code>${esc(id)}</code></td>
-          <td data-label="套件來源">${esc(e.source || '—')}</td><td data-label="專案檔"><code>${esc(e.manifest || '—')}</code></td>
-          <td data-label="工具">${esc(e.tool || '—')}</td><td data-label="方式">${e.indexed ? 'rupm 索引' : '轉接'}</td></tr>`;
-      }).join('');
-      return `<section class="section"><h2 class="section-title">${esc(label)}</h2>
-        <div class="table-wrap"><table class="langs-table"><thead><tr><th>語言（代號）</th><th>套件來源</th><th>專案檔</th><th>工具</th><th>方式</th></tr></thead>
-        <tbody>${rows}</tbody></table></div></section>`;
+    const table = (list) => `<div class="table-wrap"><table class="langs-table"><thead><tr><th>語言（代號）</th><th>套件來源</th><th>專案檔</th><th>工具</th><th>方式</th></tr></thead><tbody>${list.map((id) => {
+      const e = ECO[id];
+      return `<tr><td class="lang-name"><a href="#eco=${esc(id)}">${esc(e.label)}</a> <code>${esc(id)}</code></td>
+        <td data-label="套件來源">${esc(e.source || '—')}</td><td data-label="專案檔"><code>${esc(e.manifest || '—')}</code></td>
+        <td data-label="工具">${esc(e.tool || '—')}</td><td data-label="方式">${e.indexed ? 'rupm 索引' : '轉接'}</td></tr>`;
+    }).join('')}</tbody></table></div>`;
+    // 目前的領域放最前面，其餘照 AREAS 的順序
+    const order = [currentArea, ...AREAS.map(([a]) => a).filter((a) => a !== currentArea)];
+    const sections = order.map((area) => {
+      const inArea = ids.filter((id) => areaOf(id) === area);
+      const body = inArea.length
+        ? CATEGORIES.map(([cat, label]) => {
+          const list = inArea.filter((id) => (ECO[id].category || 'general') === cat);
+          return list.length ? `<h3 class="langs-category">${esc(label)}</h3>${table(list)}` : '';
+        }).join('')
+        : `<p class="muted">即將推出</p>`;
+      return `<section class="section" id="area-${area}"><h2 class="section-title">${esc(AREA_LABEL[area])}<span class="result-count">（${inArea.length}）</span></h2>${body}</section>`;
     }).join('');
-    app.innerHTML = `<section class="hero"><h1>語言目錄</h1><p>rupm 支援的 ${ids.length} 種語言。安裝時寫成 <code>rupm install 代號:套件名稱</code>；「rupm 索引」是 rupm 自己整理的套件，「轉接」直接查該語言官方的套件庫。</p></section>${sections}`;
+    app.innerHTML = `<section class="hero"><h1>語言目錄</h1><p>rupm 分成四大領域，共 ${ids.length} 種語言或來源。安裝時寫成 <code>rupm install 代號:名稱</code>；「rupm 索引」是 rupm 自己整理的套件，「轉接」直接查官方的套件庫。</p></section>${sections}`;
     document.title = 'rupm — 語言目錄';
   }
   function copyButton(command) {
@@ -184,11 +210,21 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
   }
   async function renderHome(token) {
     app.innerHTML = '<div class="loading" role="status">搜尋中…</div>';
-    const tops = await Promise.all(INDEXED.map(async (eco) => {
+    const area = currentArea;
+    const [title, intro] = HERO[area];
+    const indexed = INDEXED.filter((eco) => areaOf(eco) === area);
+    if (!indexed.length) {
+      // 這個領域還沒有收錄任何來源（AI 模型在 2.2 加入）
+      app.innerHTML = `<section class="hero"><h1>${esc(title)}</h1><p>${esc(intro)}</p></section>
+        <section class="section"><div class="empty-state"><h2>即將推出</h2><p>進度請看 <a href="https://github.com/ccc-claude-opus/rupm/blob/main/doc/roadmap.md" target="_blank" rel="noopener">路線圖</a></p></div></section>`;
+      document.title = `rupm — ${title}`;
+      return;
+    }
+    const tops = await Promise.all(indexed.map(async (eco) => {
       try { return { eco, data: await api(`/api/top?eco=${eco}`) }; }
       catch (error) { return { eco, error: error.message }; }
     }));
-    const news = await Promise.all(INDEXED.map(async (eco) => {
+    const news = await Promise.all(indexed.map(async (eco) => {
       try { return { eco, data: await api(`/api/new?eco=${eco}&limit=8`) }; }
       catch (error) { return { eco, error: error.message }; }
     }));
@@ -196,12 +232,13 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
     const columns = tops.map(({ eco, data, error }) => {
       const packages = Array.isArray(data?.results) ? data.results.slice(0, 20) : [];
       return `<div class="hot-column">
-        <h2>${esc(ECO[eco].label)} 熱門套件</h2>
+        <h2>${esc(ECO[eco].label)} ${HOT[areaOf(eco)] || '熱門套件'}</h2>
         ${error ? `<p class="group-error" role="alert">${esc(error)}</p>` : hotList(packages, eco)}
         <a class="see-all" href="#eco=${eco}">看全部 100 個 →</a>
       </div>`;
     }).join('');
-    app.innerHTML = `<section class="hero"><h1>rupm 多語言套件搜尋</h1><p>rupm 替 Lean（lake）、C/C++（conan / CMake）與 Cloudflare Workers / rucloud 應用整理 GitHub 上最重要的前 100 個套件（應用可以在 repo 的子資料夾裡）；Rust、npm、pip 直接轉接官方 registry。</p></section>
+    document.title = area === 'lib' ? 'rupm — 多語言套件搜尋' : `rupm — ${title}`;
+    app.innerHTML = `<section class="hero"><h1>${esc(title)}</h1><p>${esc(intro)}</p></section>
       <section class="section"><h2 class="section-title">收錄你的專案</h2><div class="install-panel">
         <p>Lean、C/C++ 或 Cloudflare 應用已經放在 GitHub 上？在 repo（或它的子資料夾）裡執行下面的指令就能收錄進 rupm。rupm 用你的 GitHub 身分確認你對那個 repo 有 push 權限；名稱重複時可以換名稱，或用 GitHub 位址當名稱（<code>--github</code>）。</p>
         <div class="code-block"><div class="code-heading"><span>Terminal</span>${copyButton(PUBLISH_CODE)}</div><pre>${esc(PUBLISH_CODE)}</pre></div>
@@ -222,7 +259,7 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
       const data = await api(`/api/top?eco=${eco}`);
       if (token !== renderToken) return;
       const packages = Array.isArray(data.results) ? data.results.slice(0, 100) : [];
-      app.innerHTML = `<section class="section hot-page"><div class="hot-page-header"><h1 class="section-title">${esc(ECO[eco].label)} 熱門套件</h1><span class="result-count">共 ${packages.length} 個</span></div>${hotList(packages, eco, true)}</section>`;
+      app.innerHTML = `<section class="section hot-page"><div class="hot-page-header"><h1 class="section-title">${esc(ECO[eco].label)} ${HOT[areaOf(eco)] || '熱門套件'}</h1><span class="result-count">共 ${packages.length} 個</span></div>${hotList(packages, eco, true)}</section>`;
     } catch (error) {
       if (token === renderToken) app.innerHTML = errorHtml('無法載入熱門套件', error.message, '#eco=all');
     }
@@ -230,14 +267,14 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
   async function renderSearch(query, eco, scope, token) {
     app.innerHTML = '<div class="loading" role="status">搜尋中…</div>';
     try {
-      const data = await api(`/api/search?q=${encodeURIComponent(query)}&eco=${eco}&limit=20${scope === 'all' ? '' : `&in=${scope}`}`);
+      const data = await api(`/api/search?q=${encodeURIComponent(query)}&eco=${eco}&limit=20${scope === 'all' ? '' : `&in=${scope}`}${eco === 'all' ? `&area=${currentArea}` : ''}`);
       if (token !== renderToken) return;
       const all = Array.isArray(data.results) ? data.results : [];
       // 全部語言一起搜時，只顯示有結果（或出錯）的語言
       const groups = all.length > 1 ? all.filter((g) => g.error || (g.results || []).length) : all;
       const total = groups.reduce((sum, group) => sum + (Array.isArray(group.results) ? group.results.length : 0), 0);
       const empty = total ? '' : '<div class="empty-state"><h2>找不到符合的套件</h2><p>請試著使用其他關鍵字或切換語言。</p></div>';
-      app.innerHTML = `<section class="search-page"><div class="results-heading"><h1>搜尋結果</h1><span>「${esc(query)}」${scope === 'all' ? '' : ` · ${esc(SCOPES[scope])}`}</span></div>${groups.map(resultGroup).join('')}${empty}</section>`;
+      app.innerHTML = `<section class="search-page"><div class="results-heading"><h1>搜尋結果</h1><span>「${esc(query)}」${eco === 'all' ? ` · ${esc(AREA_LABEL[currentArea])}` : ''}${scope === 'all' ? '' : ` · ${esc(SCOPES[scope])}`}</span></div>${groups.map(resultGroup).join('')}${empty}</section>`;
     } catch (error) {
       if (token === renderToken) app.innerHTML = errorHtml('搜尋失敗', error.message, searchHash(query, eco, scope));
     }
@@ -350,7 +387,7 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
   }
   function parseRoute() {
     const raw = location.hash.slice(1);
-    if (raw === 'langs') return { type: 'langs', eco: 'all', q: '' };
+    if (raw === 'langs') return { type: 'langs', eco: 'all', q: '', area: currentArea };
     if (raw.startsWith('pkg=')) {
       try {
         const value = decodeURIComponent(raw.slice(4));
@@ -358,24 +395,26 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
         if (slash > 0) {
           const eco = value.slice(0, slash);
           const name = value.slice(slash + 1);
-          if (isEco(eco) && name) return { type: 'pkg', eco, name };
+          if (isEco(eco) && name) return { type: 'pkg', eco, name, area: areaOf(eco) };
         }
       } catch { /* 無效的 hash */ }
-      return { type: 'home', eco: 'all', q: '' };
+      return { type: 'home', eco: 'all', q: '', area: 'lib' };
     }
     const params = new URLSearchParams(raw);
     const q = (params.get('q') || '').trim();
     const requestedEco = params.get('eco') || 'all';
     const eco = isEco(requestedEco) ? requestedEco : 'all';
     const scope = Object.prototype.hasOwnProperty.call(SCOPES, params.get('in')) ? params.get('in') : 'all';
-    return { type: q ? 'search' : 'list', q, eco, scope };
+    const area = eco !== 'all' ? areaOf(eco) : (AREA_LABEL[params.get('area')] ? params.get('area') : 'lib');
+    return { type: q ? 'search' : 'list', q, eco, scope, area };
   }
   function updateTabs() {
+    if (areaSelect) areaSelect.value = currentArea;
     for (const button of tabs.querySelectorAll('[data-eco]')) {
       button.setAttribute('aria-pressed', String(button.dataset.eco === currentEco));
     }
     if (moreLangs) {
-      const other = !PRIMARY.includes(currentEco);
+      const other = currentEco !== 'all' && !primary().includes(currentEco);
       moreLangs.value = other ? currentEco : '';
       moreLangs.classList.toggle('active', other);
     }
@@ -383,6 +422,10 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
   function route() {
     const token = ++renderToken;
     const state = parseRoute();
+    if (state.area !== currentArea) {
+      currentArea = state.area;
+      buildMoreMenu();
+    }
     if (state.type === 'pkg') {
       currentEco = state.eco;
       updateTabs();
@@ -417,8 +460,9 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
     else location.hash = target;
   }
   function searchHash(query, eco, scope = 'all') {
-    if (!query) return `#eco=${eco}`;
-    return `#q=${encodeURIComponent(query)}&eco=${eco}${scope === 'all' ? '' : `&in=${scope}`}`;
+    const area = eco === 'all' && currentArea !== 'lib' ? `&area=${currentArea}` : '';
+    if (!query) return eco === 'all' && area ? `#${area.slice(1)}` : `#eco=${eco}`;
+    return `#q=${encodeURIComponent(query)}&eco=${eco}${area}${scope === 'all' ? '' : `&in=${scope}`}`;
   }
   async function copyText(text) {
     try {
@@ -452,6 +496,13 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
     currentEco = button.dataset.eco;
     updateTabs();
     go(searchHash(input.value.trim(), currentEco, currentScope));
+  });
+  if (areaSelect) areaSelect.addEventListener('change', () => {
+    clearTimeout(debounceTimer);
+    currentArea = areaSelect.value;
+    currentEco = 'all';
+    buildMoreMenu();
+    go(searchHash(input.value.trim(), 'all', currentScope));
   });
   if (scopeSelect) scopeSelect.addEventListener('change', () => {
     currentScope = scopeSelect.value;
