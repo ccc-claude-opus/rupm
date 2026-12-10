@@ -82,7 +82,30 @@ fn route(path: &str) -> (&'static str, String) {
             "install":{"lake":"foo","git": format!("file://{}", tagged_repo().display()),"rev":"main"}})),
         "/api/pkg/cpp/bar" => ok(serde_json::json!({"eco":"cpp","name":"bar","repo":"x/bar","conan":false,
             "install":{"conan":null,"git": format!("file://{}", tagged_repo().display()),"tag":"main","cmake":true}})),
+        "/api/pkg/lean/tc" => ok(serde_json::json!({"eco":"lean","name":"tc","repo":"x/tc","reservoir":false,
+            "install":{"lake":"tc","git": format!("file://{}", tc_repo().display()),"rev":"main"}})),
         _ => ("404 Not Found", r#"{"error":"not found"}"#.to_string()),
+    }
+}
+
+/// Lean 套件，每個版本用不同的 toolchain：v1.0.0 → v4.1.0、v1.1.0 → v4.2.0、v1.2.0 → v4.3.0
+fn tc_repo() -> PathBuf {
+    std::env::temp_dir().join(format!("rupm-test-tc-{}", std::process::id()))
+}
+
+fn make_tc_repo() {
+    let d = tc_repo();
+    let _ = fs::remove_dir_all(&d);
+    fs::create_dir_all(&d).unwrap();
+    let git = |args: &[&str]| assert!(Command::new("git").args(args).current_dir(&d).output().unwrap().status.success(), "git {args:?}");
+    git(&["init", "-q", "-b", "main"]);
+    fs::write(d.join("lakefile.toml"), "name = \"tc\"\n").unwrap();
+    for (tag, tc, bat) in [("v1.0.0", "v4.1.0", "b1"), ("v1.1.0", "v4.2.0", "b2"), ("v1.2.0", "v4.3.0", "b3")] {
+        fs::write(d.join("lean-toolchain"), format!("leanprover/lean4:{tc}\n")).unwrap();
+        fs::write(d.join("lake-manifest.json"), format!(r#"{{"packages":[{{"name":"batteries","rev":"{bat}"}}]}}"#)).unwrap();
+        git(&["add", "."]);
+        git(&["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", tag]);
+        git(&["tag", tag]);
     }
 }
 
@@ -379,4 +402,61 @@ fn lock_outdated_update_restore() {
     assert!(ok, "{out}");
     let lock = fs::read_to_string(d.join("rupm.lock")).unwrap();
     assert!(!lock.contains("name = \"foo\"") && lock.contains("name = \"bar\""), "{lock}");
+}
+
+#[test]
+fn lean_toolchain_compat() {
+    make_tc_repo();
+    let reg = fake_registry();
+    let project = |tag: &str, tc: &str| {
+        let d = tmpdir(tag);
+        fs::write(d.join("lakefile.toml"), "name = \"demo\"\n").unwrap();
+        fs::write(d.join("lean-toolchain"), format!("leanprover/lean4:{tc}\n")).unwrap();
+        d
+    };
+    let rev = |d: &PathBuf| {
+        let t = fs::read_to_string(d.join("lakefile.toml")).unwrap();
+        t.lines().find_map(|l| l.strip_prefix("rev = ")).map(|v| v.trim_matches('"').to_string()).unwrap_or_default()
+    };
+
+    // toolchain 相同的最新版
+    let d = project("tc42", "v4.2.0");
+    // 專案的 batteries 跟套件用的不同：提醒
+    fs::write(d.join("lake-manifest.json"), r#"{"packages":[{"name":"batteries","rev":"zzz"}]}"#).unwrap();
+    let (ok, out) = rupm(&d, &reg, &["install", "lean:tc", "--no-sync"]);
+    assert!(ok, "{out}");
+    assert_eq!(rev(&d), "v1.1.0", "{out}");
+    assert!(out.contains("batteries 版本不一致"), "{out}");
+    // 最新版用更新的 toolchain：outdated 說明不相容、不建議升級
+    let (ok, out) = rupm(&d, &reg, &["outdated"]);
+    assert!(ok && out.contains("v1.2.0 用 v4.3.0") && out.contains("都是最新的"), "{out}");
+    // 換了 toolchain 之後可以升級
+    fs::write(d.join("lean-toolchain"), "leanprover/lean4:v4.3.0\n").unwrap();
+    let (ok, out) = rupm(&d, &reg, &["update", "--no-sync"]);
+    assert!(ok && rev(&d) == "v1.2.0", "{out}");
+
+    let d = project("tc41", "v4.1.0");
+    let (ok, out) = rupm(&d, &reg, &["install", "lean:tc", "--no-sync"]);
+    assert!(ok && rev(&d) == "v1.0.0", "{out}");
+
+    // 沒有 toolchain 相同的：用比專案舊的最新版並提醒
+    let d = project("tc45", "v4.5.0");
+    let (ok, out) = rupm(&d, &reg, &["install", "lean:tc", "--no-sync"]);
+    assert!(ok && rev(&d) == "v1.2.0" && out.contains("比專案舊"), "{out}");
+
+    // 全都比專案新：失敗，說明要換哪個 toolchain
+    let d = project("tc40", "v4.0.0");
+    let (ok, out) = rupm(&d, &reg, &["install", "lean:tc", "--no-sync"]);
+    assert!(!ok && out.contains("沒有跟你的專案（v4.0.0）相容的版本") && out.contains("v4.3.0"), "{out}");
+    // 自己指定版本：照裝，但提醒
+    let (ok, out) = rupm(&d, &reg, &["install", "lean:tc@v1.0.0", "--no-sync"]);
+    assert!(ok && rev(&d) == "v1.0.0" && out.contains("可能編不過"), "{out}");
+
+    // rupm new lean
+    let d = tmpdir("newlean");
+    let (ok, out) = rupm(&d, &reg, &["new", "lean", "my-proj", "--toolchain", "v4.20.0"]);
+    assert!(ok, "{out}");
+    assert_eq!(fs::read_to_string(d.join("my-proj/lean-toolchain")).unwrap(), "leanprover/lean4:v4.20.0\n");
+    assert!(fs::read_to_string(d.join("my-proj/lakefile.toml")).unwrap().contains("name = \"MyProj\""));
+    assert!(d.join("my-proj/MyProj.lean").exists());
 }

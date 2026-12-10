@@ -4,7 +4,8 @@
 /// Lean 的依賴：Reservoir 上的套件用 scope，其他用 git 位址。
 #[derive(Debug, Clone, PartialEq)]
 pub enum LeanDep {
-    Scope { name: String, scope: String },
+    /// Reservoir 套件；rev 是指定的版本（tag），None 表示由 lake 決定
+    Scope { name: String, scope: String, rev: Option<String> },
     Git { name: String, git: String, rev: String, sub_dir: Option<String> },
 }
 
@@ -59,7 +60,10 @@ pub fn lakefile_toml_add(text: &str, dep: &LeanDep) -> Option<String> {
         return None;
     }
     let block = match dep {
-        LeanDep::Scope { name, scope } => format!("[[require]]\nname = \"{name}\"\nscope = \"{scope}\"\n"),
+        LeanDep::Scope { name, scope, rev } => {
+            let rev = rev.as_ref().map(|r| format!("rev = \"{r}\"\n")).unwrap_or_default();
+            format!("[[require]]\nname = \"{name}\"\nscope = \"{scope}\"\n{rev}")
+        }
         LeanDep::Git { name, git, rev, sub_dir } => {
             let sub = sub_dir.as_ref().map(|d| format!("subDir = \"{d}\"\n")).unwrap_or_default();
             format!("[[require]]\nname = \"{name}\"\ngit = \"{git}\"\nrev = \"{rev}\"\n{sub}")
@@ -133,7 +137,10 @@ pub fn lakefile_lean_add(text: &str, dep: &LeanDep) -> Option<String> {
         return None;
     }
     let line = match dep {
-        LeanDep::Scope { name, scope } => format!("require \"{scope}\" / \"{name}\""),
+        LeanDep::Scope { name, scope, rev } => {
+            let rev = rev.as_ref().map(|r| format!(" @ git \"{r}\"")).unwrap_or_default();
+            format!("require \"{scope}\" / \"{name}\"{rev}")
+        }
         LeanDep::Git { name, git, rev, sub_dir } => {
             let sub = sub_dir.as_ref().map(|d| format!(" / \"{d}\"")).unwrap_or_default();
             format!("require {} from git\n  \"{git}\" @ \"{rev}\"{sub}", lean_ident(name))
@@ -299,6 +306,7 @@ pub fn lakefile_lean_rev(text: &str, name: &str) -> Option<String> {
     let (start, end, _) = lean_requires(text).into_iter().find(|(_, _, n)| n.eq_ignore_ascii_case(name))?;
     let block = text.lines().skip(start).take(end - start).collect::<Vec<_>>().join("\n");
     let after = block.split_once('@')?.1.trim_start();
+    let after = after.strip_prefix("git ").map(str::trim_start).unwrap_or(after);
     after.strip_prefix('"')?.split('"').next().map(String::from)
 }
 
@@ -437,7 +445,7 @@ mod tests {
     fn toml_add_list_remove() {
         let base = "name = \"demo\"\nversion = \"0.1.0\"\n\n[[lean_lib]]\nname = \"Demo\"\n";
         let a = lakefile_toml_add(base, &git("leanai")).unwrap();
-        let b = lakefile_toml_add(&a, &LeanDep::Scope { name: "mathlib".into(), scope: "leanprover-community".into() }).unwrap();
+        let b = lakefile_toml_add(&a, &LeanDep::Scope { name: "mathlib".into(), scope: "leanprover-community".into(), rev: None }).unwrap();
         assert_eq!(lakefile_toml_list(&b), ["leanai", "mathlib"]);
         assert!(b.contains("scope = \"leanprover-community\""));
         assert!(lakefile_toml_add(&b, &git("LeanAI")).is_none(), "名稱不分大小寫，不重複加");
@@ -454,7 +462,7 @@ mod tests {
         let base = "import Lake\nopen Lake DSL\n\n/-- 說明 -/\npackage demo where\n  version := v!\"0.1.0\"\n\n@[default_target]\nlean_lib Demo\n";
         let a = lakefile_lean_add(base, &git("leanai")).unwrap();
         assert!(a.contains("require leanai from git\n  \"https://github.com/x/leanai\" @ \"main\"\n\n/-- 說明 -/\npackage demo"), "{a}");
-        let b = lakefile_lean_add(&a, &LeanDep::Scope { name: "mathlib".into(), scope: "leanprover-community".into() }).unwrap();
+        let b = lakefile_lean_add(&a, &LeanDep::Scope { name: "mathlib".into(), scope: "leanprover-community".into(), rev: None }).unwrap();
         assert_eq!(lakefile_lean_list(&b), ["leanai", "mathlib"]);
         let c = lakefile_lean_add(&b, &LeanDep::Git { name: "my-pkg".into(), git: "https://github.com/x/my-pkg".into(), rev: "main".into(), sub_dir: Some("lib".into()) }).unwrap();
         assert!(c.contains("\"https://github.com/x/my-pkg\" @ \"main\" / \"lib\""), "{c}");
@@ -486,6 +494,13 @@ mod tests {
         assert_eq!(lakefile_toml_rev(&t, "foo").as_deref(), Some("v1.2"));
         let l = lakefile_lean_add("import Lake\nopen Lake DSL\n\npackage demo\n", &dep).unwrap();
         assert_eq!(lakefile_lean_rev(&l, "foo").as_deref(), Some("v1.2"));
+        let m = LeanDep::Scope { name: "mathlib".into(), scope: "leanprover-community".into(), rev: Some("v4.20.0".into()) };
+        let t2 = lakefile_toml_add("name = \"demo\"\n", &m).unwrap();
+        assert!(t2.contains("scope = \"leanprover-community\"\nrev = \"v4.20.0\""), "{t2}");
+        assert_eq!(lakefile_toml_rev(&t2, "mathlib").as_deref(), Some("v4.20.0"));
+        let l2 = lakefile_lean_add("import Lake\nopen Lake DSL\n\npackage demo\n", &m).unwrap();
+        assert!(l2.contains("require \"leanprover-community\" / \"mathlib\" @ git \"v4.20.0\""), "{l2}");
+        assert_eq!(lakefile_lean_rev(&l2, "mathlib").as_deref(), Some("v4.20.0"));
         assert_eq!(conanfile_ref("[requires]\nfmt/1.0\n", "FMT").as_deref(), Some("fmt/1.0"));
     }
 

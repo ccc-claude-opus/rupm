@@ -81,6 +81,24 @@ rupm tree             # rupm.lock 的依賴，加上 lake 的間接依賴
 rupm doctor           # 檢查 git、elan、lake、cmake、conan、node、rucloud… 有沒有裝，缺的給安裝方式
 ```
 
+### Lean 版本相容
+
+Lean 的依賴通常要跟專案用同一個 toolchain 才編得過。專案有 `lean-toolchain` 時，`rupm install` 會讀每個版本（tag）的 `lean-toolchain`，挑出相容的：
+
+- 有 toolchain 相同的版本：裝其中最新的（Lean 生態常用 toolchain 當 tag，例如 mathlib 的 `v4.20.0`，會先看同名的 tag）。
+- 沒有相同的：改用 toolchain 比專案舊的最新版，並提醒「多半能用但不保證」。
+- 全都比專案新：不安裝，說明最新版要哪個 toolchain、可以怎麼做（換 `lean-toolchain`，或 `名稱@版本` 硬裝）。
+- 新依賴的 `lake-manifest.json` 裡的共同依賴（mathlib、batteries…）跟專案的版本不同時提醒。
+- `rupm outdated` / `rupm update` 只建議相容的版本；有更新但不相容的會說明要哪個 toolchain。
+- Reservoir 的套件（`scope`）也會加上 `rev`（例如 `rev = "v4.20.0"`），不再交給 lake 自己挑。
+
+```bash
+rupm new lean myproj                     # 用最新的 Lean 正式版建立專案（--toolchain v4.20.0 指定版本）
+cd myproj && rupm install lean:batteries # → batteries @ v4.x（跟 lean-toolchain 相同）
+```
+
+網站的 Lean 套件頁也列出各版本用的 toolchain（`GET /api/lean/versions/<名稱>`）。
+
 ### Cloudflare 應用（Cloudflare Workers / rucloud）
 
 ```bash
@@ -150,6 +168,7 @@ rupm logout
 | `POST /api/publish` | 收錄：body `{eco, repo, path?, branch?, name? \| github: true}`，`Authorization: Bearer <GitHub token>`；名稱重複回 409（帶 `suggestion`） |
 | `DELETE /api/publish/<eco>/<name>` | 移除自己收錄的套件（收錄者或對 repo 有 push 權限的人） |
 | `GET /api/whoami` | token 對應的 GitHub 帳號與他收錄的套件 |
+| `GET /api/lean/versions/<名稱>` | Lean 套件各版本（tag，最多 15 個）的 `lean-toolchain` 與預設分支的 toolchain（快取一天） |
 | `GET /api/watch` | 監控 GitHub 的狀態：各語言最近一輪的結果、自動加入的套件數與最近 50 個 |
 | `GET /api/pkg/<eco>/<name>` | 單一套件；回應帶 `rupm`（安裝指令）、`manifest`、`snippet`（手動要加的內容） |
 

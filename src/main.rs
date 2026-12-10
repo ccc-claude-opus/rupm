@@ -2,6 +2,7 @@
 //! Rust、npm、pip 已有完整的套件管理器，rupm 直接轉接 cargo / npm / pip。
 mod app;
 mod git;
+mod lean;
 mod lock;
 mod manifest;
 mod net;
@@ -29,7 +30,10 @@ const HELP: &str = "rupm — 多語言套件管理器（Lean、C/C++、Cloudflar
   rupm update [套件...]                     升級（全部或指定的套件），並更新 rupm.lock
   rupm tree                                 依賴樹（rupm.lock 與 lake 的間接依賴）
   rupm doctor                               檢查需要的工具（lake、cmake、conan、npm、rucloud…）有沒有裝
+  rupm new lean <名稱> [--toolchain v4.x.0]  用最新的 Lean 正式版建立專案
 
+Lean 版本相容：專案有 lean-toolchain 時，只裝 toolchain 相同的版本（沒有就用比專案舊的最新版並提醒，
+      全都比專案新就說明要換哪個 toolchain）；也會提醒 mathlib、batteries 等共同依賴的版本不一致。
 版本：Lean、C/C++ 預設裝最新的穩定版 tag（沒有 tag 就用預設分支），寫進 manifest 的同時把 commit 記在 rupm.lock；
       C/C++ 的 FetchContent 直接用 commit（GIT_TAG <SHA>），之後上游改了也不影響。
       lean:batteries@v4.15.0、cpp:fmt@11.0.2、app:friendbook@main、rust:serde@1.0、pip:requests@2.32.3
@@ -95,7 +99,7 @@ fn run(args: &[String]) -> Result<(), String> {
         for a in rest {
             if skip {
                 skip = false;
-            } else if matches!(a.as_str(), "-e" | "--eco" | "-n" | "--limit" | "--to" | "--app" | "--admin" | "--name" | "--path" | "--branch" | "--repo" | "--token") {
+            } else if matches!(a.as_str(), "-e" | "--eco" | "-n" | "--limit" | "--to" | "--app" | "--admin" | "--name" | "--path" | "--branch" | "--repo" | "--token" | "--toolchain") {
                 skip = true;
             } else if !a.starts_with("--") {
                 v.push(a);
@@ -160,6 +164,10 @@ fn run(args: &[String]) -> Result<(), String> {
         "update" | "up" | "upgrade" => project::update(&positional.iter().map(|s| s.to_string()).collect::<Vec<_>>(), sync),
         "tree" => project::tree(),
         "doctor" => project::doctor(),
+        "new" => match positional.as_slice() {
+            [eco, name] => project::new_project(&check_eco(eco)?, name, opt("--toolchain", "--toolchain")),
+            _ => Err("用法：rupm new lean <名稱> [--toolchain v4.x.0]".into()),
+        },
         "login" => publish::login(opt("--token", "--token")),
         "logout" => publish::logout(),
         "whoami" => publish::whoami(),

@@ -107,31 +107,101 @@ fn apply_conan(reference: &str, replace: bool) -> Result<bool, String> {
 
 // ---------------------------------------------------------------- install
 
-/// 安裝 Lean 套件：解析版本（預設最新的穩定 tag）、寫進 lakefile、記到 rupm.lock
+/// Lean 套件要用的版本：有 lean-toolchain 時挑相容的；want 是使用者指定的版本（不檢查相容、只提醒）
+fn lean_version(url: &str, want: Option<&str>, index_rev: Option<&str>, subdir: Option<&str>) -> Result<Option<Resolved>, String> {
+    let Some(project) = crate::lean::project_toolchain() else {
+        return match index_rev {
+            Some(rev) => resolve(url, Some(want.unwrap_or(rev)), want.is_none(), want.is_some()),
+            None => match want {
+                Some(w) => resolve(url, Some(w), false, true),
+                None => Ok(None),
+            },
+        };
+    };
+    let pt = crate::lean::tc_short(&project).to_string();
+    if let Some(w) = want {
+        let r = resolve(url, Some(w), false, true)?.expect("strict");
+        if let Some(tc) = crate::lean::toolchain_at(url, &r.commit, subdir) {
+            if crate::lean::tc_cmp(&tc, &project) != Some(std::cmp::Ordering::Equal) {
+                eprintln!("注意：{w} 用的是 {}，你的專案是 {pt}；可能編不過", crate::lean::tc_short(&tc));
+            }
+        }
+        return Ok(Some(r));
+    }
+    let remote = match git::ls_remote(url) {
+        Ok(r) => r,
+        Err(e) => {
+            eprintln!("注意：無法查詢版本（{e}）；沿用索引的設定");
+            return Ok(None);
+        }
+    };
+    use crate::lean::Pick;
+    match crate::lean::pick(url, &remote, subdir, &project) {
+        Pick::Exact(c) => {
+            println!("跟專案的 {pt} 相容的最新版：{}", c.version.label);
+            Ok(Some(c.version))
+        }
+        Pick::Older(c) => {
+            eprintln!(
+                "注意：沒有用 {pt} 的版本；改用 {}（{}，比專案舊，多半能用但不保證）",
+                c.version.label,
+                c.toolchain.as_deref().map(crate::lean::tc_short).unwrap_or("?")
+            );
+            Ok(Some(c.version))
+        }
+        Pick::None { newest } => {
+            let hint = match newest {
+                Some(c) => match c.toolchain {
+                    Some(tc) => format!(
+                        "最新版 {} 用的是 {}。可以把專案的 lean-toolchain 改成 {tc} 再裝，或指定版本：rupm install lean:<名稱>@{}",
+                        c.version.label,
+                        crate::lean::tc_short(&tc),
+                        c.version.label
+                    ),
+                    None => format!("讀不到它的 lean-toolchain；可以指定版本：rupm install lean:<名稱>@{}", c.version.label),
+                },
+                None => "它沒有任何版本".into(),
+            };
+            Err(format!("{url} 沒有跟你的專案（{pt}）相容的版本。{hint}"))
+        }
+    }
+}
+
+/// 安裝 Lean 套件：解析版本（有 lean-toolchain 時挑相容的，否則最新的穩定 tag）、寫進 lakefile、記到 rupm.lock
 pub fn install_lean(p: &Value, sync: bool, want: Option<&str>) -> Result<(), String> {
     let i = &p["install"];
     let name = i["lake"].as_str().or(p["name"].as_str()).ok_or("索引資料缺少套件名稱")?.to_string();
     let git_url = i["git"].as_str().map(String::from);
-    let mut rec = Locked { eco: "lean".into(), name: name.clone(), git: git_url.clone(), ..Default::default() };
-    // 指定了版本的 Reservoir 套件改用 git 依賴（Reservoir 的版本由 lake 決定）
-    let dep = match (i["scope"].as_str(), want) {
-        (Some(scope), None) => {
+    let subdir = i["subDir"].as_str().filter(|s| !s.is_empty()).map(String::from);
+    let mut rec = Locked { eco: "lean".into(), name: name.clone(), git: git_url.clone(), subdir: subdir.clone(), ..Default::default() };
+    let dep = match i["scope"].as_str() {
+        Some(scope) => {
+            // Reservoir 套件：有 toolchain 或指定版本時加上 rev（tag），否則由 lake 決定
+            let r = match &git_url {
+                Some(u) => lean_version(u, want, None, subdir.as_deref()).map_err(|e| e.replace("<名稱>", &name))?,
+                None if want.is_some() => return Err("索引資料缺少 git 位址，無法指定版本".into()),
+                None => None,
+            };
             rec.source = "reservoir".into();
             rec.scope = Some(scope.to_string());
-            LeanDep::Scope { name: name.clone(), scope: scope.to_string() }
+            rec.rev = r.as_ref().map(|r| r.label.clone());
+            rec.commit = r.map(|r| r.commit);
+            LeanDep::Scope { name: name.clone(), scope: scope.to_string(), rev: rec.rev.clone() }
         }
-        _ => {
+        None => {
             let git_url = git_url.ok_or("索引資料缺少 git 位址")?;
             let index_rev = i["rev"].as_str().unwrap_or("main");
-            let r = resolve(&git_url, Some(want.unwrap_or(index_rev)), want.is_none(), want.is_some())?;
+            let r = lean_version(&git_url, want, Some(index_rev), subdir.as_deref()).map_err(|e| e.replace("<名稱>", &name))?;
             let rev = r.as_ref().map(|r| r.label.clone()).unwrap_or_else(|| index_rev.to_string());
             rec.source = "git".into();
             rec.rev = Some(rev.clone());
             rec.commit = r.map(|r| r.commit);
-            rec.subdir = i["subDir"].as_str().filter(|s| !s.is_empty()).map(String::from);
-            LeanDep::Git { name: name.clone(), git: git_url, rev, sub_dir: rec.subdir.clone() }
+            LeanDep::Git { name: name.clone(), git: git_url, rev, sub_dir: subdir.clone() }
         }
     };
+    if let (Some(u), Some(c)) = (&rec.git, &rec.commit) {
+        crate::lean::warn_shared(u, c, subdir.as_deref());
+    }
     let file = lakefile().map(|(f, _)| f).unwrap_or("lakefile");
     let at = rec.rev.as_ref().map(|r| format!(" @ {r}")).unwrap_or_default();
     if apply_lean(&dep, false)? {
@@ -211,7 +281,7 @@ pub fn install_cpp(p: &Value, sync: bool, want: Option<&str>) -> Result<(), Stri
 
 fn lean_dep_of(p: &Locked) -> Result<LeanDep, String> {
     Ok(match p.source.as_str() {
-        "reservoir" => LeanDep::Scope { name: p.name.clone(), scope: p.scope.clone().ok_or_else(|| format!("rupm.lock 的 lean:{} 缺少 scope", p.name))? },
+        "reservoir" => LeanDep::Scope { name: p.name.clone(), scope: p.scope.clone().ok_or_else(|| format!("rupm.lock 的 lean:{} 缺少 scope", p.name))?, rev: p.rev.clone() },
         _ => LeanDep::Git {
             name: p.name.clone(),
             git: p.git.clone().ok_or_else(|| format!("rupm.lock 的 lean:{} 缺少 git", p.name))?,
@@ -330,7 +400,7 @@ pub fn find_outdated(lock: &Lock, names: &[String]) -> Vec<Newer> {
             }
             continue;
         }
-        if p.source == "reservoir" {
+        if p.source == "reservoir" && p.rev.is_none() {
             continue; // 版本由 lake 決定：lake update
         }
         let Some(url) = &p.git else { continue };
@@ -342,8 +412,31 @@ pub fn find_outdated(lock: &Lock, names: &[String]) -> Vec<Newer> {
             }
         };
         let rev = p.rev.clone().unwrap_or_default();
+        let pinned = git::version_key(&rev).is_some() && remote.tags.iter().any(|(t, _)| *t == rev);
+        // Lean 專案有 lean-toolchain：只建議相容的版本
+        if p.eco == "lean" && pinned {
+            if let Some(project) = crate::lean::project_toolchain() {
+                use crate::lean::Pick;
+                let best = match crate::lean::pick(url, &remote, p.subdir.as_deref(), &project) {
+                    Pick::Exact(c) | Pick::Older(c) => Some(c),
+                    Pick::None { .. } => None,
+                };
+                let newer = best.filter(|c| git::version_key(&c.version.label) > git::version_key(&rev));
+                let latest = remote.resolve(None, true).filter(|r| git::version_key(&r.label) > git::version_key(&rev));
+                match newer {
+                    Some(c) => out.push(Newer { pkg: p.clone(), current: rev.clone(), latest: c.version.label.clone(), target: Some(c.version), reference: None }),
+                    None => {
+                        if let Some(l) = latest {
+                            let tc = crate::lean::toolchain_at(url, &l.commit, p.subdir.as_deref()).map(|t| crate::lean::tc_short(&t).to_string()).unwrap_or_else(|| "?".into());
+                            println!("{}:{}：最新版 {} 用 {tc}，跟專案的 {} 不相容（換 toolchain 後再 rupm update）", p.eco, p.name, l.label, crate::lean::tc_short(&project));
+                        }
+                    }
+                }
+                continue;
+            }
+        }
         // 釘在 tag 上：看有沒有更新的穩定 tag；跟著分支：看分支有沒有新的 commit
-        let target = if git::version_key(&rev).is_some() && remote.tags.iter().any(|(t, _)| *t == rev) {
+        let target = if pinned {
             remote.resolve(None, true).filter(|r| git::version_key(&r.label) > git::version_key(&rev))
         } else {
             remote.resolve(Some(&rev), false).filter(|r| Some(&r.commit) != p.commit.as_ref())
@@ -533,4 +626,38 @@ pub fn doctor() -> Result<(), String> {
         }
     }
     if missing_needed > 0 { Err(format!("缺少 {missing_needed} 個這個專案需要的工具")) } else { Ok(()) }
+}
+
+// ---------------------------------------------------------------- new
+
+/// rupm new lean <名稱>：用最新的 Lean 正式版建立專案（lakefile.toml、lean-toolchain、一個 lean_lib）
+pub fn new_project(eco: &str, name: &str, toolchain: Option<String>) -> Result<(), String> {
+    if eco != "lean" {
+        return Err(format!("rupm new 目前只支援 lean（收到 {eco}）"));
+    }
+    if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
+        return Err("專案名稱只能用英數字、_、-".into());
+    }
+    let dir = Path::new(name);
+    if dir.exists() {
+        return Err(format!("{name} 已經存在"));
+    }
+    let tc = match toolchain {
+        Some(t) if t.contains(':') => t,
+        Some(t) => format!("leanprover/lean4:{t}"),
+        None => crate::lean::latest_toolchain().ok_or("查不到最新的 Lean 版本（可以用 --toolchain v4.x.0 指定）")?,
+    };
+    let lib: String = name.split(['-', '_']).filter(|s| !s.is_empty()).map(|s| s[..1].to_uppercase() + &s[1..]).collect();
+    let files = [
+        ("lean-toolchain", format!("{tc}\n")),
+        ("lakefile.toml", format!("name = \"{name}\"\nversion = \"0.1.0\"\ndefaultTargets = [\"{lib}\"]\n\n[[lean_lib]]\nname = \"{lib}\"\n")),
+        (&*format!("{lib}.lean"), format!("/-! {name}：用 rupm new 建立的 Lean 專案。 -/\n\ndef hello : String := \"world\"\n")),
+        (".gitignore", "/.lake\n".to_string()),
+    ];
+    std::fs::create_dir_all(dir).map_err(|e| format!("建立 {name} 失敗：{e}"))?;
+    for (f, text) in &files {
+        std::fs::write(dir.join(f), text).map_err(|e| format!("寫入 {f} 失敗：{e}"))?;
+    }
+    println!("已建立 {name}（{}）\n  cd {name}\n  rupm install lean:batteries    # 會挑跟 {} 相容的版本\n  lake build", crate::lean::tc_short(&tc), crate::lean::tc_short(&tc));
+    Ok(())
 }

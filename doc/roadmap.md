@@ -18,7 +18,7 @@ rupm 要補的是**缺好套件管理器的語言與生態**：
 flowchart LR
   v02["0.2 ✓<br/>搜尋、安裝、收錄<br/>監控 GitHub"]
   v03["0.3 ✓<br/>可重現的安裝<br/>rupm.lock"]
-  v04["0.4<br/>Lean 版本相容性"]
+  v04["0.4 ✓<br/>Lean 版本相容性"]
   v05["0.5<br/>可信的索引<br/>搜尋、統計、安全"]
   v06["0.6<br/>GitHub App<br/>建置驗證"]
   v07["0.7<br/>Cloudflare 應用商店"]
@@ -32,7 +32,7 @@ flowchart LR
 |---|---|---|
 | 0.2 ✓ | 搜尋、安裝、收錄 | 六種語言搜尋；Lean、C/C++、應用的索引；login / publish；監控 GitHub 自動加入索引 |
 | 0.3 ✓ | 可重現的安裝 | `rupm.lock`、`outdated` / `update` / `tree` / `doctor`；預先編好的執行檔 |
-| 0.4 | Lean 版本相容性 | 索引記錄每個版本的 `lean-toolchain`；依專案的 toolchain 挑相容版本 |
+| 0.4 ✓ | Lean 版本相容性 | 索引記錄每個版本的 `lean-toolchain`；依專案的 toolchain 挑相容版本 |
 | 0.5 | 可信的索引 | 全文搜尋與排序、安裝次數、徽章、名稱仿冒檢查、回報、`rupm audit` |
 | 0.6 | GitHub App 與建置驗證 | webhook 即時更新取代輪詢；CI 實際建置，網站顯示通過與否 |
 | 0.7 | Cloudflare 應用商店 | 安裝時自動建立 D1 / KV / secrets；`upgrade` 保留資料；網站一鍵安裝到 rucloud |
@@ -81,17 +81,18 @@ flowchart LR
 
 **完成條件**：在乾淨的機器上，用 `rupm.lock` 重裝一個 Lean 專案和一個 C/C++ 專案，結果的 commit 完全相同；測試涵蓋 lock 的寫入、讀取與 `update`。
 
-## 0.4：Lean 版本相容性
+## 0.4：Lean 版本相容性 ✓
 
 **目標**：rupm 裝的 Lean 套件一定能跟你的 toolchain 一起編譯，不能的話事先說清楚原因。
 
-- [ ] 索引記錄每個套件各 tag（沒有 tag 就取最近的 commit）的 `lean-toolchain`，以及它依賴的 mathlib 版本。
-- [ ] 安裝時讀使用者專案的 `lean-toolchain`，挑出 toolchain 相同（或已知相容）的最新版本。
-- [ ] 找不到相容版本時列出選項：可用的 toolchain、要升級到哪一版、哪些套件會受影響。
-- [ ] 多個依賴的 mathlib 版本要一致；不一致時說明衝突在哪裡。
-- [ ] `rupm outdated` / `update` 對 Lean 依賴只建議相容的版本。
-- [ ] 網站的 Lean 套件頁顯示「支援 Lean v4.x～v4.y」以及相容的 mathlib 版本。
-- [ ] 選用：`rupm new lean <名稱>` 用目前最新、相依套件最齊的 toolchain 建立專案。
+- [x] 安裝時讀專案的 `lean-toolchain`，逐一讀各版本（tag，最多 24 個；先看跟 toolchain 同名的 tag）的 `lean-toolchain`，挑 toolchain 相同的最新版。
+- [x] 沒有相同的就用比專案舊的最新版並提醒；全都比專案新時不安裝，說明最新版要哪個 toolchain、怎麼處理。`名稱@版本` 可以硬裝（會提醒）。
+- [x] 讀新依賴的 `lake-manifest.json`，共同依賴（mathlib、batteries…）跟專案版本不同時提醒。
+- [x] `rupm outdated` / `update` 對 Lean 依賴只建議相容的版本。
+- [x] Reservoir 套件也加上 `rev`（lakefile.toml 的 `rev =`、lakefile.lean 的 `@ git "..."`）。
+- [x] 網站的 Lean 套件頁顯示各版本的 toolchain 與支援範圍（`/api/lean/versions/<名稱>`，在 Worker 即時讀取、快取一天，不必改索引腳本）。
+- [x] `rupm new lean <名稱>`：用最新的 Lean 正式版建立專案。
+- 調整：原本計畫在索引腳本裡記錄每個版本的 toolchain，改成 CLI 安裝時與網站上即時讀取，索引不必重建、也不會過期。
 
 **完成條件**：在 toolchain 不同的三個專案裡安裝同一個套件，各自拿到相容的版本；不相容時錯誤訊息講得出原因。
 
@@ -196,6 +197,17 @@ flowchart LR
 - [ ] 錯誤訊息逐一檢查：每個錯誤都要說明原因和下一步怎麼做。
 
 ---
+
+## 1.x 之後
+
+### 發現還沒發佈的套件（npm、Rust、Python 等）
+
+這些語言已經有很好的套件管理器，但 GitHub 上很多好用的專案從來沒有發佈到官方 registry。
+
+- 搜尋時同時搜 GitHub 上該語言的專案（`package.json`、`Cargo.toml`、`pyproject.toml`），依星數排序。
+- 每筆結果標示「已發佈」（在 npm / crates.io / PyPI 上，連到 registry 頁面）或「未發佈」（只在 GitHub）。
+- 網站與 `rupm search` 加上過濾選項：全部、已發佈、未發佈。
+- 未發佈的也能裝：npm 用 `npm install github:owner/repo`、cargo 用 `cargo add --git`、pip 用 `pip install git+https://...`，版本一樣記在 `rupm.lock`。
 
 ## 暫時不做
 

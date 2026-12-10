@@ -5,6 +5,7 @@
 //   GET /api/pkg/:eco/:name         單一套件的詳細資料與安裝方式
 //   POST /api/publish、DELETE /api/publish/:eco/:name、GET /api/whoami
 //                                   使用者收錄自己在 GitHub 上的專案（見 publish.js）
+//   GET /api/lean/versions/:name    Lean 套件各版本（tag）的 lean-toolchain（快取一天）
 //   GET /api/watch                  監控 GitHub 自動加入索引的狀態（見 watch.js）
 //   其他                             靜態檔案（public/，由 Assets 提供）
 // Lean、C/C++ 與 Cloudflare 應用（Cloudflare Workers / rucloud）的索引存在 D1（資料來自 public/data/*.json，第一次請求時灌入，版本變了就重灌）；
@@ -69,6 +70,11 @@ export default {
         if (!INDEXED.includes(eco)) return json({ error: `top 只有 ${INDEXED.join('、')}` }, 400);
         const { results } = await env.DB.prepare('SELECT data FROM packages WHERE eco = ? ORDER BY stars DESC').bind(eco).all();
         return json({ eco, results: results.map((r) => JSON.parse(r.data)) });
+      }
+      const lv = path.match(/^\/api\/lean\/versions\/(.+)$/);
+      if (lv) {
+        const v = await leanVersions(env, decodeURIComponent(lv[1]));
+        return v ? json(v) : json({ error: '找不到套件' }, 404);
       }
       const m = path.match(/^\/api\/pkg\/([a-z]+)\/(.+)$/);
       if (m) {
@@ -262,4 +268,61 @@ function withInstall(p) {
     snippet = `pip install ${p.name}`;
   }
   return { ...p, rupm: cmd, manifest: file, snippet };
+}
+
+// ---------------------------------------------------------------- Lean 版本相容
+
+/** tag 的版本號：v4.20.0 → [4,20,0]；rc / nightly 等是預覽版 */
+export function tagVersion(tag) {
+  const m = String(tag).match(/^[A-Za-z_\-./]*?(\d+(?:\.\d+)*)(.*)$/);
+  if (!m) return null;
+  const nums = m[1].split('.').map(Number);
+  if (nums[0] >= 1000) return null;
+  const pre = /(rc|alpha|beta|pre|nightly|dev|snapshot)/i.test(tag);
+  return { nums, pre };
+}
+
+function cmpVersion(a, b) {
+  if (a.pre !== b.pre) return a.pre ? -1 : 1;
+  for (let i = 0; i < Math.max(a.nums.length, b.nums.length); i++) {
+    const d = (a.nums[i] || 0) - (b.nums[i] || 0);
+    if (d) return d;
+  }
+  return 0;
+}
+
+const LEAN_VERSIONS_TTL = 864e5;
+const LEAN_VERSIONS_MAX = 15;
+
+async function leanVersions(env, name) {
+  const row = await env.DB.prepare("SELECT data FROM packages WHERE eco = 'lean' AND lower(name) = lower(?)").bind(name).first();
+  if (!row) return null;
+  const p = JSON.parse(row.data);
+  const sub = (p.install && p.install.subDir) || p.path || '';
+  const key = `leanv:${p.repo}/${sub}`;
+  const cached = await env.DB.prepare('SELECT value FROM meta WHERE key = ?').bind(key).first();
+  if (cached) {
+    const c = JSON.parse(cached.value);
+    if (Date.now() - new Date(c.at) < LEAN_VERSIONS_TTL) return c;
+  }
+  const headers = { 'user-agent': UA, accept: 'application/vnd.github+json' };
+  if (env.GITHUB_TOKEN) headers.authorization = `Bearer ${env.GITHUB_TOKEN}`;
+  const res = await fetch(`https://api.github.com/repos/${p.repo}/tags?per_page=100`, { headers });
+  const tags = res.ok ? await res.json() : [];
+  const toolchain = async (ref) => {
+    for (const f of sub ? [`${sub}/lean-toolchain`, 'lean-toolchain'] : ['lean-toolchain']) {
+      const r = await fetch(`https://raw.githubusercontent.com/${p.repo}/${encodeURIComponent(ref)}/${f}`, { headers: { 'user-agent': UA } });
+      if (r.ok) return (await r.text()).trim();
+    }
+    return null;
+  };
+  const sorted = tags
+    .map((t) => ({ tag: t.name, commit: t.commit && t.commit.sha, v: tagVersion(t.name) }))
+    .filter((t) => t.v)
+    .sort((a, b) => cmpVersion(b.v, a.v))
+    .slice(0, LEAN_VERSIONS_MAX);
+  const versions = await Promise.all(sorted.map(async (t) => ({ tag: t.tag, commit: t.commit, toolchain: await toolchain(t.tag) })));
+  const out = { name: p.name, repo: p.repo, subDir: sub, at: new Date().toISOString(), head: await toolchain('HEAD'), versions };
+  if (res.ok) await env.DB.prepare('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)').bind(key, JSON.stringify(out)).run();
+  return out;
 }
