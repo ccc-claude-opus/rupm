@@ -1,0 +1,2826 @@
+{
+ "eco": "app",
+ "generated": "2026-12-10T00:30:24Z",
+ "count": 100,
+ "packages": [
+  {
+   "eco": "app",
+   "name": "moltworker",
+   "repo": "cloudflare/moltworker",
+   "description": "Run OpenClaw, (formerly Moltbot, formerly Clawdbot) on Cloudflare Workers",
+   "stars": 9942,
+   "license": "Apache-2.0",
+   "homepage": "https://blog.cloudflare.com/moltworker-self-hosted-ai-agent/",
+   "topics": [
+    "ai-agents",
+    "cloudflare-workers"
+   ],
+   "branch": "main",
+   "updated": "2026-05-09",
+   "path": "",
+   "bindings": [
+    "R2",
+    "Durable Objects",
+    "Assets",
+    "Browser Rendering",
+    "Cron"
+   ],
+   "source": "https://github.com/cloudflare/moltworker",
+   "install": {
+    "git": "https://github.com/cloudflare/moltworker",
+    "branch": "main",
+    "path": "",
+    "app": "moltbot-sandbox"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "edgetunnel",
+   "repo": "zizifn/edgetunnel",
+   "description": "Running V2ray inside edge/serverless runtime",
+   "stars": 9367,
+   "license": "GPL-2.0",
+   "homepage": "",
+   "topics": [
+    "cloudflare-workers",
+    "edgefunctions",
+    "v2ray",
+    "v2ray-cloudflare",
+    "v2ray-edge",
+    "v2ray-js",
+    "v2ray-nodejs",
+    "v2ray-serverless",
+    "v2ray-worker"
+   ],
+   "branch": "main",
+   "updated": "2024-11-27",
+   "path": "",
+   "bindings": [],
+   "source": "https://github.com/zizifn/edgetunnel",
+   "install": {
+    "git": "https://github.com/zizifn/edgetunnel",
+    "branch": "main",
+    "path": "",
+    "app": "cf-worker-ws-dev-0415"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "mailflare",
+   "repo": "hieunc229/mailflare",
+   "description": "Email and Workspace, open-source for Professionals and Teams",
+   "stars": 8982,
+   "license": "AGPL-3.0",
+   "homepage": "https://mailflare.co",
+   "topics": [
+    "cloudflare",
+    "cloudflare-workers",
+    "email",
+    "open-source"
+   ],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "",
+   "bindings": [
+    "D1",
+    "R2",
+    "Durable Objects",
+    "Queues",
+    "Workers AI",
+    "Assets",
+    "Service bindings",
+    "Cron"
+   ],
+   "source": "https://github.com/hieunc229/mailflare",
+   "install": {
+    "git": "https://github.com/hieunc229/mailflare",
+    "branch": "main",
+    "path": "",
+    "app": "mailflare"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "60s",
+   "repo": "vikiboss/60s",
+   "description": "⏰ 60s API 免费接口。每天 60 秒看世界、奥运奖牌榜、小红书/B站/微博/抖音/知乎热搜、金价、油价、天气、翻译、壁纸、Epic 游戏、二维码、猫眼票房｜一系列 高质量、开源、可靠、全球 CDN 加速 的开放 API 集合，支持 Docker / Deno / Bun / Cloudflare Workers / Node.js 部署",
+   "stars": 6009,
+   "license": "MIT",
+   "homepage": "https://docs.60s-api.viki.moe",
+   "topics": [
+    "60s",
+    "api",
+    "bilibili",
+    "bing",
+    "bun",
+    "cloudflare-workers",
+    "deno",
+    "docker",
+    "entertainment",
+    "fun",
+    "news",
+    "today-in-history",
+    "typescript",
+    "weibo",
+    "youdao"
+   ],
+   "branch": "main",
+   "updated": "2026-12-07",
+   "path": "",
+   "bindings": [],
+   "source": "https://github.com/vikiboss/60s",
+   "install": {
+    "git": "https://github.com/vikiboss/60s",
+    "branch": "main",
+    "path": "",
+    "app": "60s"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "sublink-worker",
+   "repo": "7Sageer/sublink-worker",
+   "description": "One Worker, All Subscriptions",
+   "stars": 5683,
+   "license": "MIT",
+   "homepage": "https://sublink.works/",
+   "topics": [
+    "clash",
+    "clash-meta",
+    "cloudflare-workers",
+    "mihomo",
+    "singbox",
+    "v2rayn",
+    "v2rayng",
+    "xray-core"
+   ],
+   "branch": "main",
+   "updated": "2026-12-01",
+   "path": "",
+   "bindings": [
+    "KV",
+    "Assets"
+   ],
+   "source": "https://github.com/7Sageer/sublink-worker",
+   "install": {
+    "git": "https://github.com/7Sageer/sublink-worker",
+    "branch": "main",
+    "path": "",
+    "app": "sublink-worker"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "vibesdk",
+   "repo": "cloudflare/vibesdk",
+   "description": "An open-source vibe coding platform that helps you build your own vibe-coding platform, built entirely on Cloudflare stack",
+   "stars": 5499,
+   "license": "MIT",
+   "homepage": "https://build.cloudflare.dev",
+   "topics": [
+    "ai",
+    "cloudflare-workers",
+    "coding-agent",
+    "durable-objects",
+    "text-to-app",
+    "vibe-coding"
+   ],
+   "branch": "main",
+   "updated": "2026-10-22",
+   "path": "",
+   "bindings": [
+    "D1",
+    "KV",
+    "R2",
+    "Durable Objects",
+    "Workers AI",
+    "Assets",
+    "Browser Rendering"
+   ],
+   "source": "https://github.com/cloudflare/vibesdk",
+   "install": {
+    "git": "https://github.com/cloudflare/vibesdk",
+    "branch": "main",
+    "path": "",
+    "app": "vibesdk-production"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "nodewarden",
+   "repo": "shuaiplus/nodewarden",
+   "description": "Bitwarden-compatible server running on Cloudflare Workers",
+   "stars": 4476,
+   "license": "NOASSERTION",
+   "homepage": "https://nodewarden.app",
+   "topics": [
+    "bitwarden",
+    "cloudflare",
+    "cloudflare-d1",
+    "cloudflare-r2",
+    "cloudflare-workers",
+    "end-to-end-encryption",
+    "nodewarden",
+    "password",
+    "password-manager",
+    "preact",
+    "self-hosted",
+    "serverless",
+    "typescript",
+    "vaultwarden",
+    "web-vault",
+    "workers",
+    "zero-knowledge"
+   ],
+   "branch": "main",
+   "updated": "2026-12-07",
+   "path": "",
+   "bindings": [
+    "D1",
+    "R2",
+    "Durable Objects",
+    "Assets",
+    "Cron"
+   ],
+   "source": "https://github.com/shuaiplus/nodewarden",
+   "install": {
+    "git": "https://github.com/shuaiplus/nodewarden",
+    "branch": "main",
+    "path": "",
+    "app": "nodewarden"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "edgeever",
+   "repo": "tianma-if/edgeever",
+   "description": "AI-native note-taking app & Evernote/Obsidian alternative. Instant all-platform sync, rich notes (tables, mind maps, diagrams, posters), web clipper & MCP. 100% free on Cloudflare or Docker.",
+   "stars": 4196,
+   "license": "AGPL-3.0",
+   "homepage": "https://edgeever.org",
+   "topics": [
+    "ai-agent",
+    "cloudflare",
+    "cloudflare-workers",
+    "diagrams",
+    "docker",
+    "evernote",
+    "evernote-alternative",
+    "knowledge-base",
+    "markdown",
+    "mcp",
+    "mindmap",
+    "note-taking",
+    "notion-alternative",
+    "obsidian",
+    "obsidian-alternative",
+    "offline-first",
+    "pkm",
+    "second-brain",
+    "self-hosted",
+    "web-clipper"
+   ],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "",
+   "bindings": [
+    "D1",
+    "R2",
+    "Durable Objects",
+    "Assets"
+   ],
+   "source": "https://github.com/tianma-if/edgeever",
+   "install": {
+    "git": "https://github.com/tianma-if/edgeever",
+    "branch": "main",
+    "path": "",
+    "app": "edgeever"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "microfeed",
+   "repo": "microfeed/microfeed",
+   "description": "an agentic cms self-hosted on cloudflare, for podcasts, blogs, photos, videos, documents, and curated urls.",
+   "stars": 4153,
+   "license": "AGPL-3.0",
+   "homepage": "https://www.microfeed.org/",
+   "topics": [
+    "agentic-cms",
+    "agentic-workflow",
+    "cloudflare",
+    "cloudflare-d1",
+    "cloudflare-queues",
+    "cloudflare-r2",
+    "cloudflare-workers",
+    "cloudflare-zero-trust",
+    "cms",
+    "headless-cms",
+    "mcp",
+    "mcp-server",
+    "podcast-host",
+    "serverless",
+    "webmcp"
+   ],
+   "branch": "main",
+   "updated": "2026-12-05",
+   "path": "",
+   "bindings": [
+    "D1",
+    "R2",
+    "Queues",
+    "Assets",
+    "Cron"
+   ],
+   "source": "https://github.com/microfeed/microfeed",
+   "install": {
+    "git": "https://github.com/microfeed/microfeed",
+    "branch": "main",
+    "path": "",
+    "app": "microfeed"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "serverless-dns",
+   "repo": "serverless-dns/serverless-dns",
+   "description": "The RethinkDNS resolver that deploys to Cloudflare Workers, Deno Deploy, Fastly, and Fly.io",
+   "stars": 3853,
+   "license": "MPL-2.0",
+   "homepage": "https://rethinkdns.com/configure",
+   "topics": [
+    "adblock",
+    "cloudflare",
+    "cloudflare-workers",
+    "deno",
+    "dns-over-https",
+    "dns-over-tls",
+    "doh",
+    "fastly",
+    "fastly-compute-at-edge",
+    "flyio",
+    "nodejs",
+    "pihole",
+    "serverless",
+    "workers"
+   ],
+   "branch": "main",
+   "updated": "2026-05-06",
+   "path": "",
+   "bindings": [],
+   "source": "https://github.com/serverless-dns/serverless-dns",
+   "install": {
+    "git": "https://github.com/serverless-dns/serverless-dns",
+    "branch": "main",
+    "path": "",
+    "app": "serverless-dns"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "chatgpt-telegram-workers",
+   "repo": "tbxark/ChatGPT-Telegram-Workers",
+   "description": "Easily deploy your Telegram ChatGPT bot on Cloudflare Workers (or Vercel, Docker...).",
+   "stars": 3831,
+   "license": "MIT",
+   "homepage": "",
+   "topics": [
+    "bot",
+    "chatgpt",
+    "cloudflare",
+    "cloudflare-workers",
+    "gpt",
+    "serverless",
+    "telegram",
+    "telegram-bot",
+    "vercel"
+   ],
+   "branch": "master",
+   "updated": "2026-12-03",
+   "path": "",
+   "bindings": [
+    "KV",
+    "Workers AI"
+   ],
+   "source": "https://github.com/tbxark/ChatGPT-Telegram-Workers",
+   "install": {
+    "git": "https://github.com/tbxark/ChatGPT-Telegram-Workers",
+    "branch": "master",
+    "path": "",
+    "app": "chatgpt-telegram-workers"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "edtunnel",
+   "repo": "6Kmfi6HP/EDtunnel",
+   "description": "EDtunnel 是一个基于 Cloudflare Workers 和 Pages 的代理工具，支持多种协议和配置选项。  EDtunnel is a proxy tool based on Cloudflare Workers and Pages, supporting multiple protocols and configuration options.",
+   "stars": 3083,
+   "license": "MIT",
+   "homepage": "https://cfworker.edtunnel.best/",
+   "topics": [
+    "cloudflare",
+    "cloudflare-pages",
+    "cloudflare-workers",
+    "edtunnel",
+    "nodejs",
+    "v2ray",
+    "vless",
+    "xray"
+   ],
+   "branch": "main",
+   "updated": "2026-04-25",
+   "path": "",
+   "bindings": [],
+   "source": "https://github.com/6Kmfi6HP/EDtunnel",
+   "install": {
+    "git": "https://github.com/6Kmfi6HP/EDtunnel",
+    "branch": "main",
+    "path": "",
+    "app": "cf-worker-ws-dev"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "cf-workers-status-page",
+   "repo": "eidam/cf-workers-status-page",
+   "description": "Monitor your websites, showcase status including daily history, and get Slack/Telegram/Discord notification whenever your website status changes. Using Cloudflare Workers, CRON Triggers, and KV storage.",
+   "stars": 2813,
+   "license": "MIT",
+   "homepage": "https://status-page.eidam.dev",
+   "topics": [
+    "cloudflare-workers",
+    "cloudflare-workers-cron",
+    "cloudflare-workers-kv",
+    "discord",
+    "flareact",
+    "monitoring",
+    "slack-notifications",
+    "status-page",
+    "telegram-notification",
+    "wrangler"
+   ],
+   "branch": "main",
+   "updated": "2024-08-21",
+   "path": "",
+   "bindings": [
+    "Cron"
+   ],
+   "source": "https://github.com/eidam/cf-workers-status-page",
+   "install": {
+    "git": "https://github.com/eidam/cf-workers-status-page",
+    "branch": "main",
+    "path": "",
+    "app": "cf-workers-status-page"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "hacker-podcast",
+   "repo": "miantiao-me/hacker-podcast",
+   "description": "一个基于 AI 的 Hacker News 中文播客项目，每天自动抓取 Hacker News 热门文章，通过 AI 生成中文总结并转换为播客内容。",
+   "stars": 2606,
+   "license": "AGPL-3.0",
+   "homepage": "https://hacker-podcast.agi.li",
+   "topics": [
+    "ai",
+    "ai-agent",
+    "ai-workflow",
+    "cloudflare",
+    "cloudflare-workers",
+    "cloudflare-workflows",
+    "hacker-news",
+    "nextjs"
+   ],
+   "branch": "main",
+   "updated": "2026-10-21",
+   "path": "",
+   "bindings": [
+    "KV",
+    "R2",
+    "Assets"
+   ],
+   "source": "https://github.com/miantiao-me/hacker-podcast",
+   "install": {
+    "git": "https://github.com/miantiao-me/hacker-podcast",
+    "branch": "main",
+    "path": "",
+    "app": "hacker-podcast"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "agent-commerce-analytics-template",
+   "repo": "cloudflare/templates",
+   "description": "Live demo: https://agent-commerce-analytics-template.templates.workers.dev/",
+   "stars": 2191,
+   "license": "MIT",
+   "homepage": "https://workers.cloudflare.com",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "agent-commerce-analytics-template",
+   "bindings": [
+    "KV",
+    "Assets"
+   ],
+   "source": "https://github.com/cloudflare/templates/tree/main/agent-commerce-analytics-template",
+   "install": {
+    "git": "https://github.com/cloudflare/templates",
+    "branch": "main",
+    "path": "agent-commerce-analytics-template",
+    "app": "agent-commerce-analytics-template"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "agent-visibility-template",
+   "repo": "cloudflare/templates",
+   "description": "Search is shifting from links to answers. To show up in those answers, your content has to be readable by AI agents and crawlers — in whatever convention each one looks for. This template makes your s",
+   "stars": 2191,
+   "license": "MIT",
+   "homepage": "https://workers.cloudflare.com",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "agent-visibility-template",
+   "bindings": [
+    "KV",
+    "Workers AI",
+    "Assets"
+   ],
+   "source": "https://github.com/cloudflare/templates/tree/main/agent-visibility-template",
+   "install": {
+    "git": "https://github.com/cloudflare/templates",
+    "branch": "main",
+    "path": "agent-visibility-template",
+    "app": "agent-visibility-template"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "ai-brand-visibility-template",
+   "repo": "cloudflare/templates",
+   "description": "Test whether AI models mention your brand when answering relevant queries. Runs prompts through GPT-5.4, Claude Sonnet 4, Gemini 3 Flash, Llama 4, and Mistral — all through Cloudflare AI Gateway. No A",
+   "stars": 2191,
+   "license": "MIT",
+   "homepage": "https://workers.cloudflare.com",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "ai-brand-visibility-template",
+   "bindings": [
+    "KV",
+    "Queues",
+    "Workers AI"
+   ],
+   "source": "https://github.com/cloudflare/templates/tree/main/ai-brand-visibility-template",
+   "install": {
+    "git": "https://github.com/cloudflare/templates",
+    "branch": "main",
+    "path": "ai-brand-visibility-template",
+    "app": "ai-brand-visibility-template"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "astro-blog-starter-template",
+   "repo": "cloudflare/templates",
+   "description": "Create a blog with Astro and deploy it on Cloudflare Workers as a static website.",
+   "stars": 2191,
+   "license": "MIT",
+   "homepage": "https://workers.cloudflare.com",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "astro-blog-starter-template",
+   "bindings": [
+    "Assets"
+   ],
+   "source": "https://github.com/cloudflare/templates/tree/main/astro-blog-starter-template",
+   "install": {
+    "git": "https://github.com/cloudflare/templates",
+    "branch": "main",
+    "path": "astro-blog-starter-template",
+    "app": "astro-blog-starter-template"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "chanfana-openapi-template",
+   "repo": "cloudflare/templates",
+   "description": "This is a Cloudflare Worker with OpenAPI 3.1 Auto Generation and Validation using chanfana and Hono.",
+   "stars": 2191,
+   "license": "MIT",
+   "homepage": "https://workers.cloudflare.com",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "chanfana-openapi-template",
+   "bindings": [
+    "D1"
+   ],
+   "source": "https://github.com/cloudflare/templates/tree/main/chanfana-openapi-template",
+   "install": {
+    "git": "https://github.com/cloudflare/templates",
+    "branch": "main",
+    "path": "chanfana-openapi-template",
+    "app": "chanfana-openapi-template"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "commerce-llms-txt-template",
+   "repo": "cloudflare/templates",
+   "description": "Make your product catalog visible to AI shopping agents. This template serves a dynamic /llms.txt endpoint that uses Workers AI to transform raw product specs into natural language descriptions agents",
+   "stars": 2191,
+   "license": "MIT",
+   "homepage": "https://workers.cloudflare.com",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "commerce-llms-txt-template",
+   "bindings": [
+    "KV",
+    "Workers AI",
+    "Assets"
+   ],
+   "source": "https://github.com/cloudflare/templates/tree/main/commerce-llms-txt-template",
+   "install": {
+    "git": "https://github.com/cloudflare/templates",
+    "branch": "main",
+    "path": "commerce-llms-txt-template",
+    "app": "commerce-llms-txt-template"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "containers-template",
+   "repo": "cloudflare/templates",
+   "description": "Run a Go HTTP server in Cloudflare Containers, with a Worker routing requests to named instances, a single shared instance, or a pool of three instances.",
+   "stars": 2191,
+   "license": "MIT",
+   "homepage": "https://workers.cloudflare.com",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "containers-template",
+   "bindings": [
+    "Durable Objects"
+   ],
+   "source": "https://github.com/cloudflare/templates/tree/main/containers-template",
+   "install": {
+    "git": "https://github.com/cloudflare/templates",
+    "branch": "main",
+    "path": "containers-template",
+    "app": "containers-template"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "d1-starter-sessions-api-template",
+   "repo": "cloudflare/templates",
+   "description": "Starter repository using Cloudflare Workers with D1 database and the new D1 Sessions API for read replication.",
+   "stars": 2191,
+   "license": "MIT",
+   "homepage": "https://workers.cloudflare.com",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "d1-starter-sessions-api-template",
+   "bindings": [
+    "D1",
+    "Assets"
+   ],
+   "source": "https://github.com/cloudflare/templates/tree/main/d1-starter-sessions-api-template",
+   "install": {
+    "git": "https://github.com/cloudflare/templates",
+    "branch": "main",
+    "path": "d1-starter-sessions-api-template",
+    "app": "d1-starter-sessions-api-template"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "d1-template",
+   "repo": "cloudflare/templates",
+   "description": "D1 is Cloudflare's native serverless SQL database (docs). This project demonstrates using a Worker with a D1 binding to execute a SQL statement. A simple frontend displays the result of this query:",
+   "stars": 2191,
+   "license": "MIT",
+   "homepage": "https://workers.cloudflare.com",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "d1-template",
+   "bindings": [
+    "D1"
+   ],
+   "source": "https://github.com/cloudflare/templates/tree/main/d1-template",
+   "install": {
+    "git": "https://github.com/cloudflare/templates",
+    "branch": "main",
+    "path": "d1-template",
+    "app": "d1-template"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "durable-chat-template",
+   "repo": "cloudflare/templates",
+   "description": "With this template, you can deploy your own chat app to converse with other users in real-time. Going to the demo website puts you into a unique chat room based on the ID in the url. Share that ID wit",
+   "stars": 2191,
+   "license": "MIT",
+   "homepage": "https://workers.cloudflare.com",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "durable-chat-template",
+   "bindings": [
+    "Durable Objects",
+    "Assets"
+   ],
+   "source": "https://github.com/cloudflare/templates/tree/main/durable-chat-template",
+   "install": {
+    "git": "https://github.com/cloudflare/templates",
+    "branch": "main",
+    "path": "durable-chat-template",
+    "app": "durable-chat-template"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "email-routing-template",
+   "repo": "cloudflare/templates",
+   "description": "Forward incoming email from approved senders to a verified destination address with Cloudflare Email Routing.",
+   "stars": 2191,
+   "license": "MIT",
+   "homepage": "https://workers.cloudflare.com",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "email-routing-template",
+   "bindings": [
+    "Assets"
+   ],
+   "source": "https://github.com/cloudflare/templates/tree/main/email-routing-template",
+   "install": {
+    "git": "https://github.com/cloudflare/templates",
+    "branch": "main",
+    "path": "email-routing-template",
+    "app": "email-routing-template"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "email-sending-template",
+   "repo": "cloudflare/templates",
+   "description": "Send a fixed transactional email securely with the Cloudflare Email Service binding.",
+   "stars": 2191,
+   "license": "MIT",
+   "homepage": "https://workers.cloudflare.com",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "email-sending-template",
+   "bindings": [
+    "Assets"
+   ],
+   "source": "https://github.com/cloudflare/templates/tree/main/email-sending-template",
+   "install": {
+    "git": "https://github.com/cloudflare/templates",
+    "branch": "main",
+    "path": "email-sending-template",
+    "app": "email-sending-template"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "grpc-container-template",
+   "repo": "cloudflare/templates",
+   "description": "Run a bidirectional streaming gRPC service inside a Cloudflare Container and proxy its raw bytes through a Worker and Durable Object.",
+   "stars": 2191,
+   "license": "MIT",
+   "homepage": "https://workers.cloudflare.com",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "grpc-container-template",
+   "bindings": [
+    "Durable Objects"
+   ],
+   "source": "https://github.com/cloudflare/templates/tree/main/grpc-container-template",
+   "install": {
+    "git": "https://github.com/cloudflare/templates",
+    "branch": "main",
+    "path": "grpc-container-template",
+    "app": "grpc-container-template"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "hello-world-do-template",
+   "repo": "cloudflare/templates",
+   "description": "This is a Durable Object starter template. It comes with a sayHello method that returns Hello World!.",
+   "stars": 2191,
+   "license": "MIT",
+   "homepage": "https://workers.cloudflare.com",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "hello-world-do-template",
+   "bindings": [
+    "Durable Objects"
+   ],
+   "source": "https://github.com/cloudflare/templates/tree/main/hello-world-do-template",
+   "install": {
+    "git": "https://github.com/cloudflare/templates",
+    "branch": "main",
+    "path": "hello-world-do-template",
+    "app": "hello-world-do-template"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "internal-sites-template",
+   "repo": "cloudflare/templates",
+   "description": "Deploy an internal drag-and-drop static site platform for your company using Workers for Platforms. Employees upload files and get a live URL -- every site is protected behind Cloudflare Access.",
+   "stars": 2191,
+   "license": "MIT",
+   "homepage": "https://workers.cloudflare.com",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "internal-sites-template",
+   "bindings": [
+    "D1"
+   ],
+   "source": "https://github.com/cloudflare/templates/tree/main/internal-sites-template",
+   "install": {
+    "git": "https://github.com/cloudflare/templates",
+    "branch": "main",
+    "path": "internal-sites-template",
+    "app": "internal-sites-template"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "llm-chat-app-template",
+   "repo": "cloudflare/templates",
+   "description": "A simple, ready-to-deploy chat application template powered by Cloudflare Workers AI. This template provides a clean starting point for building AI chat applications with streaming responses.",
+   "stars": 2191,
+   "license": "MIT",
+   "homepage": "https://workers.cloudflare.com",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "llm-chat-app-template",
+   "bindings": [
+    "Workers AI",
+    "Assets"
+   ],
+   "source": "https://github.com/cloudflare/templates/tree/main/llm-chat-app-template",
+   "install": {
+    "git": "https://github.com/cloudflare/templates",
+    "branch": "main",
+    "path": "llm-chat-app-template",
+    "app": "llm-chat-app-template"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "microfrontend-template",
+   "repo": "cloudflare/templates",
+   "description": "A production-ready Cloudflare Workers router that enables vertical microfrontend architecture by routing requests to separate Worker services based on path expressions, while handling all the complex ",
+   "stars": 2191,
+   "license": "MIT",
+   "homepage": "https://workers.cloudflare.com",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "microfrontend-template",
+   "bindings": [
+    "Service bindings"
+   ],
+   "source": "https://github.com/cloudflare/templates/tree/main/microfrontend-template",
+   "install": {
+    "git": "https://github.com/cloudflare/templates",
+    "branch": "main",
+    "path": "microfrontend-template",
+    "app": "microfrontend-template"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "multiplayer-globe-template",
+   "repo": "cloudflare/templates",
+   "description": "Using the power of Durable Objects, this example shows website visitor locations in real-time. Anyone around the world visiting the demo website will be displayed as a dot on the globe! This template ",
+   "stars": 2191,
+   "license": "MIT",
+   "homepage": "https://workers.cloudflare.com",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "multiplayer-globe-template",
+   "bindings": [
+    "Durable Objects",
+    "Assets"
+   ],
+   "source": "https://github.com/cloudflare/templates/tree/main/multiplayer-globe-template",
+   "install": {
+    "git": "https://github.com/cloudflare/templates",
+    "branch": "main",
+    "path": "multiplayer-globe-template",
+    "app": "multiplayer-globe-template"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "mysql-hyperdrive-template",
+   "repo": "cloudflare/templates",
+   "description": "Hyperdrive makes connecting to your regional SQL database from Cloudflare Workers fast by:",
+   "stars": 2191,
+   "license": "MIT",
+   "homepage": "https://workers.cloudflare.com",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "mysql-hyperdrive-template",
+   "bindings": [
+    "Assets",
+    "Hyperdrive"
+   ],
+   "source": "https://github.com/cloudflare/templates/tree/main/mysql-hyperdrive-template",
+   "install": {
+    "git": "https://github.com/cloudflare/templates",
+    "branch": "main",
+    "path": "mysql-hyperdrive-template",
+    "app": "mysql-hyperdrive-template"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "next-starter-template",
+   "repo": "cloudflare/templates",
+   "description": "This is a Next.js project bootstrapped with create-next-app. It's deployed on Cloudflare Workers as a static website.",
+   "stars": 2191,
+   "license": "MIT",
+   "homepage": "https://workers.cloudflare.com",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "next-starter-template",
+   "bindings": [
+    "Assets"
+   ],
+   "source": "https://github.com/cloudflare/templates/tree/main/next-starter-template",
+   "install": {
+    "git": "https://github.com/cloudflare/templates",
+    "branch": "main",
+    "path": "next-starter-template",
+    "app": "next-starter-template"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "nlweb-template",
+   "repo": "cloudflare/templates",
+   "description": "This is a NLWeb starter template.",
+   "stars": 2191,
+   "license": "MIT",
+   "homepage": "https://workers.cloudflare.com",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "nlweb-template",
+   "bindings": [
+    "Durable Objects",
+    "Workers AI",
+    "Assets"
+   ],
+   "source": "https://github.com/cloudflare/templates/tree/main/nlweb-template",
+   "install": {
+    "git": "https://github.com/cloudflare/templates",
+    "branch": "main",
+    "path": "nlweb-template",
+    "app": "nlweb-template"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "nodejs-http-server-template",
+   "repo": "cloudflare/templates",
+   "description": "A simple Node.js HTTP server template using the built-in node:http module, designed to run on Cloudflare Workers.",
+   "stars": 2191,
+   "license": "MIT",
+   "homepage": "https://workers.cloudflare.com",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "nodejs-http-server-template",
+   "bindings": [],
+   "source": "https://github.com/cloudflare/templates/tree/main/nodejs-http-server-template",
+   "install": {
+    "git": "https://github.com/cloudflare/templates",
+    "branch": "main",
+    "path": "nodejs-http-server-template",
+    "app": "nodejs-http-server-template"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "openauth-template",
+   "repo": "cloudflare/templates",
+   "description": "OpenAuth is a universal provider for managing user authentication. By deploying OpenAuth on Cloudflare Workers, you can add scalable authentication to your application. This demo showcases login, user",
+   "stars": 2191,
+   "license": "MIT",
+   "homepage": "https://workers.cloudflare.com",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "openauth-template",
+   "bindings": [
+    "D1",
+    "KV"
+   ],
+   "source": "https://github.com/cloudflare/templates/tree/main/openauth-template",
+   "install": {
+    "git": "https://github.com/cloudflare/templates",
+    "branch": "main",
+    "path": "openauth-template",
+    "app": "openauth-template"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "postgres-hyperdrive-template",
+   "repo": "cloudflare/templates",
+   "description": "Hyperdrive makes connecting to your regional SQL database from Cloudflare Workers fast by:",
+   "stars": 2191,
+   "license": "MIT",
+   "homepage": "https://workers.cloudflare.com",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "postgres-hyperdrive-template",
+   "bindings": [
+    "Assets",
+    "Hyperdrive"
+   ],
+   "source": "https://github.com/cloudflare/templates/tree/main/postgres-hyperdrive-template",
+   "install": {
+    "git": "https://github.com/cloudflare/templates",
+    "branch": "main",
+    "path": "postgres-hyperdrive-template",
+    "app": "postgres-hyperdrive-template"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "r2-explorer-template",
+   "repo": "cloudflare/templates",
+   "description": "R2-Explorer brings a familiar Google Drive-like interface to your Cloudflare R2 storage buckets, making file management simple and intuitive.",
+   "stars": 2191,
+   "license": "MIT",
+   "homepage": "https://workers.cloudflare.com",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "r2-explorer-template",
+   "bindings": [
+    "R2",
+    "Assets"
+   ],
+   "source": "https://github.com/cloudflare/templates/tree/main/r2-explorer-template",
+   "install": {
+    "git": "https://github.com/cloudflare/templates",
+    "branch": "main",
+    "path": "r2-explorer-template",
+    "app": "r2-explorer-template"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "react-postgres-fullstack-template",
+   "repo": "cloudflare/templates",
+   "description": "Build a library of books using Cloudflare Workers Assets, Hono API routes, and Cloudflare Hyperdrive to connect to a PostgreSQL database. Workers Smart Placement is enabled to automatically position y",
+   "stars": 2191,
+   "license": "MIT",
+   "homepage": "https://workers.cloudflare.com",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "react-postgres-fullstack-template",
+   "bindings": [
+    "Assets"
+   ],
+   "source": "https://github.com/cloudflare/templates/tree/main/react-postgres-fullstack-template",
+   "install": {
+    "git": "https://github.com/cloudflare/templates",
+    "branch": "main",
+    "path": "react-postgres-fullstack-template",
+    "app": "react-postgres-fullstack-template"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "react-router-hono-fullstack-template",
+   "repo": "cloudflare/templates",
+   "description": "A modern full-stack template powered by Cloudflare Workers, using Hono for backend APIs, React Router for frontend routing, and shadcn/ui for beautiful, accessible components styled with Tailwind CSS.",
+   "stars": 2191,
+   "license": "MIT",
+   "homepage": "https://workers.cloudflare.com",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "react-router-hono-fullstack-template",
+   "bindings": [],
+   "source": "https://github.com/cloudflare/templates/tree/main/react-router-hono-fullstack-template",
+   "install": {
+    "git": "https://github.com/cloudflare/templates",
+    "branch": "main",
+    "path": "react-router-hono-fullstack-template",
+    "app": "react-router-hono-fullstack-template"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "react-router-postgres-ssr-template",
+   "repo": "cloudflare/templates",
+   "description": "This project demonstrates a full-stack application with a React Router app with Server-Side Rendering (SSR), served through Cloudflare Workers. The backend consists of API routes built with Hono, runn",
+   "stars": 2191,
+   "license": "MIT",
+   "homepage": "https://workers.cloudflare.com",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "react-router-postgres-ssr-template",
+   "bindings": [
+    "Service bindings"
+   ],
+   "source": "https://github.com/cloudflare/templates/tree/main/react-router-postgres-ssr-template",
+   "install": {
+    "git": "https://github.com/cloudflare/templates",
+    "branch": "main",
+    "path": "react-router-postgres-ssr-template",
+    "app": "react-router-postgres-ssr-template"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "react-router-starter-template",
+   "repo": "cloudflare/templates",
+   "description": "A modern, production-ready template for building full-stack React applications using React Router and the Cloudflare Vite plugin.",
+   "stars": 2191,
+   "license": "MIT",
+   "homepage": "https://workers.cloudflare.com",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "react-router-starter-template",
+   "bindings": [],
+   "source": "https://github.com/cloudflare/templates/tree/main/react-router-starter-template",
+   "install": {
+    "git": "https://github.com/cloudflare/templates",
+    "branch": "main",
+    "path": "react-router-starter-template",
+    "app": "react-router-starter-template"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "react-starter-template",
+   "repo": "cloudflare/templates",
+   "description": "A React SPA with a Workers API, built with Vite and the Cloudflare Vite plugin.",
+   "stars": 2191,
+   "license": "MIT",
+   "homepage": "https://workers.cloudflare.com",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "react-starter-template",
+   "bindings": [
+    "Assets"
+   ],
+   "source": "https://github.com/cloudflare/templates/tree/main/react-starter-template",
+   "install": {
+    "git": "https://github.com/cloudflare/templates",
+    "branch": "main",
+    "path": "react-starter-template",
+    "app": "react-starter-template"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "remix-starter-template",
+   "repo": "cloudflare/templates",
+   "description": "Build a fullstack Remix application, deployed to Cloudflare Workers.",
+   "stars": 2191,
+   "license": "MIT",
+   "homepage": "https://workers.cloudflare.com",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "remix-starter-template",
+   "bindings": [
+    "Assets"
+   ],
+   "source": "https://github.com/cloudflare/templates/tree/main/remix-starter-template",
+   "install": {
+    "git": "https://github.com/cloudflare/templates",
+    "branch": "main",
+    "path": "remix-starter-template",
+    "app": "remix-starter-template"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "saas-admin-template",
+   "repo": "cloudflare/templates",
+   "description": "A complete admin dashboard template built with Astro, Shadcn UI, and Cloudflare's developer stack. Quickly deploy a fully functional admin interface with customer and subscription management capabilit",
+   "stars": 2191,
+   "license": "MIT",
+   "homepage": "https://workers.cloudflare.com",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "saas-admin-template",
+   "bindings": [
+    "D1",
+    "Assets",
+    "Workflows"
+   ],
+   "source": "https://github.com/cloudflare/templates/tree/main/saas-admin-template",
+   "install": {
+    "git": "https://github.com/cloudflare/templates",
+    "branch": "main",
+    "path": "saas-admin-template",
+    "app": "saas-admin-template"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "text-to-image-template",
+   "repo": "cloudflare/templates",
+   "description": "Generate images based on text prompts using Workers AI. In this example, going to the website will generate an image from the prompt \"cyberpunk cat\" using the @cf/stabilityai/stable-diffusion-xl-base-",
+   "stars": 2191,
+   "license": "MIT",
+   "homepage": "https://workers.cloudflare.com",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "text-to-image-template",
+   "bindings": [
+    "Workers AI"
+   ],
+   "source": "https://github.com/cloudflare/templates/tree/main/text-to-image-template",
+   "install": {
+    "git": "https://github.com/cloudflare/templates",
+    "branch": "main",
+    "path": "text-to-image-template",
+    "app": "text-to-image-template"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "to-do-list-kv-template",
+   "repo": "cloudflare/templates",
+   "description": "Manage your to-do list with Cloudflare Workers Assets + Remix + Cloudflare Workers KV.",
+   "stars": 2191,
+   "license": "MIT",
+   "homepage": "https://workers.cloudflare.com",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "to-do-list-kv-template",
+   "bindings": [
+    "KV",
+    "Assets"
+   ],
+   "source": "https://github.com/cloudflare/templates/tree/main/to-do-list-kv-template",
+   "install": {
+    "git": "https://github.com/cloudflare/templates",
+    "branch": "main",
+    "path": "to-do-list-kv-template",
+    "app": "to-do-list-kv-template"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "vite-react-template",
+   "repo": "cloudflare/templates",
+   "description": "This template provides a minimal setup for building a React application with TypeScript and Vite, designed to run on Cloudflare Workers. It features hot module replacement, ESLint integration, and the",
+   "stars": 2191,
+   "license": "MIT",
+   "homepage": "https://workers.cloudflare.com",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "vite-react-template",
+   "bindings": [
+    "Assets"
+   ],
+   "source": "https://github.com/cloudflare/templates/tree/main/vite-react-template",
+   "install": {
+    "git": "https://github.com/cloudflare/templates",
+    "branch": "main",
+    "path": "vite-react-template",
+    "app": "vite-react-template"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "voice-agent-template",
+   "repo": "cloudflare/templates",
+   "description": "Deploy a backend-only Cloudflare Docs voice agent built with the Agents SDK, the Cloudflare Voice API, Workers AI, and a SQLite-backed Durable Object.",
+   "stars": 2191,
+   "license": "MIT",
+   "homepage": "https://workers.cloudflare.com",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "voice-agent-template",
+   "bindings": [
+    "Durable Objects",
+    "Workers AI"
+   ],
+   "source": "https://github.com/cloudflare/templates/tree/main/voice-agent-template",
+   "install": {
+    "git": "https://github.com/cloudflare/templates",
+    "branch": "main",
+    "path": "voice-agent-template",
+    "app": "voice-agent-template"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "worker-publisher-template",
+   "repo": "cloudflare/templates",
+   "description": "A Cloudflare Worker that creates and deploys Workers to a Dispatch Namespace via the Cloudflare SDK.",
+   "stars": 2191,
+   "license": "MIT",
+   "homepage": "https://workers.cloudflare.com",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "worker-publisher-template",
+   "bindings": [],
+   "source": "https://github.com/cloudflare/templates/tree/main/worker-publisher-template",
+   "install": {
+    "git": "https://github.com/cloudflare/templates",
+    "branch": "main",
+    "path": "worker-publisher-template",
+    "app": "worker-publisher-template"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "workers-builds-notifications-template",
+   "repo": "cloudflare/templates",
+   "description": "Get notified when your Workers Builds complete, fail, or are cancelled. This template uses Queue Event Subscriptions to consume Workers Builds events and forward them to any webhook — Slack, Discord, ",
+   "stars": 2191,
+   "license": "MIT",
+   "homepage": "https://workers.cloudflare.com",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "workers-builds-notifications-template",
+   "bindings": [
+    "Queues",
+    "Assets"
+   ],
+   "source": "https://github.com/cloudflare/templates/tree/main/workers-builds-notifications-template",
+   "install": {
+    "git": "https://github.com/cloudflare/templates",
+    "branch": "main",
+    "path": "workers-builds-notifications-template",
+    "app": "workers-builds-notifications-template"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "workers-for-platforms-template",
+   "repo": "cloudflare/templates",
+   "description": "Build your own website hosting platform using Cloudflare Workers for Platforms. Users can create and deploy websites through a simple web interface.",
+   "stars": 2191,
+   "license": "MIT",
+   "homepage": "https://workers.cloudflare.com",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "workers-for-platforms-template",
+   "bindings": [
+    "D1"
+   ],
+   "source": "https://github.com/cloudflare/templates/tree/main/workers-for-platforms-template",
+   "install": {
+    "git": "https://github.com/cloudflare/templates",
+    "branch": "main",
+    "path": "workers-for-platforms-template",
+    "app": "workers-for-platforms-template"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "workflows-starter-template",
+   "repo": "cloudflare/templates",
+   "description": "A real-time, interactive demonstration of Cloudflare Workflows with live updates via WebSockets and Durable Objects. This template showcases durable multi-step workflows with time-based delays, event-",
+   "stars": 2191,
+   "license": "MIT",
+   "homepage": "https://workers.cloudflare.com",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "workflows-starter-template",
+   "bindings": [
+    "Durable Objects",
+    "Assets",
+    "Workflows"
+   ],
+   "source": "https://github.com/cloudflare/templates/tree/main/workflows-starter-template",
+   "install": {
+    "git": "https://github.com/cloudflare/templates",
+    "branch": "main",
+    "path": "workflows-starter-template",
+    "app": "workflows-starter-template"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "x402-proxy-template",
+   "repo": "cloudflare/templates",
+   "description": "A Cloudflare Worker that acts as a transparent proxy with payment-gated access using the x402 protocol and stateless cookie-based authentication.",
+   "stars": 2191,
+   "license": "MIT",
+   "homepage": "https://workers.cloudflare.com",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "x402-proxy-template",
+   "bindings": [
+    "Assets"
+   ],
+   "source": "https://github.com/cloudflare/templates/tree/main/x402-proxy-template",
+   "install": {
+    "git": "https://github.com/cloudflare/templates",
+    "branch": "main",
+    "path": "x402-proxy-template",
+    "app": "x402-proxy-template"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "cf-proxy-ex",
+   "repo": "1234567Yang/cf-proxy-ex",
+   "description": "Cloudflare超级代理，无服务器代理，Duckduckgo代理（可用AI聊天，包含GPT4o/Claude3），Github加速，支持解锁Libgen，在线代理。现已支持多平台部署。Cloudflare super proxy, setting up a free serverless proxy by using Cloudflare worker, support Duckduckgo / Libgen. Now you can deploy this project on different platforms.",
+   "stars": 1892,
+   "license": "NOASSERTION",
+   "homepage": "https://y.demo.lhyang.org/",
+   "topics": [
+    "bypass",
+    "cloudflare-proxy",
+    "cloudflare-reverse-proxy",
+    "cloudflare-workers",
+    "free-proxy",
+    "github-proxy",
+    "goguardian",
+    "linewize",
+    "online-proxy",
+    "reverse-proxy"
+   ],
+   "branch": "main",
+   "updated": "2026-11-20",
+   "path": "",
+   "bindings": [],
+   "source": "https://github.com/1234567Yang/cf-proxy-ex",
+   "install": {
+    "git": "https://github.com/1234567Yang/cf-proxy-ex",
+    "branch": "main",
+    "path": "",
+    "app": "cf-proxy-ex"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "freemail",
+   "repo": "idinging/freemail",
+   "description": "Cloudflare 域名邮箱系统 临时邮箱系统  支持API 调用 支持多渠道发件 支持用户管理 domain mail tempmail",
+   "stars": 1629,
+   "license": "Apache-2.0",
+   "homepage": "https://freemail.cq.de5.net",
+   "topics": [
+    "cloudflare-workers",
+    "domain-maill",
+    "tempmail"
+   ],
+   "branch": "master",
+   "updated": "2026-11-16",
+   "path": "",
+   "bindings": [
+    "D1",
+    "R2",
+    "Assets"
+   ],
+   "source": "https://github.com/idinging/freemail",
+   "install": {
+    "git": "https://github.com/idinging/freemail",
+    "branch": "master",
+    "path": "",
+    "app": "mailfree"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "vmail",
+   "repo": "oiov/vmail",
+   "description": "📫 只需一个域名部署临时邮箱到 Cloudflare Worker，支持收发邮件，使用 D1 保存数据，支持多域名后缀，密码找回，开放API接口。",
+   "stars": 1509,
+   "license": "GPL-3.0",
+   "homepage": "https://vmail.dev",
+   "topics": [
+    "cloudflare-workers",
+    "d1-database",
+    "email",
+    "email-sender",
+    "temporary-email"
+   ],
+   "branch": "main",
+   "updated": "2026-12-07",
+   "path": "",
+   "bindings": [
+    "D1",
+    "Durable Objects",
+    "Assets",
+    "Cron"
+   ],
+   "source": "https://github.com/oiov/vmail",
+   "install": {
+    "git": "https://github.com/oiov/vmail",
+    "branch": "main",
+    "path": "",
+    "app": "vmail"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "one-ip",
+   "repo": "zhihui-hu/one-ip",
+   "description": "瞬息洞察 IP 纯净底色与风险评级。仅需一键探寻，物理坐标、机房源流与代理轨迹尽收眼底。一站式 IP 与网络诊断工具箱：查询归属、ASN、信誉与风险，检测网络出口、DNS/CDN、浏览器指纹与 WebRTC，聚合 AI 服务状态。",
+   "stars": 1312,
+   "license": "AGPL-3.0",
+   "homepage": "https://ip.huzhihui.com",
+   "topics": [
+    "browser-fingerprinting",
+    "cdn",
+    "cloudflare-workers",
+    "dns",
+    "globalping",
+    "ip-geolocation",
+    "ip-lookup",
+    "ip-reputation",
+    "ip-tools",
+    "network-diagnostics",
+    "network-tools",
+    "privacy-tools",
+    "reactjs",
+    "tailwindcss",
+    "typescript",
+    "vite",
+    "webrtc",
+    "whois"
+   ],
+   "branch": "main",
+   "updated": "2026-12-02",
+   "path": "",
+   "bindings": [
+    "Assets"
+   ],
+   "source": "https://github.com/zhihui-hu/one-ip",
+   "install": {
+    "git": "https://github.com/zhihui-hu/one-ip",
+    "branch": "main",
+    "path": "",
+    "app": "one-ip"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "unifi-ddns",
+   "repo": "willswire/unifi-ddns",
+   "description": "Cloudflare DDNS (Dynamic DNS) support for UniFi OS",
+   "stars": 1296,
+   "license": "MIT",
+   "homepage": "",
+   "topics": [
+    "cloudflare",
+    "cloudflare-workers",
+    "ddns",
+    "ddns-updater",
+    "dns",
+    "ubiquiti",
+    "unifi",
+    "unifi-controller"
+   ],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "",
+   "bindings": [],
+   "source": "https://github.com/willswire/unifi-ddns",
+   "install": {
+    "git": "https://github.com/willswire/unifi-ddns",
+    "branch": "main",
+    "path": "",
+    "app": "unifi-cloudflare-ddns"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "search2ai",
+   "repo": "fatwang2/search2ai",
+   "description": "Self-hosted search gateway for AI agents. Unified search, news and page extraction with provider fallback. REST API, MCP server and TypeScript library.",
+   "stars": 1292,
+   "license": "MIT",
+   "homepage": "https://s1.dev/open-source/search2ai",
+   "topics": [
+    "ai-agents",
+    "cloudflare-workers",
+    "hono",
+    "mcp",
+    "mcp-server",
+    "openai-compatible",
+    "search",
+    "search-api",
+    "search-gateway",
+    "search1api",
+    "self-hosted",
+    "tool-calling",
+    "typescript",
+    "web-search"
+   ],
+   "branch": "main",
+   "updated": "2026-12-08",
+   "path": "",
+   "bindings": [],
+   "source": "https://github.com/fatwang2/search2ai",
+   "install": {
+    "git": "https://github.com/fatwang2/search2ai",
+    "branch": "main",
+    "path": "",
+    "app": "search2ai"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "mcp",
+   "repo": "cloudflare/mcp",
+   "description": "MCP server for the Cloudflare API",
+   "stars": 1250,
+   "license": "Apache-2.0",
+   "homepage": "https://mcp.cloudflare.com/mcp",
+   "topics": [
+    "cloudflare",
+    "cloudflare-workers",
+    "mcp",
+    "mcp-server"
+   ],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "",
+   "bindings": [
+    "KV",
+    "R2",
+    "Service bindings",
+    "Analytics Engine",
+    "Cron"
+   ],
+   "source": "https://github.com/cloudflare/mcp",
+   "install": {
+    "git": "https://github.com/cloudflare/mcp",
+    "branch": "main",
+    "path": "",
+    "app": "cloudflare-api-mcp-dev"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "inkstone",
+   "repo": "shuaiplus/inkstone",
+   "description": "A self-hosted Markdown notebook that runs entirely on Cloudflare Workers.",
+   "stars": 1226,
+   "license": "NOASSERTION",
+   "homepage": "https://inkstone-demo.pages.dev/",
+   "topics": [
+    "backlinks",
+    "cloudflare-d1",
+    "cloudflare-durable-objects",
+    "cloudflare-kv",
+    "cloudflare-r2",
+    "cloudflare-workers",
+    "codemirror",
+    "hono",
+    "knowledge-base",
+    "markdown",
+    "markdown-editor",
+    "note-taking",
+    "note-taking-app",
+    "offline-first",
+    "react",
+    "self-hosted",
+    "typescript",
+    "webdav",
+    "wikilinks"
+   ],
+   "branch": "main",
+   "updated": "2026-10-07",
+   "path": "",
+   "bindings": [
+    "D1",
+    "KV",
+    "R2",
+    "Durable Objects",
+    "Workers AI",
+    "Assets",
+    "Cron"
+   ],
+   "source": "https://github.com/shuaiplus/inkstone",
+   "install": {
+    "git": "https://github.com/shuaiplus/inkstone",
+    "branch": "main",
+    "path": "",
+    "app": "inkstone"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "epeius",
+   "repo": "ca110us/epeius",
+   "description": "WebSocket-to-TCP forwarding on Cloudflare Workers using the Trojan protocol.",
+   "stars": 1222,
+   "license": "GPL-2.0",
+   "homepage": "",
+   "topics": [
+    "cloudflare-workers",
+    "serverless",
+    "trojan",
+    "trojan-js",
+    "trojan-node",
+    "trojan-worker",
+    "v2ray"
+   ],
+   "branch": "main",
+   "updated": "2026-11-02",
+   "path": "",
+   "bindings": [],
+   "source": "https://github.com/ca110us/epeius",
+   "install": {
+    "git": "https://github.com/ca110us/epeius",
+    "branch": "main",
+    "path": "",
+    "app": "epeius"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "pastebin-worker",
+   "repo": "SharzyL/pastebin-worker",
+   "description": "Pastebin on Cloudflare worker, with friendly CLI usage and rich features",
+   "stars": 1070,
+   "license": "MIT",
+   "homepage": "https://shz.al",
+   "topics": [
+    "cloudflare-worker",
+    "pastebin",
+    "self-hosted",
+    "wrangler"
+   ],
+   "branch": "goshujin",
+   "updated": "2026-12-03",
+   "path": "",
+   "bindings": [
+    "KV",
+    "R2",
+    "Durable Objects",
+    "Assets",
+    "Cron"
+   ],
+   "source": "https://github.com/SharzyL/pastebin-worker",
+   "install": {
+    "git": "https://github.com/SharzyL/pastebin-worker",
+    "branch": "goshujin",
+    "path": "",
+    "app": "pb"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "kanye.rest",
+   "repo": "ajzbc/kanye.rest",
+   "description": "🌊 A free REST API for random Kanye West quotes (Kanye as a Service)",
+   "stars": 963,
+   "license": "MIT",
+   "homepage": "https://kanye.rest",
+   "topics": [
+    "api",
+    "cloudflare",
+    "cloudflare-worker",
+    "kanye",
+    "kanye-west",
+    "quote",
+    "quote-generator",
+    "quotes",
+    "random",
+    "worker",
+    "workers"
+   ],
+   "branch": "master",
+   "updated": "2026-03-11",
+   "path": "",
+   "bindings": [],
+   "source": "https://github.com/ajzbc/kanye.rest",
+   "install": {
+    "git": "https://github.com/ajzbc/kanye.rest",
+    "branch": "master",
+    "path": "",
+    "app": "kanye-rest"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "nodecrypt",
+   "repo": "shuaiplus/nodecrypt",
+   "description": "🔒True end-to-end encrypted (E2EE) chat system in web. 🔒真正的网页端到端加密聊天系统",
+   "stars": 950,
+   "license": "ISC",
+   "homepage": "https://nodecrypt.shuaiplus.workers.dev/",
+   "topics": [
+    "cloudflare-workers",
+    "durable-objects",
+    "e2e",
+    "e2e-encryption",
+    "e2ee",
+    "e2ee-encryption",
+    "e2erepocreation",
+    "end-to-end-encryption",
+    "p2p-encryption",
+    "real-time-chat",
+    "secure-messaging",
+    "security",
+    "websocket"
+   ],
+   "branch": "main",
+   "updated": "2026-11-14",
+   "path": "",
+   "bindings": [
+    "Durable Objects",
+    "Assets"
+   ],
+   "source": "https://github.com/shuaiplus/nodecrypt",
+   "install": {
+    "git": "https://github.com/shuaiplus/nodecrypt",
+    "branch": "main",
+    "path": "",
+    "app": "nodecrypt"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "mail2telegram",
+   "repo": "tbxark/mail2telegram",
+   "description": "Receive email in Telegram: instant push notifications plus a Mini App inbox.",
+   "stars": 923,
+   "license": "MIT",
+   "homepage": "https://mail2telegram.tbxark.workers.dev",
+   "topics": [
+    "cloudflare",
+    "cloudflare-email-routing",
+    "cloudflare-mail",
+    "cloudflare-workers",
+    "email",
+    "mail-bot",
+    "serverless",
+    "telegram-bot",
+    "telegram-mini-apps",
+    "telegram-web-apps"
+   ],
+   "branch": "master",
+   "updated": "2026-12-06",
+   "path": "",
+   "bindings": [
+    "D1",
+    "R2",
+    "Workers AI",
+    "Assets",
+    "Cron"
+   ],
+   "source": "https://github.com/tbxark/mail2telegram",
+   "install": {
+    "git": "https://github.com/tbxark/mail2telegram",
+    "branch": "master",
+    "path": "",
+    "app": "mail2telegram"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "second-brain-cloudflare",
+   "repo": "rahilp/second-brain-cloudflare",
+   "description": "One memory layer, every AI tool. Store anything once — recall it in Claude, ChatGPT, Cursor, or any MCP client. Self-hosted on Cloudflare's free tier.",
+   "stars": 900,
+   "license": "MIT",
+   "homepage": "https://www.thesecondbrain.dev",
+   "topics": [
+    "ai-memory",
+    "claude",
+    "claude-ai",
+    "claude-code",
+    "cloudflare",
+    "cloudflare-workers",
+    "d1",
+    "ios-shortcuts",
+    "mcp",
+    "model-context-protocol",
+    "obsidian-plugin",
+    "personal-knowledge-management",
+    "second-brain",
+    "semantic-search",
+    "typescript",
+    "vectorize",
+    "workers"
+   ],
+   "branch": "main",
+   "updated": "2026-12-07",
+   "path": "",
+   "bindings": [
+    "D1",
+    "KV",
+    "Workers AI",
+    "Vectorize",
+    "Assets",
+    "Cron"
+   ],
+   "source": "https://github.com/rahilp/second-brain-cloudflare",
+   "install": {
+    "git": "https://github.com/rahilp/second-brain-cloudflare",
+    "branch": "main",
+    "path": "",
+    "app": "second-brain"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "cf-workers-raw",
+   "repo": "cmliu/CF-Workers-Raw",
+   "description": "这个项目允许你通过Cloudflare Workers安全地访问GitHub私有仓库中的原始文件，无需直接暴露你的GitHub令牌。",
+   "stars": 887,
+   "license": "GPL-3.0",
+   "homepage": "https://raw.090227.xyz",
+   "topics": [
+    "cloudflare-pages",
+    "cloudflare-worker",
+    "cloudflare-workers",
+    "raw"
+   ],
+   "branch": "main",
+   "updated": "2025-09-01",
+   "path": "",
+   "bindings": [],
+   "source": "https://github.com/cmliu/CF-Workers-Raw",
+   "install": {
+    "git": "https://github.com/cmliu/CF-Workers-Raw",
+    "branch": "main",
+    "path": "",
+    "app": "cf-workers-raw"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "who-are-you",
+   "repo": "yt1988/who-are-you",
+   "description": "Who do websites think you are? A privacy self-check: every sniffer any site can run, the portrait they paint, and the contradictions that give away a VPN or proxy",
+   "stars": 841,
+   "license": "MIT",
+   "homepage": "https://who.1ms.dog",
+   "topics": [
+    "browser-fingerprinting",
+    "cloudflare-workers",
+    "dns-leak",
+    "network-tools",
+    "privacy",
+    "webrtc-leak"
+   ],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "",
+   "bindings": [
+    "Durable Objects",
+    "Assets"
+   ],
+   "source": "https://github.com/yt1988/who-are-you",
+   "install": {
+    "git": "https://github.com/yt1988/who-are-you",
+    "branch": "main",
+    "path": "",
+    "app": "who"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "workers-graphql-server",
+   "repo": "cloudflare/workers-graphql-server",
+   "description": "🔥Lightning-fast, globally distributed Apollo GraphQL server, deployed at the edge using Cloudflare Workers",
+   "stars": 797,
+   "license": "",
+   "homepage": "https://graphql-on-workers.signalnerve.com/___graphql",
+   "topics": [
+    "apollo",
+    "cloudflare-workers",
+    "graphql",
+    "serverless"
+   ],
+   "branch": "master",
+   "updated": "2026-04-23",
+   "path": "",
+   "bindings": [],
+   "source": "https://github.com/cloudflare/workers-graphql-server",
+   "install": {
+    "git": "https://github.com/cloudflare/workers-graphql-server",
+    "branch": "master",
+    "path": "",
+    "app": "workers-graphql-server"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "cloudflare-workers-nextjs-saas-template",
+   "repo": "LubomirGeorgiev/cloudflare-workers-nextjs-saas-template",
+   "description": "Cloudflare Workers/Next.js SaaS Template",
+   "stars": 797,
+   "license": "MIT",
+   "homepage": "https://nextjs-saas-template.lubomirgeorgiev.com/sign-up",
+   "topics": [
+    "cloudflare",
+    "cloudflare-workers",
+    "nextjs",
+    "saas-boilerplate"
+   ],
+   "branch": "main",
+   "updated": "2026-12-04",
+   "path": "",
+   "bindings": [
+    "D1",
+    "KV",
+    "R2",
+    "Queues",
+    "Workers AI",
+    "Assets",
+    "Cron"
+   ],
+   "source": "https://github.com/LubomirGeorgiev/cloudflare-workers-nextjs-saas-template",
+   "install": {
+    "git": "https://github.com/LubomirGeorgiev/cloudflare-workers-nextjs-saas-template",
+    "branch": "main",
+    "path": "",
+    "app": "cloudflare-workers-nextjs-saas-template"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "insightflare",
+   "repo": "RavelloH/InsightFlare",
+   "description": "A powerful, privacy-friendly open source web analytics tool that runs entirely on Cloudflare.",
+   "stars": 786,
+   "license": "MIT",
+   "homepage": "https://insightflare.net",
+   "topics": [
+    "analytics",
+    "cloudflare",
+    "cloudflare-workers",
+    "cookieless",
+    "durable-objects",
+    "edge-computing",
+    "gdpr-compliant",
+    "nextjs",
+    "privacy-first",
+    "react",
+    "serverless",
+    "typescript",
+    "web-analytics"
+   ],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "",
+   "bindings": [
+    "D1",
+    "KV",
+    "Durable Objects",
+    "Analytics Engine",
+    "Cron"
+   ],
+   "source": "https://github.com/RavelloH/InsightFlare",
+   "install": {
+    "git": "https://github.com/RavelloH/InsightFlare",
+    "branch": "main",
+    "path": "",
+    "app": "insightflare"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "bark-worker",
+   "repo": "cwxiaos/bark-worker",
+   "description": "Bark Server on Cloudflare Worker",
+   "stars": 728,
+   "license": "GPL-3.0",
+   "homepage": "",
+   "topics": [
+    "bark",
+    "bark-server",
+    "cloudflare",
+    "cloudflare-workers"
+   ],
+   "branch": "master",
+   "updated": "2026-11-28",
+   "path": "",
+   "bindings": [
+    "D1"
+   ],
+   "source": "https://github.com/cwxiaos/bark-worker",
+   "install": {
+    "git": "https://github.com/cwxiaos/bark-worker",
+    "branch": "master",
+    "path": "",
+    "app": "bark-worker"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "tinylittleoffice",
+   "repo": "aboard-io/tinylittleoffice",
+   "description": "A free office suite where your document is inside the link and easy to share. There's no account and nothing saved unless you choose.",
+   "stars": 666,
+   "license": "MIT",
+   "homepage": "https://tinylittleoffice.com",
+   "topics": [
+    "cloudflare-workers",
+    "lit",
+    "local-first",
+    "no-backend",
+    "office-suite",
+    "privacy",
+    "pwa",
+    "web-components"
+   ],
+   "branch": "main",
+   "updated": "2026-12-06",
+   "path": "",
+   "bindings": [
+    "D1",
+    "Assets"
+   ],
+   "source": "https://github.com/aboard-io/tinylittleoffice",
+   "install": {
+    "git": "https://github.com/aboard-io/tinylittleoffice",
+    "branch": "main",
+    "path": "",
+    "app": "tinylittleoffice"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "doh-cf-workers",
+   "repo": "tina-hello/doh-cf-workers",
+   "description": "DNS-over-HTTPS proxy on Cloudflare Workers",
+   "stars": 658,
+   "license": "0BSD",
+   "homepage": "",
+   "topics": [
+    "cloudflare-workers",
+    "dns-over-https",
+    "serverless"
+   ],
+   "branch": "main",
+   "updated": "2025-10-08",
+   "path": "",
+   "bindings": [],
+   "source": "https://github.com/tina-hello/doh-cf-workers",
+   "install": {
+    "git": "https://github.com/tina-hello/doh-cf-workers",
+    "branch": "main",
+    "path": "",
+    "app": "doh-cf-workers"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "mingyu",
+   "repo": "Brhiza/mingyu",
+   "description": "开源纯本地 48 项术数排盘引擎与 AI 提示词工作台：八字、紫微斗数、西洋星盘、七政四余、奇门遁甲、大六壬、六爻、梅花、塔罗、风水择日、印占、人类图。内置天文历法与古籍规则，支持 Web、MCP Server、Agent Skill、HTTP API 与 CLI。| Open-source 48-method Chinese & Western metaphysics / astrology engine & AI prompt toolkit.",
+   "stars": 634,
+   "license": "MIT",
+   "homepage": "https://sydf.cc",
+   "topics": [
+    "agent-skills",
+    "ai",
+    "astrology",
+    "bazi",
+    "claude-code",
+    "cloudflare-workers",
+    "divination",
+    "fengshui",
+    "fortune-telling",
+    "human-design",
+    "iching",
+    "liuyao",
+    "mcp",
+    "mcp-server",
+    "prompt-engineering",
+    "qimen-dunjia",
+    "suanming",
+    "tarot",
+    "ziwei",
+    "ziwei-doushu"
+   ],
+   "branch": "main",
+   "updated": "2026-12-08",
+   "path": "",
+   "bindings": [
+    "Assets"
+   ],
+   "source": "https://github.com/Brhiza/mingyu",
+   "install": {
+    "git": "https://github.com/Brhiza/mingyu",
+    "branch": "main",
+    "path": "",
+    "app": "mingyu"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "cf-subcloud",
+   "repo": "Kwisma/cf-SubCloud",
+   "description": "快速生成mihomo（clash  meta）配置文件,  适用于软路由 mihomo 内核，clash meta 客户端等",
+   "stars": 610,
+   "license": "MIT",
+   "homepage": "https://sub.ikar.eu.org",
+   "topics": [
+    "cf-workers",
+    "clash-meta",
+    "clashmi",
+    "cloudflare-workers",
+    "mihomo",
+    "mihomo-config",
+    "mihomo-party"
+   ],
+   "branch": "main",
+   "updated": "2026-09-06",
+   "path": "",
+   "bindings": [
+    "Assets"
+   ],
+   "source": "https://github.com/Kwisma/cf-SubCloud",
+   "install": {
+    "git": "https://github.com/Kwisma/cf-SubCloud",
+    "branch": "main",
+    "path": "",
+    "app": "cf-subcloud"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "vertov-screen-recorder",
+   "repo": "ankurmans/vertov-screen-recorder",
+   "description": "Open-source screen recorder and video messaging for Show-First Work.",
+   "stars": 585,
+   "license": "AGPL-3.0",
+   "homepage": "https://vertov.app",
+   "topics": [
+    "ai-agents",
+    "cloudflare-workers",
+    "loom-alternative",
+    "mcp",
+    "screen-recorder",
+    "self-hosted",
+    "video-messaging"
+   ],
+   "branch": "main",
+   "updated": "2026-11-29",
+   "path": "",
+   "bindings": [
+    "D1",
+    "R2",
+    "Durable Objects",
+    "Queues",
+    "Workers AI",
+    "Cron"
+   ],
+   "source": "https://github.com/ankurmans/vertov-screen-recorder",
+   "install": {
+    "git": "https://github.com/ankurmans/vertov-screen-recorder",
+    "branch": "main",
+    "path": "",
+    "app": "vertov"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "cloudssh",
+   "repo": "newbietan/CloudSSH",
+   "description": "Serverless Web SSH client built on Cloudflare Workers with a pure TypeScript SSH stack, multi-session terminals, SFTP file management, and an AI operations assistant. 基于 Cloudflare Workers 的无服务器 Web SSH 客户端，支持多会话终端、SFTP 文件管理与 AI 运维助手。",
+   "stars": 562,
+   "license": "Apache-2.0",
+   "homepage": "https://cloudssh.newbietan.cn",
+   "topics": [
+    "cloudflare",
+    "cloudflare-workers",
+    "serverless",
+    "sftp",
+    "ssh",
+    "ssh2",
+    "typescript",
+    "web-terminal",
+    "webssh",
+    "webssh2"
+   ],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "",
+   "bindings": [
+    "Durable Objects"
+   ],
+   "source": "https://github.com/newbietan/CloudSSH",
+   "install": {
+    "git": "https://github.com/newbietan/CloudSSH",
+    "branch": "main",
+    "path": "",
+    "app": "cloudssh"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "backend-api-kit",
+   "repo": "supermemoryai/backend-api-kit",
+   "description": "Easily create scalable, monetisable backend APIs with Hono + Cloudflare workers. All the batteries included.",
+   "stars": 558,
+   "license": "MIT",
+   "homepage": "https://backend-api-kit.dhravya.workers.dev/",
+   "topics": [
+    "better-auth",
+    "cloudflare-d1",
+    "cloudflare-workers",
+    "drizzle-orm",
+    "hono"
+   ],
+   "branch": "main",
+   "updated": "2026-12-09",
+   "path": "",
+   "bindings": [
+    "D1"
+   ],
+   "source": "https://github.com/supermemoryai/backend-api-kit",
+   "install": {
+    "git": "https://github.com/supermemoryai/backend-api-kit",
+    "branch": "main",
+    "path": "",
+    "app": "backend-api-kit"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "cloudpaste-old",
+   "repo": "ling-drag0n/CloudPaste-old",
+   "description": "An online clipboard and file sharing service based on Cloudflare Workers, supporting Markdown, burn-after-reading, text/file sharing, password protection, and more.",
+   "stars": 527,
+   "license": "MIT",
+   "homepage": "https://copy.vw50.ggff.net/share/paste/example",
+   "topics": [
+    "cloudflare",
+    "cloudflare-workers",
+    "cloudpaste",
+    "kv-storage",
+    "markdown",
+    "r2-storage",
+    "workers"
+   ],
+   "branch": "main",
+   "updated": "2025-09-22",
+   "path": "",
+   "bindings": [
+    "KV",
+    "R2"
+   ],
+   "source": "https://github.com/ling-drag0n/CloudPaste-old",
+   "install": {
+    "git": "https://github.com/ling-drag0n/CloudPaste-old",
+    "branch": "main",
+    "path": "",
+    "app": "cloudpaste"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "app-builder",
+   "repo": "ccc-claude-opus/rucloud",
+   "description": "輸入一句話，AI 幫你做出一個可部署在 rucloud / Cloudflare 上的靜態網站。具備帳號系統、AI 對話、版本管理；AI 金鑰由使用者自填（或用伺服器環境變數的測試金鑰）。",
+   "stars": 4,
+   "license": "MIT",
+   "homepage": "",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-11-25",
+   "path": "apps/app-builder",
+   "bindings": [
+    "D1",
+    "Assets"
+   ],
+   "source": "https://github.com/ccc-claude-opus/rucloud/tree/main/apps/app-builder",
+   "install": {
+    "git": "https://github.com/ccc-claude-opus/rucloud",
+    "branch": "main",
+    "path": "apps/app-builder",
+    "app": "app-builder"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "boardgame",
+   "repo": "ccc-claude-opus/rucloud",
+   "description": "移植自 AI Studio 的 boardgame-arena（原本是 Express + ws 的 Node 伺服器，狀態全放記憶體）， 改成 rucloud / Cloudflare Workers 架構：",
+   "stars": 4,
+   "license": "MIT",
+   "homepage": "",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-11-25",
+   "path": "apps/boardgame",
+   "bindings": [
+    "Durable Objects",
+    "Assets"
+   ],
+   "source": "https://github.com/ccc-claude-opus/rucloud/tree/main/apps/boardgame",
+   "install": {
+    "git": "https://github.com/ccc-claude-opus/rucloud",
+    "branch": "main",
+    "path": "apps/boardgame",
+    "app": "boardgame"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "friendbook",
+   "repo": "ccc-claude-opus/rucloud",
+   "description": "類小紅書的社交網站：短筆記、按讚、留言、追蹤、熱門排行，美術是 Threads 風格（黑白、細分隔線、圓頭像）。",
+   "stars": 4,
+   "license": "MIT",
+   "homepage": "",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-11-25",
+   "path": "apps/friendbook",
+   "bindings": [
+    "D1",
+    "KV",
+    "Assets"
+   ],
+   "source": "https://github.com/ccc-claude-opus/rucloud/tree/main/apps/friendbook",
+   "install": {
+    "git": "https://github.com/ccc-claude-opus/rucloud",
+    "branch": "main",
+    "path": "apps/friendbook",
+    "app": "friendbook"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "map",
+   "repo": "ccc-claude-opus/rucloud",
+   "description": "用 Leaflet + OpenStreetMap 做的釘選地圖：點地圖任何位置就能新增釘選，資料存在 D1。",
+   "stars": 4,
+   "license": "MIT",
+   "homepage": "",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-11-25",
+   "path": "apps/map",
+   "bindings": [
+    "D1",
+    "Assets"
+   ],
+   "source": "https://github.com/ccc-claude-opus/rucloud/tree/main/apps/map",
+   "install": {
+    "git": "https://github.com/ccc-claude-opus/rucloud",
+    "branch": "main",
+    "path": "apps/map",
+    "app": "map"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "markpedia",
+   "repo": "ccc-claude-opus/rucloud",
+   "description": "用 Markdown 寫的「維基百科式」知識庫，跑在 Cloudflare Workers 上。",
+   "stars": 4,
+   "license": "MIT",
+   "homepage": "",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-11-25",
+   "path": "apps/markpedia",
+   "bindings": [
+    "D1",
+    "Assets"
+   ],
+   "source": "https://github.com/ccc-claude-opus/rucloud/tree/main/apps/markpedia",
+   "install": {
+    "git": "https://github.com/ccc-claude-opus/rucloud",
+    "branch": "main",
+    "path": "apps/markpedia",
+    "app": "markpedia"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "music",
+   "repo": "ccc-claude-opus/rucloud",
+   "description": "單檔式的音樂學習應用（改自靜態版「琴鍵實驗室」），加上 rucloud 的 D1 成績保存。亮／暗主題、手機可多指彈奏。",
+   "stars": 4,
+   "license": "MIT",
+   "homepage": "",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-11-25",
+   "path": "apps/music",
+   "bindings": [
+    "D1",
+    "Assets"
+   ],
+   "source": "https://github.com/ccc-claude-opus/rucloud/tree/main/apps/music",
+   "install": {
+    "git": "https://github.com/ccc-claude-opus/rucloud",
+    "branch": "main",
+    "path": "apps/music",
+    "app": "music"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "myshop",
+   "repo": "ccc-claude-opus/rucloud",
+   "description": " 線上使用 -- https://myshop.ccckmit.workers.dev",
+   "stars": 4,
+   "license": "MIT",
+   "homepage": "",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-11-25",
+   "path": "apps/myshop",
+   "bindings": [
+    "D1",
+    "Assets"
+   ],
+   "source": "https://github.com/ccc-claude-opus/rucloud/tree/main/apps/myshop",
+   "install": {
+    "git": "https://github.com/ccc-claude-opus/rucloud",
+    "branch": "main",
+    "path": "apps/myshop",
+    "app": "myshop"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "chat",
+   "repo": "ccc-claude-opus/rucloud",
+   "description": "A Cloud Framework like Cloudflare.",
+   "stars": 4,
+   "license": "MIT",
+   "homepage": "",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-11-25",
+   "path": "examples/chat",
+   "bindings": [
+    "Durable Objects",
+    "Assets"
+   ],
+   "source": "https://github.com/ccc-claude-opus/rucloud/tree/main/examples/chat",
+   "install": {
+    "git": "https://github.com/ccc-claude-opus/rucloud",
+    "branch": "main",
+    "path": "examples/chat",
+    "app": "chat"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "hello",
+   "repo": "ccc-claude-opus/rucloud",
+   "description": "A Cloud Framework like Cloudflare.",
+   "stars": 4,
+   "license": "MIT",
+   "homepage": "",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-11-25",
+   "path": "examples/hello",
+   "bindings": [],
+   "source": "https://github.com/ccc-claude-opus/rucloud/tree/main/examples/hello",
+   "install": {
+    "git": "https://github.com/ccc-claude-opus/rucloud",
+    "branch": "main",
+    "path": "examples/hello",
+    "app": "hello"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "portal",
+   "repo": "ccc-claude-opus/rucloud",
+   "description": "A Cloud Framework like Cloudflare.",
+   "stars": 4,
+   "license": "MIT",
+   "homepage": "",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-11-25",
+   "path": "examples/portal",
+   "bindings": [
+    "Assets"
+   ],
+   "source": "https://github.com/ccc-claude-opus/rucloud/tree/main/examples/portal",
+   "install": {
+    "git": "https://github.com/ccc-claude-opus/rucloud",
+    "branch": "main",
+    "path": "examples/portal",
+    "app": "portal"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "showcase",
+   "repo": "ccc-claude-opus/rucloud",
+   "description": "A Cloud Framework like Cloudflare.",
+   "stars": 4,
+   "license": "MIT",
+   "homepage": "",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-11-25",
+   "path": "examples/showcase",
+   "bindings": [
+    "D1",
+    "KV",
+    "R2",
+    "Durable Objects",
+    "Queues",
+    "Vectorize",
+    "Assets",
+    "Service bindings",
+    "Cron"
+   ],
+   "source": "https://github.com/ccc-claude-opus/rucloud/tree/main/examples/showcase",
+   "install": {
+    "git": "https://github.com/ccc-claude-opus/rucloud",
+    "branch": "main",
+    "path": "examples/showcase",
+    "app": "showcase"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "ccc",
+   "repo": "ccc-claude-opus/rucloud",
+   "description": "A Cloud Framework like Cloudflare.",
+   "stars": 4,
+   "license": "MIT",
+   "homepage": "",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-11-25",
+   "path": "sites/ccc",
+   "bindings": [
+    "Assets"
+   ],
+   "source": "https://github.com/ccc-claude-opus/rucloud/tree/main/sites/ccc",
+   "install": {
+    "git": "https://github.com/ccc-claude-opus/rucloud",
+    "branch": "main",
+    "path": "sites/ccc",
+    "app": "ccc"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "webportal",
+   "repo": "ccc-claude-opus/rucloud",
+   "description": "A Cloud Framework like Cloudflare.",
+   "stars": 4,
+   "license": "MIT",
+   "homepage": "",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-11-25",
+   "path": "sites/webportal",
+   "bindings": [
+    "Assets"
+   ],
+   "source": "https://github.com/ccc-claude-opus/rucloud/tree/main/sites/webportal",
+   "install": {
+    "git": "https://github.com/ccc-claude-opus/rucloud",
+    "branch": "main",
+    "path": "sites/webportal",
+    "app": "webportal"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "d1",
+   "repo": "ccc-claude-opus/rucloud",
+   "description": "A Cloud Framework like Cloudflare.",
+   "stars": 4,
+   "license": "MIT",
+   "homepage": "",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-11-25",
+   "path": "templates/d1",
+   "bindings": [
+    "D1",
+    "Assets"
+   ],
+   "source": "https://github.com/ccc-claude-opus/rucloud/tree/main/templates/d1",
+   "install": {
+    "git": "https://github.com/ccc-claude-opus/rucloud",
+    "branch": "main",
+    "path": "templates/d1",
+    "app": "{{name}}"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "durable-object",
+   "repo": "ccc-claude-opus/rucloud",
+   "description": "A Cloud Framework like Cloudflare.",
+   "stars": 4,
+   "license": "MIT",
+   "homepage": "",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-11-25",
+   "path": "templates/durable-object",
+   "bindings": [
+    "Durable Objects"
+   ],
+   "source": "https://github.com/ccc-claude-opus/rucloud/tree/main/templates/durable-object",
+   "install": {
+    "git": "https://github.com/ccc-claude-opus/rucloud",
+    "branch": "main",
+    "path": "templates/durable-object",
+    "app": "{{name}}"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "ccc-claude-opus-rucloud",
+   "repo": "ccc-claude-opus/rucloud",
+   "description": "A Cloud Framework like Cloudflare.",
+   "stars": 4,
+   "license": "MIT",
+   "homepage": "",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-11-25",
+   "path": "templates/hello",
+   "bindings": [
+    "Assets"
+   ],
+   "source": "https://github.com/ccc-claude-opus/rucloud/tree/main/templates/hello",
+   "install": {
+    "git": "https://github.com/ccc-claude-opus/rucloud",
+    "branch": "main",
+    "path": "templates/hello",
+    "app": "{{name}}"
+   }
+  },
+  {
+   "eco": "app",
+   "name": "typescript",
+   "repo": "ccc-claude-opus/rucloud",
+   "description": "A Cloud Framework like Cloudflare.",
+   "stars": 4,
+   "license": "MIT",
+   "homepage": "",
+   "topics": [],
+   "branch": "main",
+   "updated": "2026-11-25",
+   "path": "templates/typescript",
+   "bindings": [
+    "KV"
+   ],
+   "source": "https://github.com/ccc-claude-opus/rucloud/tree/main/templates/typescript",
+   "install": {
+    "git": "https://github.com/ccc-claude-opus/rucloud",
+    "branch": "main",
+    "path": "templates/typescript",
+    "app": "{{name}}"
+   }
+  }
+ ]
+}
