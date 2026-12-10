@@ -199,7 +199,7 @@ flowchart LR
 | 版本 | 主題 | 重點 |
 |---|---|---|
 | 1.1 ✓ | 多國語言介面 | 網站用下拉選單切換：繁中、簡中、English、Français、Deutsch、Español、日本語、한국어 |
-| 1.2 | 更多程式語言與語言目錄 | 語言列改成「常用分頁 + 更多語言選單」，加語言目錄頁；用描述檔加入 Ruby、PHP、Dart、C#、Swift 等 |
+| 1.2 ✓ | 更多程式語言與語言目錄 | 語言列改成「常用分頁 + 更多語言選單」，加語言目錄頁；用描述檔加入 Ruby、PHP、Dart、C#、Swift 等 |
 | 1.3 | 發現還沒發佈的套件 | npm、Rust、Python 也搜 GitHub；「已發佈／未發佈」過濾；依星數排序 |
 | 1.4 | CLI 多國語言 | `rupm` 的訊息依 `LANG` 顯示（先做英文） |
 
@@ -215,12 +215,14 @@ flowchart LR
 
 ## 1.2：更多程式語言與語言目錄
 
-- [ ] 語言列：常用的幾個（全部、Lean、C/C++、Rust、npm、Python、Cloudflare 應用）保留分頁，其他放進「更多語言」下拉選單（依類別分組）。
-- [ ] 語言目錄頁（`#langs`）：依類別列出所有語言、套件來源與安裝方式。
-- [ ] 描述檔加上 `category`；轉接搜尋 `[search]` 支援官方 registry 的欄位對應（不只 GitHub 搜尋）。
-- [ ] 新增語言（都只寫描述檔）：Ruby（RubyGems，`bundle add`）、PHP（Packagist，`composer require`）、Dart（pub.dev，`dart pub add`）、C#（NuGet，`dotnet add package`）、Swift（`swift package add-dependency`）、Gleam（Hex，`gleam add`）、Deno（JSR，`deno add`）、Haskell、R、Nim 等。
+- [x] 語言列：常用的幾個（全部、Lean、C/C++、Rust、npm、Python、Cloudflare 應用）保留分頁，其他放進「更多語言…」下拉選單，用 `<optgroup>` 依類別分組；選了的語言選單會變成高亮。
+- [x] 語言目錄頁（`#langs`）：依類別列出所有語言的代號、套件來源、專案檔、工具、方式（rupm 索引或轉接）。
+- [x] 描述檔加上 `category`（proof、systems、web、general、functional、science、hardware）；`manifest` 可以寫 `*.csproj`。
+- [x] 轉接搜尋搬到 `site/src/adapter.js`：`[search.fields]` 對應官方 registry 的欄位（多層路徑、樣板），`items = ""` 表示整個回應就是陣列。轉接語言的套件頁用搜尋補上說明與版本。
+- [x] 新增 7 種語言（都只寫描述檔，不改 Rust 程式）：Ruby（RubyGems）、PHP（Packagist）、Dart / Flutter（pub.dev）、C# / .NET（NuGet）、Gleam（Hex）、Deno（JSR）、R（R-universe / CRAN）。實際試過 Deno（`new`、`install`、`list`、`remove`）與 Ruby（`bundle add` 寫進 Gemfile、`list`、`remove`）。
+- 延後：Swift（`swift package add-dependency` 要版本或分支，GitHub 搜尋拿不到）、Haskell、Elixir、Java / Kotlin（沒有「加依賴」的指令，要編輯 `.cabal`、`mix.exs`、`build.gradle`）。
 
-**完成條件**：網站與 CLI 都能搜尋、安裝新加的語言；語言多了之後畫面仍然只有一列。
+**完成條件**：網站與 CLI 都能搜尋、安裝新加的語言；語言多了之後畫面仍然只有一列。✓（18 種語言）
 
 ## 1.3：發現還沒發佈的套件（npm、Rust、Python 等）
 

@@ -1,0 +1,23 @@
+# R：轉接 R-universe 的搜尋（含 CRAN）；安裝用 install.packages（裝到 R 的函式庫，不改 DESCRIPTION）
+id = "r"
+label = "R"
+aliases = ["cran"]
+kind = "adapter"
+category = "science"
+manifest = "DESCRIPTION"
+tool = "Rscript"
+source = "CRAN / R-universe"
+
+[search]
+url = "https://r-universe.dev/api/search?q={q}&limit={limit}"
+items = "results"
+name = "{Package}"
+[search.fields]
+description = "Title"
+url = "https://{_user}.r-universe.dev/{Package}"
+
+[install]
+style = "command"
+command = ["Rscript", "-e", "remotes::install_version(\"{name}\", version = \"{version}\")"]
+command_latest = ["Rscript", "-e", "install.packages(\"{name}\", repos = \"https://cloud.r-project.org\")"]
+remove_command = ["Rscript", "-e", "remove.packages(\"{name}\")"]

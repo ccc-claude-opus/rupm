@@ -1,0 +1,33 @@
+# Ruby：轉接 RubyGems 的搜尋；安裝用 bundle add（寫進 Gemfile）
+id = "ruby"
+label = "Ruby"
+aliases = ["gem", "rubygems"]
+kind = "adapter"
+category = "web"
+manifest = "Gemfile"
+tool = "bundle"
+source = "RubyGems"
+
+[search]
+url = "https://rubygems.org/api/v1/search.json?query={q}"
+items = ""
+name = "{name}"
+[search.fields]
+description = "info"
+version = "version"
+downloads = "downloads"
+homepage = "homepage_uri"
+url = "project_uri"
+
+[install]
+style = "command"
+command = ["bundle", "add", "{name}", "--version", "{version}"]
+command_latest = ["bundle", "add", "{name}"]
+remove_command = ["bundle", "remove", "{name}"]
+
+[list]
+pattern = '''^\s*gem\s+["']([^"']+)["'](?:\s*,\s*["']([^"']+)["'])?'''
+
+[new]
+command = ["bundle", "init"]
+in_dir = true

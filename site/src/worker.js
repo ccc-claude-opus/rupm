@@ -23,16 +23,17 @@ import * as trust from './trust.js';
 import { webhook } from './webhook.js';
 import * as builds from './builds.js';
 import { LANGS, LANG } from './langs.js';
+import { searchAdapter } from './adapter.js';
 
 const ECOSYSTEMS = [
-  { id: 'lean', label: 'Lean', tool: 'lake', manifest: 'lakefile.toml', source: 'rupm 索引（Reservoir + GitHub）', indexed: true },
-  { id: 'cpp', label: 'C/C++', tool: 'conan / CMake', manifest: 'conanfile.txt', source: 'rupm 索引（GitHub + ConanCenter）', indexed: true },
-  { id: 'rust', label: 'Rust', tool: 'cargo', manifest: 'Cargo.toml', source: 'crates.io' },
-  { id: 'npm', label: 'npm', tool: 'npm', manifest: 'package.json', source: 'registry.npmjs.org' },
-  { id: 'pip', label: 'Python', tool: 'pip', manifest: 'requirements.txt', source: 'pypi.org' },
-  { id: 'app', label: 'Cloudflare 應用', tool: 'rucloud / wrangler', manifest: 'wrangler.jsonc', source: 'rupm 索引（GitHub，含子資料夾）', indexed: true },
+  { id: 'lean', label: 'Lean', tool: 'lake', manifest: 'lakefile.toml', source: 'rupm 索引（Reservoir + GitHub）', indexed: true, category: 'proof' },
+  { id: 'cpp', label: 'C/C++', tool: 'conan / CMake', manifest: 'conanfile.txt', source: 'rupm 索引（GitHub + ConanCenter）', indexed: true, category: 'systems' },
+  { id: 'rust', label: 'Rust', tool: 'cargo', manifest: 'Cargo.toml', source: 'crates.io', category: 'systems' },
+  { id: 'npm', label: 'npm', tool: 'npm', manifest: 'package.json', source: 'registry.npmjs.org', category: 'web' },
+  { id: 'pip', label: 'Python', tool: 'pip', manifest: 'requirements.txt', source: 'pypi.org', category: 'general' },
+  { id: 'app', label: 'Cloudflare 應用', tool: 'rucloud / wrangler', manifest: 'wrangler.jsonc', source: 'rupm 索引（GitHub，含子資料夾）', indexed: true, category: 'web' },
   // 語言描述檔（langs/*.toml → scripts/langs.py → src/langs.js）
-  ...LANGS.map((l) => ({ id: l.id, label: l.label, tool: l.tool, manifest: l.manifest, source: l.source, indexed: l.kind === 'indexed' })),
+  ...LANGS.map((l) => ({ id: l.id, label: l.label, tool: l.tool, manifest: l.manifest, source: l.source, indexed: l.kind === 'indexed', category: l.category || 'general' })),
 ];
 const INDEXED = ECOSYSTEMS.filter((e) => e.indexed).map((e) => e.id);
 const UA = 'rupm (https://rupm.rucloud.cc)';
@@ -195,29 +196,9 @@ async function search(env, eco, q, limit) {
     const d = await getJson(`https://pypi.org/pypi/${encodeURIComponent(q.replace(/[-_.]+/g, '-'))}/json`);
     results = d ? [pypi(d)] : [];
   } else if (LANG[eco] && LANG[eco].search) {
-    results = await searchAdapter(env, LANG[eco], q, limit);
+    results = (await searchAdapter(env, LANG[eco], q, limit, UA)).map(withInstall);
   }
   return { eco, results };
-}
-
-// 描述檔的轉接搜尋（GitHub 搜尋 API 之類）：[search] 的 url、items、name（{欄位} 換成結果的值）
-async function searchAdapter(env, l, q, limit) {
-  const s = l.search;
-  const url = s.url.replace('{q}', encodeURIComponent(q)).replace('{limit}', String(limit));
-  const headers = { 'user-agent': UA, accept: 'application/json' };
-  if (env.GITHUB_TOKEN && url.startsWith('https://api.github.com/')) headers.authorization = `Bearer ${env.GITHUB_TOKEN}`;
-  const res = await fetch(url, { headers });
-  if (!res.ok) throw new Error(`${new URL(url).host} 回應 ${res.status}`);
-  const d = await res.json();
-  return (d[s.items || 'items'] || []).slice(0, limit).map((r) => {
-    let name = (s.name || '{name}').replace(/\{(\w+)\}/g, (_, k) => String(r[k] ?? ''));
-    if (s.strip_suffix && name.endsWith(s.strip_suffix)) name = name.slice(0, -s.strip_suffix.length);
-    return withInstall({
-      eco: l.id, name, description: r.description || '', stars: r.stargazers_count, repo: r.full_name || '',
-      homepage: r.homepage || '', license: (r.license && r.license.spdx_id) || '', updated: (r.pushed_at || '').slice(0, 10),
-      url: r.html_url || '', source: r.html_url || '',
-    });
-  });
 }
 
 const crate = (c) => withInstall({
@@ -269,7 +250,17 @@ async function info(env, eco, name) {
     const d = await getJson(`https://pypi.org/pypi/${encodeURIComponent(name)}/json`);
     return d && pypi(d);
   }
-  if (LANG[eco]) return withInstall({ eco, name, description: '' });
+  if (LANG[eco]) {
+    // 轉接的語言：用名稱搜尋，挑名稱完全相同的那一筆補上說明、版本等
+    if (LANG[eco].search) {
+      try {
+        const hits = await searchAdapter(env, LANG[eco], name, 20, UA);
+        const hit = hits.find((h) => h.name.toLowerCase() === name.toLowerCase());
+        if (hit) return withInstall(hit);
+      } catch { /* 搜尋失敗：只回名稱與安裝指令 */ }
+    }
+    return withInstall({ eco, name, description: '' });
+  }
   return null;
 }
 

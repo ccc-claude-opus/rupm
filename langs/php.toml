@@ -1,0 +1,29 @@
+# PHP：轉接 Packagist 的搜尋；安裝用 composer require
+id = "php"
+label = "PHP"
+aliases = ["composer", "packagist"]
+kind = "adapter"
+category = "web"
+manifest = "composer.json"
+tool = "composer"
+source = "Packagist"
+
+[search]
+url = "https://packagist.org/search.json?q={q}&per_page={limit}"
+items = "results"
+name = "{name}"
+[search.fields]
+description = "description"
+downloads = "downloads"
+stars = "favers"
+url = "url"
+homepage = "repository"
+
+[install]
+style = "command"
+command = ["composer", "require", "{name}:{version}"]
+command_latest = ["composer", "require", "{name}"]
+remove_command = ["composer", "remove", "{name}"]
+
+[list]
+pattern = '''^\s*"([a-z0-9_.-]+/[a-z0-9_.-]+)"\s*:\s*"([^"]+)"'''

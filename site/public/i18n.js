@@ -61,7 +61,7 @@
   const PUNCT = [['（', ' ('], ['）', ')'], ['：', ': '], ['、', ', '], ['，', ', '], ['。', '. '], ['；', '; '], ['？', '? '], ['…', '...']];
   const CJK = /[一-鿿（）：、，。；？]/;
   const SKIP = '.detail-description, .hot-description, .result-description, textarea, script, style, [data-noi18n]';
-  const ATTRS = ['placeholder', 'title', 'aria-label', 'alt'];
+  const ATTRS = ['placeholder', 'title', 'aria-label', 'alt', 'label'];
   let DICT = {}, KEYS = [];
   const tr = (s) => {
     if (!CJK.test(s)) return s;
@@ -96,6 +96,10 @@
     DICT = await dict;
     KEYS = Object.keys(DICT).sort((a, b) => b.length - a.length);
     document.title = tr(document.title);
+    // app.js 換頁時會改 document.title
+    const title = document.querySelector('title');
+    if (title) new MutationObserver(() => { const t = tr(document.title); if (t !== document.title) document.title = t; })
+      .observe(title, { childList: true, characterData: true, subtree: true });
     const meta = document.querySelector('meta[name="description"]');
     if (meta) meta.content = tr(meta.content);
     walk(document.body);

@@ -32,9 +32,9 @@ def strip_comments(text, js):
     return '\n'.join(out)
 
 
-# 網站 API 回給使用者的錯誤訊息（畫面上會顯示）：HttpError(…, '…')、new Error('…')、{ error: '…' }
+# 網站 API 回給畫面的文字：錯誤訊息 HttpError(…, '…')、new Error('…')、{ error: '…' }，語言清單的 label、source
 API = sorted((ROOT.parent / 'src').glob('*.js'))
-API_MSG = re.compile(r"""(?:HttpError\(\s*\d+\s*,\s*|new Error\(\s*|error:\s*)(['"`])((?:(?!\1).)*[\u4e00-\u9fff](?:(?!\1).)*)\1""")
+API_MSG = re.compile(r"""(?:HttpError\(\s*\d+\s*,\s*|new Error\(\s*|error:\s*|"?source"?:\s*|label:\s*)(['"`])((?:(?!\1).)*[\u4e00-\u9fff](?:(?!\1).)*)\1""")
 
 
 def fragments():

@@ -14,7 +14,8 @@ const get = async (path) => {
 test('ecosystems：內建的六種語言加上描述檔的語言', async () => {
   const { status, body } = await get('/api/ecosystems');
   assert.equal(status, 200);
-  assert.deepEqual(body.map((e) => e.id), ['lean', 'cpp', 'rust', 'npm', 'pip', 'app', 'go', 'julia', 'verilog', 'veryl', 'zig']);
+  assert.deepEqual(body.map((e) => e.id), ['lean', 'cpp', 'rust', 'npm', 'pip', 'app', 'csharp', 'dart', 'deno', 'gleam', 'go', 'julia', 'php', 'r', 'ruby', 'verilog', 'veryl', 'zig']);
+  assert.ok(body.every((e) => e.category), '每個語言都有類別');
   assert.deepEqual(body.filter((e) => e.indexed).map((e) => e.id), ['lean', 'cpp', 'app', 'verilog', 'veryl', 'zig']);
 });
 

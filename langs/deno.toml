@@ -1,0 +1,31 @@
+# Deno：轉接 JSR 的搜尋；安裝用 deno add（寫進 deno.json）
+id = "deno"
+label = "Deno (JSR)"
+aliases = ["jsr"]
+kind = "adapter"
+category = "web"
+manifest = "deno.json"
+tool = "deno"
+source = "JSR"
+
+[search]
+url = "https://api.jsr.io/packages?query={q}&limit={limit}"
+items = "items"
+name = "@{scope}/{name}"
+[search.fields]
+description = "description"
+version = "latestVersion"
+url = "https://jsr.io/@{scope}/{name}"
+updated = "updatedAt"
+
+[install]
+style = "command"
+command = ["deno", "add", "jsr:{name}@{version}"]
+command_latest = ["deno", "add", "jsr:{name}"]
+remove_command = ["deno", "remove", "{name}"]
+
+[list]
+pattern = '''"(@[\w-]+/[\w.-]+)"\s*:\s*"jsr:@[\w-]+/[\w.-]+@([^"]+)"'''
+
+[new]
+command = ["deno", "init", "{name}"]

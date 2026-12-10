@@ -2,6 +2,7 @@
 id = "zig"
 label = "Zig"
 kind = "indexed"
+category = "systems"
 manifest = "build.zig.zon"
 tool = "zig"
 languages = ["Zig"]

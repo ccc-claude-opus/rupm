@@ -1,0 +1,32 @@
+# C# / .NET：轉接 NuGet 的搜尋；安裝用 dotnet add package（寫進 *.csproj）
+id = "csharp"
+label = "C# / .NET"
+aliases = ["dotnet", "nuget", "cs"]
+kind = "adapter"
+category = "general"
+manifest = "*.csproj"
+tool = "dotnet"
+source = "NuGet"
+
+[search]
+url = "https://azuresearch-usnc.nuget.org/query?q={q}&take={limit}"
+items = "data"
+name = "{id}"
+[search.fields]
+description = "description"
+version = "version"
+downloads = "totalDownloads"
+homepage = "projectUrl"
+url = "https://www.nuget.org/packages/{id}"
+
+[install]
+style = "command"
+command = ["dotnet", "add", "package", "{name}", "--version", "{version}"]
+command_latest = ["dotnet", "add", "package", "{name}"]
+remove_command = ["dotnet", "remove", "package", "{name}"]
+
+[list]
+pattern = '''<PackageReference\s+Include="([^"]+)"(?:\s+Version="([^"]+)")?'''
+
+[new]
+command = ["dotnet", "new", "console", "-n", "{name}"]

@@ -1,0 +1,33 @@
+# Gleam：轉接 Hex 的搜尋（Hex 上的 Erlang、Elixir 套件 Gleam 也能用）；安裝用 gleam add
+id = "gleam"
+label = "Gleam"
+aliases = ["hex"]
+kind = "adapter"
+category = "functional"
+manifest = "gleam.toml"
+tool = "gleam"
+source = "Hex"
+
+[search]
+url = "https://hex.pm/api/packages?search={q}&sort=downloads"
+items = ""
+name = "{name}"
+[search.fields]
+description = "meta.description"
+version = "latest_stable_version"
+downloads = "downloads.all"
+url = "html_url"
+homepage = "meta.links.GitHub"
+updated = "updated_at"
+
+[install]
+style = "command"
+command = ["gleam", "add", "{name}@{version}"]
+command_latest = ["gleam", "add", "{name}"]
+remove_command = ["gleam", "remove", "{name}"]
+
+[list]
+table = "dependencies"
+
+[new]
+command = ["gleam", "new", "{name}"]

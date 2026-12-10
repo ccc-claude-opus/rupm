@@ -27,7 +27,8 @@ id = "veryl"                 # 小寫英數字；寫成 veryl:<套件>
 label = "Veryl"              # 顯示名稱
 aliases = ["vl"]             # 其他寫法
 kind = "indexed"             # indexed 或 adapter
-manifest = "Veryl.toml"      # 依賴寫在哪個檔案；目前目錄有這個檔案就當成這種專案
+category = "hardware"        # 網站語言目錄的類別：proof、systems、web、general、functional、science、hardware
+manifest = "Veryl.toml"      # 依賴寫在哪個檔案；目前目錄有這個檔案就當成這種專案（可以寫 *.csproj：任何副檔名相符的檔案）
 tool = "veryl"               # 用到的工具（rupm langs 會列出）
 languages = ["Veryl"]        # GitHub 的 repo 語言（收錄時，沒有 markers 的檔案也可以靠這個認）
 markers = ["Veryl.toml"]     # 收錄時用來確認的檔案（預設是 manifest）
@@ -71,11 +72,20 @@ in_dir = false               # true：先建立資料夾，在裡面執行
 pattern = '^\s*(?:require\s+)?([a-z0-9.-]+\.[a-z]{2,}/[\w./-]+)\s+(v[\w.+-]+)'   # 或
 table = "deps"
 
-[search]                     # adapter：網站怎麼搜尋（{q}、{limit}；結果的欄位用 {欄位名稱}）
+[search]                     # adapter：網站怎麼搜尋（{q}、{limit}；結果的欄位用 {欄位名稱}，可以多層 {a.b}）
 url = "https://api.github.com/search/repositories?q={q}+language:Go&sort=stars&per_page={limit}"
-items = "items"
+items = "items"              # 結果陣列的欄位；空字串表示整個回應就是陣列（RubyGems、Hex）
 name = "github.com/{full_name}"
 strip_suffix = ".jl"
+
+[search.fields]              # 官方 registry 的欄位對應（沒寫就用 GitHub 搜尋的欄位）
+description = "meta.description"   # 欄位路徑
+version = "latest_stable_version"
+downloads = "downloads.all"
+stars = "favers"
+url = "https://hex.pm/packages/{name}"   # 含 {…} 的是樣板
+homepage = "meta.links.GitHub"
+updated = "updated_at"
 
 [watch]                      # indexed：每小時監控 GitHub 的搜尋條件（{since} 換成日期）與最低星數
 stars = 1
@@ -100,5 +110,12 @@ queries = ["language:Veryl pushed:>={since}", "topic:veryl pushed:>={since}"]
 | `verilog` | indexed | `ip/<名稱>/`、`ip/rupm.f` | 下載 IP 核心，`.v` / `.sv` 列進 `ip/rupm.f`，`.vh` / `.svh` 的資料夾加 `+incdir+`；模擬或合成時用 `-f ip/rupm.f` |
 | `go` | adapter | `go.mod` | `go get <模組>@<版本>` |
 | `julia` | adapter | `Project.toml` | `Pkg.add` |
+| `ruby` | adapter（RubyGems） | `Gemfile` | `bundle add` |
+| `php` | adapter（Packagist） | `composer.json` | `composer require` |
+| `dart` | adapter（pub.dev） | `pubspec.yaml` | `dart pub add`（Flutter 也適用） |
+| `csharp` | adapter（NuGet） | `*.csproj` | `dotnet add package` |
+| `gleam` | adapter（Hex） | `gleam.toml` | `gleam add`（Hex 上的 Erlang、Elixir 套件也能用） |
+| `deno` | adapter（JSR） | `deno.json` | `deno add jsr:…` |
+| `r` | adapter（R-universe / CRAN） | `DESCRIPTION` | `install.packages`（裝到 R 的函式庫，不改 DESCRIPTION） |
 
 Lean、C/C++、Cloudflare 應用、Rust、npm、pip 還是寫在程式裡：它們有描述檔表達不了的邏輯（Lean toolchain 相容、ConanCenter、應用部署）。

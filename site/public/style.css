@@ -53,7 +53,7 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .header-main {
   min-height: 76px;
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
+  grid-template-columns: 220px minmax(0, 1fr) auto;
   align-items: center;
   gap: 24px;
 }
@@ -436,10 +436,11 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 
 @media (max-width: 760px) {
   .header-main {
-    grid-template-columns: 1fr;
+    grid-template-columns: 1fr auto;
     gap: 10px;
     padding-top: 14px;
   }
+  .header-main .search-form { grid-column: 1 / -1; grid-row: 2; }
   .brand-tagline { display: none; }
   .search-form input { padding-right: 82px; }
   .hot-grid,
@@ -472,4 +473,12 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .app-shot { max-width: 100%; border: 1px solid #e5e7eb; border-radius: 8px; }
 .app-preview:empty { display: none; }
 .i18n-pending body { visibility: hidden; }
-.lang-select { margin-left: auto; font: inherit; font-size: 0.9rem; padding: 0.3rem 0.5rem; border: 1px solid var(--border, #d0d7de); border-radius: 6px; background: var(--surface, #fff); color: inherit; cursor: pointer; }
+.lang-select { font: inherit; font-size: 0.9rem; padding: 0.3rem 0.5rem; border: 1px solid var(--border, #d0d7de); border-radius: 6px; background: var(--surface, #fff); color: inherit; cursor: pointer; }
+.tabs { align-items: center; }
+.more-langs { flex: 0 0 auto; font: inherit; padding: 5px 10px; color: #4b5563; background: #fff; border: 1px solid var(--border); border-radius: 999px; cursor: pointer; }
+.more-langs.active { color: #fff; background: var(--primary); border-color: var(--primary); }
+.langs-link { flex: 0 0 auto; margin-left: 4px; color: var(--primary); font-size: 0.92rem; white-space: nowrap; }
+.table-wrap { overflow-x: auto; }
+.langs-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+.langs-table th, .langs-table td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+.langs-table th { color: var(--muted); font-weight: 600; }

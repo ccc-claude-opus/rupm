@@ -32,6 +32,9 @@ pub struct Lang {
     pub manifest: String,
     #[serde(default)]
     pub tool: Option<String>,
+    /// 網站的語言目錄用的類別：proof、systems、web、general、functional、science、hardware
+    #[serde(default)]
+    pub category: Option<String>,
     /// 從套件的 manifest 讀出它自己的名稱（依賴要用這個名稱）
     #[serde(default)]
     pub name: Option<NamePattern>,
@@ -157,7 +160,23 @@ pub fn ids() -> Vec<&'static str> {
 
 /// 目前目錄是哪些描述檔語言的專案
 pub fn detect(dir: &Path) -> Vec<&'static str> {
-    all().iter().filter(|l| !l.manifest.is_empty() && dir.join(&l.manifest).exists()).map(|l| l.id.as_str()).collect()
+    all().iter().filter(|l| l.manifest_file(dir).is_some()).map(|l| l.id.as_str()).collect()
+}
+
+impl Lang {
+    /// dir 裡的 manifest 檔案；manifest 可以寫成 *.csproj（找第一個副檔名相符的檔案，依檔名排序）
+    pub fn manifest_file(&self, dir: &Path) -> Option<std::path::PathBuf> {
+        if self.manifest.is_empty() {
+            return None;
+        }
+        if let Some(ext) = self.manifest.strip_prefix('*') {
+            let mut found: Vec<_> = std::fs::read_dir(dir).ok()?.flatten().map(|e| e.path()).filter(|p| p.is_file() && p.to_string_lossy().ends_with(ext)).collect();
+            found.sort();
+            return found.into_iter().next();
+        }
+        let p = dir.join(&self.manifest);
+        p.exists().then_some(p)
+    }
 }
 
 /// 把 {key} 換成值（只換認得的，其他大括號原樣保留）
@@ -575,7 +594,7 @@ pub fn remove_manifest(l: &Lang, name: &str, sync: bool) -> Result<(), String> {
 
 /// 目前專案的依賴
 pub fn list(l: &Lang) -> Vec<String> {
-    let Some(t) = read(&l.manifest) else { return vec![] };
+    let Some(t) = l.manifest_file(Path::new(".")).and_then(|p| std::fs::read_to_string(p).ok()) else { return vec![] };
     if let Some(ls) = &l.list {
         if let Some(p) = &ls.pattern {
             let re = RegexBuilder::new(p).multi_line(true).build().map(|re| re.captures_iter(&t).map(|c| c.iter().skip(1).flatten().map(|m| m.as_str()).collect::<Vec<_>>().join(" ")).collect());
@@ -619,6 +638,38 @@ mod tests {
         }
         assert_eq!(get("sv").unwrap().id, "verilog");
         assert_eq!(get("golang").unwrap().kind, "adapter");
+        // 1.2 加的語言，每個都有類別
+        for id in ["ruby", "php", "dart", "csharp", "gleam", "deno", "r"] {
+            assert!(ids.contains(&id), "{id}");
+        }
+        assert_eq!(get("dotnet").unwrap().id, "csharp");
+        assert_eq!(get("flutter").unwrap().id, "dart");
+        for l in all() {
+            assert!(l.category.is_some(), "{} 沒有 category", l.id);
+        }
+    }
+
+    #[test]
+    fn manifest_glob_and_list_patterns() {
+        let d = std::env::temp_dir().join(format!("rupm-langs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let cs = get("csharp").unwrap();
+        assert!(cs.manifest_file(&d).is_none());
+        std::fs::write(d.join("App.csproj"), "<Project>\n  <ItemGroup>\n    <PackageReference Include=\"Newtonsoft.Json\" Version=\"13.0.4\" />\n  </ItemGroup>\n</Project>\n").unwrap();
+        assert_eq!(cs.manifest_file(&d).unwrap().file_name().unwrap(), "App.csproj");
+        assert!(detect(&d).contains(&"csharp"));
+        let _ = std::fs::remove_dir_all(&d);
+        // [list] 的規則
+        let caps = |id: &str, text: &str| -> Vec<String> {
+            let re = RegexBuilder::new(get(id).unwrap().list.as_ref().unwrap().pattern.as_ref().unwrap()).multi_line(true).build().unwrap();
+            re.captures_iter(text).map(|c| c.iter().skip(1).flatten().map(|m| m.as_str()).collect::<Vec<_>>().join(" ")).collect()
+        };
+        assert_eq!(caps("ruby", "source \"https://rubygems.org\"\ngem \"rails\", \"~> 8.0\"\ngem 'puma'\n"), ["rails ~> 8.0", "puma"]);
+        assert_eq!(caps("csharp", "<PackageReference Include=\"Serilog\" Version=\"4.0.0\" />"), ["Serilog 4.0.0"]);
+        assert_eq!(caps("php", "{\n  \"require\": {\n    \"monolog/monolog\": \"^3.0\"\n  }\n}"), ["monolog/monolog ^3.0"]);
+        assert_eq!(caps("dart", "dependencies:\n  http: ^1.2.0\n  flutter:\n    sdk: flutter\n"), ["http ^1.2.0"]);
+        assert_eq!(caps("deno", "{ \"imports\": { \"@std/path\": \"jsr:@std/path@^1.0.8\" } }"), ["@std/path ^1.0.8"]);
     }
 
     #[test]

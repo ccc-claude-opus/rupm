@@ -129,7 +129,7 @@ rupm new lean-c hello-ffi                        # template: Lean calling C via 
 cd hello-ffi && rupm sync && lake build && .lake/build/bin/hello-ffi
 ```
 
-### Veryl, Zig, Verilog, Go, Julia (Language Descriptors)
+### Veryl, Zig, Verilog, Go, Julia, Ruby, PHP, Dart, C#, Gleam, Deno, R (Language Descriptors)
 
 These languages are defined by descriptors in [`langs/`](langs). Adding a language does not require code changes; see [doc/add-language.md](doc/add-language.md).
 
@@ -141,6 +141,13 @@ rupm install verilog:<IP>                        # Verilog / SystemVerilog: down
 rupm search http -e go                           # Go and Julia: proxy GitHub searches
 rupm install go:github.com/gin-gonic/gin         # go get
 rupm install julia:DataFrames                    # Pkg.add
+rupm install ruby:rails                          # bundle add (RubyGems)
+rupm install php:monolog/monolog                 # composer require (Packagist)
+rupm install dart:http                           # dart pub add (pub.dev, works for Flutter)
+rupm install csharp:Newtonsoft.Json              # dotnet add package (NuGet)
+rupm install gleam:lustre                        # gleam add (Hex)
+rupm install deno:@std/path                      # deno add jsr:… (JSR)
+rupm install r:jsonlite                          # install.packages (R-universe / CRAN)
 ```
 
 ### Cloudflare Applications (Cloudflare Workers / rucloud)

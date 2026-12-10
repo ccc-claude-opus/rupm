@@ -646,10 +646,10 @@ fn cmd_list() -> Result<(), String> {
         }
     }
     for l in langs::all() {
-        if read(&l.manifest).is_some() {
+        if let Some(file) = l.manifest_file(std::path::Path::new(".")) {
             any = true;
             let deps = langs::list(l);
-            println!("\x1b[1m{}\x1b[0m（{}，{} 個）", l.id, l.manifest, deps.len());
+            println!("\x1b[1m{}\x1b[0m（{}，{} 個）", l.id, file.file_name().unwrap_or_default().to_string_lossy(), deps.len());
             for d in deps {
                 println!("  {d}");
             }

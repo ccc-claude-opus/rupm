@@ -9,6 +9,13 @@
     app: { label: 'Cloudflare 應用', manifest: 'rucloud deploy' },
   };
   const INDEXED = ['lean', 'cpp', 'app']; // /api/ecosystems 回來後補上描述檔的語言
+  // 語言列只放常用的；其他語言放在「更多語言」選單與語言目錄（#langs），依類別分組
+  const PRIMARY = ['all', 'lean', 'cpp', 'rust', 'npm', 'pip', 'app'];
+  const CATEGORIES = [
+    ['proof', '證明與數學'], ['systems', '系統程式'], ['web', '網頁與伺服器'], ['general', '應用程式'],
+    ['functional', '函數式'], ['science', '科學計算'], ['hardware', '硬體描述'],
+  ];
+  const moreLangs = document.getElementById('more-langs');
   const INSTALL_CODE = `cargo install rupm
 rupm search json
 rupm install lean:mathlib
@@ -52,19 +59,49 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
     try {
       const ecosystems = await api('/api/ecosystems');
       for (const item of ecosystems) {
-        if (!isEco(item.id)) {
-          // 描述檔加的語言（Veryl、Zig、Verilog、Go、Julia…）：補上篩選按鈕
-          ECO[item.id] = { label: String(item.label || item.id), manifest: String(item.manifest || '') };
-          const b = document.createElement('button');
-          b.type = 'button';
-          b.dataset.eco = item.id;
-          b.setAttribute('aria-pressed', String(currentEco === item.id));
-          b.textContent = ECO[item.id].label;
-          tabs.appendChild(b);
-        } else if (item.manifest) ECO[item.id].manifest = String(item.manifest);
+        const e = ECO[item.id] || (ECO[item.id] = { label: String(item.label || item.id), manifest: '' });
+        if (item.manifest) e.manifest = String(item.manifest);
+        e.category = String(item.category || 'general');
+        e.source = String(item.source || '');
+        e.tool = String(item.tool || '');
+        e.indexed = !!item.indexed;
         if (item.indexed && !INDEXED.includes(item.id)) INDEXED.push(item.id);
       }
+      buildMoreMenu();
     } catch { /* 靜態備用資料仍可使用 */ }
+  }
+  // 「更多語言」選單：常用分頁以外的語言，依類別用 <optgroup> 分組
+  function buildMoreMenu() {
+    if (!moreLangs) return;
+    moreLangs.length = 1;
+    for (const [cat, label] of CATEGORIES) {
+      const ids = Object.keys(ECO).filter((id) => !PRIMARY.includes(id) && ECO[id].category === cat)
+        .sort((a, b) => ECO[a].label.localeCompare(ECO[b].label));
+      if (!ids.length) continue;
+      const group = document.createElement('optgroup');
+      group.label = label;
+      for (const id of ids) group.append(new Option(ECO[id].label, id));
+      moreLangs.append(group);
+    }
+    updateTabs();
+  }
+  function renderLangs() {
+    const ids = Object.keys(ECO);
+    const sections = CATEGORIES.map(([cat, label]) => {
+      const list = ids.filter((id) => (ECO[id].category || 'general') === cat);
+      if (!list.length) return '';
+      const rows = list.map((id) => {
+        const e = ECO[id];
+        return `<tr><td><a href="#eco=${esc(id)}">${esc(e.label)}</a></td><td><code>${esc(id)}</code></td>
+          <td>${esc(e.source || '—')}</td><td><code>${esc(e.manifest || '—')}</code></td><td>${esc(e.tool || '—')}</td>
+          <td>${e.indexed ? 'rupm 索引' : '轉接'}</td></tr>`;
+      }).join('');
+      return `<section class="section"><h2 class="section-title">${esc(label)}</h2>
+        <div class="table-wrap"><table class="langs-table"><thead><tr><th>語言</th><th>代號</th><th>套件來源</th><th>專案檔</th><th>工具</th><th>方式</th></tr></thead>
+        <tbody>${rows}</tbody></table></div></section>`;
+    }).join('');
+    app.innerHTML = `<section class="hero"><h1>語言目錄</h1><p>rupm 支援的 ${ids.length} 種語言。安裝時寫成 <code>rupm install 代號:套件名稱</code>；「rupm 索引」是 rupm 自己整理的套件，「轉接」直接查該語言官方的套件庫。</p></section>${sections}`;
+    document.title = 'rupm — 語言目錄';
   }
   function copyButton(command) {
     return `<button type="button" class="copy-button" data-copy="${esc(command)}">複製</button>`;
@@ -300,6 +337,7 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
   }
   function parseRoute() {
     const raw = location.hash.slice(1);
+    if (raw === 'langs') return { type: 'langs', eco: 'all', q: '' };
     if (raw.startsWith('pkg=')) {
       try {
         const value = decodeURIComponent(raw.slice(4));
@@ -322,6 +360,11 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
     for (const button of tabs.querySelectorAll('[data-eco]')) {
       button.setAttribute('aria-pressed', String(button.dataset.eco === currentEco));
     }
+    if (moreLangs) {
+      const other = !PRIMARY.includes(currentEco);
+      moreLangs.value = other ? currentEco : '';
+      moreLangs.classList.toggle('active', other);
+    }
   }
   function route() {
     const token = ++renderToken;
@@ -330,6 +373,12 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
       currentEco = state.eco;
       updateTabs();
       renderDetail(state.eco, state.name, token);
+      return;
+    }
+    if (state.type === 'langs') {
+      currentEco = 'all';
+      updateTabs();
+      renderLangs();
       return;
     }
     currentEco = state.eco;
@@ -384,6 +433,13 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
     if (!button) return;
     clearTimeout(debounceTimer);
     currentEco = button.dataset.eco;
+    updateTabs();
+    go(searchHash(input.value.trim(), currentEco));
+  });
+  if (moreLangs) moreLangs.addEventListener('change', () => {
+    if (!moreLangs.value) return;
+    clearTimeout(debounceTimer);
+    currentEco = moreLangs.value;
     updateTabs();
     go(searchHash(input.value.trim(), currentEco));
   });

@@ -1,0 +1,28 @@
+# Dart / Flutter：轉接 pub.dev 的搜尋；安裝用 dart pub add（Flutter 專案也適用）
+id = "dart"
+label = "Dart / Flutter"
+aliases = ["flutter", "pub"]
+kind = "adapter"
+category = "general"
+manifest = "pubspec.yaml"
+tool = "dart"
+source = "pub.dev"
+
+[search]
+url = "https://pub.dev/api/search?q={q}"
+items = "packages"
+name = "{package}"
+[search.fields]
+url = "https://pub.dev/packages/{package}"
+
+[install]
+style = "command"
+command = ["dart", "pub", "add", "{name}:{version}"]
+command_latest = ["dart", "pub", "add", "{name}"]
+remove_command = ["dart", "pub", "remove", "{name}"]
+
+[list]
+pattern = '''^  ([a-z0-9_]+):\s*(\^?[0-9][\w.+-]*)\s*$'''
+
+[new]
+command = ["dart", "create", "{name}"]

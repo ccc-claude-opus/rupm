@@ -129,7 +129,7 @@ rupm new lean-c hello-ffi                        # 範本：Lean 呼叫 C（FFI�
 cd hello-ffi && rupm sync && lake build && .lake/build/bin/hello-ffi
 ```
 
-### Veryl、Zig、Verilog、Go、Julia（語言描述檔）
+### Veryl、Zig、Verilog、Go、Julia、Ruby、PHP、Dart、C#、Gleam、Deno、R（語言描述檔）
 
 這些語言由 [`langs/`](langs) 的描述檔定義，加一種語言不必改程式，見 [doc/add-language.md](doc/add-language.md)。
 
@@ -141,6 +141,13 @@ rupm install verilog:<IP>                        # Verilog / SystemVerilog：下
 rupm search http -e go                           # Go、Julia：轉接 GitHub 搜尋
 rupm install go:github.com/gin-gonic/gin         # go get
 rupm install julia:DataFrames                    # Pkg.add
+rupm install ruby:rails                          # bundle add（RubyGems）
+rupm install php:monolog/monolog                 # composer require（Packagist）
+rupm install dart:http                           # dart pub add（pub.dev，Flutter 也適用）
+rupm install csharp:Newtonsoft.Json              # dotnet add package（NuGet）
+rupm install gleam:lustre                        # gleam add（Hex）
+rupm install deno:@std/path                      # deno add jsr:…（JSR）
+rupm install r:jsonlite                          # install.packages（R-universe / CRAN）
 ```
 
 ### Cloudflare 應用（Cloudflare Workers / rucloud）

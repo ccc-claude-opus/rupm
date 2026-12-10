@@ -3,6 +3,7 @@ id = "julia"
 label = "Julia"
 aliases = ["jl"]
 kind = "adapter"
+category = "science"
 manifest = "Project.toml"
 tool = "julia"
 source = "GitHub（language:Julia）"

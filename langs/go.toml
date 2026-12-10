@@ -3,6 +3,7 @@ id = "go"
 label = "Go"
 aliases = ["golang"]
 kind = "adapter"
+category = "systems"
 manifest = "go.mod"
 tool = "go"
 source = "GitHub（language:Go）"

@@ -3,6 +3,7 @@ id = "veryl"
 label = "Veryl"
 aliases = ["vl"]
 kind = "indexed"
+category = "hardware"
 manifest = "Veryl.toml"
 tool = "veryl"
 languages = ["Veryl"]
