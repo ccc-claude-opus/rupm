@@ -13,7 +13,7 @@ use std::{env, fs};
 
 const ECOS: [&str; 6] = ["lean", "cpp", "rust", "npm", "pip", "app"];
 
-const HELP: &str = "rupm — 多語言套件管理器（Lean、C/C++、Workers 應用；Rust、npm、pip 轉接 cargo / npm / pip）
+const HELP: &str = "rupm — 多語言套件管理器（Lean、C/C++、Cloudflare 應用；Rust、npm、pip 轉接 cargo / npm / pip）
 
 用法：
   rupm search <關鍵字> [-e 語言] [-n 筆數]   搜尋套件（預設搜全部語言，每種 10 筆）
@@ -30,7 +30,7 @@ const HELP: &str = "rupm — 多語言套件管理器（Lean、C/C++、Workers �
                                             名稱重複時換 --name，或 --github 用 owner/repo[/路徑] 當名稱
   rupm unpublish <語言:名稱>                 移除自己收錄的套件
 
-Workers 應用（Cloudflare / rucloud）：
+Cloudflare 應用（Cloudflare Workers / rucloud）：
   rupm search blog -e app                   搜尋應用
   rupm install app:friendbook               下載應用資料夾，npm install / build，再 rucloud deploy
   rupm install https://github.com/ccc-claude-opus/rucloud/tree/main/apps/friendbook
@@ -46,7 +46,7 @@ Workers 應用（Cloudflare / rucloud）：
   lean:mathlib  cpp:fmt  rust:serde  npm:react  pip:requests   指定語言
   mathlib                                                      依目前目錄的專案判斷語言
   github:owner/repo 或 https://github.com/owner/repo            不在索引裡的 GitHub 套件（Lean / C/C++）
-  app:owner/repo/子資料夾 或 https://github.com/o/r/tree/分支/子資料夾   不在索引裡的 Workers 應用
+  app:owner/repo/子資料夾 或 https://github.com/o/r/tree/分支/子資料夾   不在索引裡的 Cloudflare 應用
 
 語言：lean（lakefile.toml / lakefile.lean）、cpp（conanfile.txt 或 cmake/rupm-deps.cmake）、
       rust（cargo add）、npm（npm install）、pip（pip install，有 requirements.txt 會一併寫入）、
@@ -185,7 +185,7 @@ struct Spec {
     name: String,
     /// github:owner/repo 的 owner/repo
     github: Option<String>,
-    /// Workers 應用在 GitHub 上的位置（app:owner/repo/路徑 或網址）
+    /// Cloudflare 應用在 GitHub 上的位置（app:owner/repo/路徑 或網址）
     app: Option<app::Source>,
 }
 
@@ -221,7 +221,7 @@ fn guess_eco(what: &str, allowed: &[&str]) -> Result<String, String> {
 }
 
 fn parse_spec(s: &str) -> Result<Spec, String> {
-    // GitHub 上的子資料夾（…/tree/分支/路徑 或 github:owner/repo/路徑）一定是 Workers 應用
+    // GitHub 上的子資料夾（…/tree/分支/路徑 或 github:owner/repo/路徑）一定是 Cloudflare 應用
     let is_url = s.starts_with("https://github.com/") || s.starts_with("github.com/") || s.starts_with("github:");
     if let Some(src) = s.strip_prefix("app:").map(|n| (n, true)).or(Some((s, is_url))).filter(|(_, ok)| *ok).and_then(|(n, _)| app::parse_source(n)) {
         if s.starts_with("app:") || !src.path.is_empty() || src.branch.is_some() {
@@ -316,7 +316,7 @@ fn fetch_pkg(spec: &Spec) -> Result<Value, String> {
     })
 }
 
-/// Workers 應用：先查索引（owner/repo/子資料夾），沒有的話直接用 GitHub 的位置
+/// Cloudflare 應用：先查索引（owner/repo/子資料夾），沒有的話直接用 GitHub 的位置
 fn app_pkg(src: &app::Source) -> Result<Value, String> {
     let key = if src.path.is_empty() { src.repo.clone() } else { format!("{}/{}", src.repo, src.path) };
     if let Ok(Some(v)) = net::info("app", &key) {

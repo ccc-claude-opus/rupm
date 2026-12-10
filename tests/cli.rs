@@ -82,7 +82,7 @@ fn route(path: &str) -> (&'static str, String) {
     }
 }
 
-/// 本機的「monorepo」：apps/hello 是一個 Workers 應用，apps/other 是別的
+/// 本機的「monorepo」：apps/hello 是一個 Cloudflare 應用，apps/other 是別的
 fn src_repo() -> PathBuf {
     std::env::temp_dir().join(format!("rupm-test-src-{}", std::process::id()))
 }

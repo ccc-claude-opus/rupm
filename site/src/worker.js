@@ -6,7 +6,7 @@
 //   POST /api/publish、DELETE /api/publish/:eco/:name、GET /api/whoami
 //                                   使用者收錄自己在 GitHub 上的專案（見 publish.js）
 //   其他                             靜態檔案（public/，由 Assets 提供）
-// Lean、C/C++ 與 Workers 應用（Cloudflare / rucloud）的索引存在 D1（資料來自 public/data/*.json，第一次請求時灌入，版本變了就重灌）；
+// Lean、C/C++ 與 Cloudflare 應用（Cloudflare Workers / rucloud）的索引存在 D1（資料來自 public/data/*.json，第一次請求時灌入，版本變了就重灌）；
 // Rust / npm / pip 已有完整的套件管理器，直接轉接 crates.io、npm registry、PyPI 的官方 API。
 
 import { publish, unpublish, whoami, HttpError } from './publish.js';
@@ -17,7 +17,7 @@ const ECOSYSTEMS = [
   { id: 'rust', label: 'Rust', tool: 'cargo', manifest: 'Cargo.toml', source: 'crates.io' },
   { id: 'npm', label: 'npm', tool: 'npm', manifest: 'package.json', source: 'registry.npmjs.org' },
   { id: 'pip', label: 'Python', tool: 'pip', manifest: 'requirements.txt', source: 'pypi.org' },
-  { id: 'app', label: 'Workers 應用', tool: 'rucloud / wrangler', manifest: 'wrangler.jsonc', source: 'rupm 索引（GitHub，含子資料夾）' },
+  { id: 'app', label: 'Cloudflare 應用', tool: 'rucloud / wrangler', manifest: 'wrangler.jsonc', source: 'rupm 索引（GitHub，含子資料夾）' },
 ];
 const INDEXED = ['lean', 'cpp', 'app'];
 const UA = 'rupm (https://rupm.rucloud.cc)';

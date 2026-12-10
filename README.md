@@ -9,7 +9,7 @@ rupm 替兩種**沒有好用中央套件管理**的語言，以及 **Cloudflare 
 | Rust | crates.io API | `cargo add` |
 | npm | registry.npmjs.org API | `npm install` |
 | Python | PyPI JSON API | `pip install`（有 `requirements.txt` 會一併寫入） |
-| Workers 應用 | rupm 索引：cloudflare/templates、rucloud 的 apps / examples、GitHub topic:cloudflare-workers 前 100 名（應用可以在 repo 的子資料夾裡） | 下載應用資料夾（子資料夾用 sparse checkout），有 npm 依賴就 `npm install` / `npm run build`，再 `rucloud deploy`（`--wrangler` 改用 `wrangler deploy` 部署到 Cloudflare） |
+| Cloudflare 應用 | rupm 索引：cloudflare/templates、rucloud 的 apps / examples、GitHub topic:cloudflare-workers 前 100 名（應用可以在 repo 的子資料夾裡） | 下載應用資料夾（子資料夾用 sparse checkout），有 npm 依賴就 `npm install` / `npm run build`，再 `rucloud deploy`（`--wrangler` 改用 `wrangler deploy` 部署到 Cloudflare） |
 
 網站：<https://rupm.rucloud.cc/>（標準 wrangler 專案，同一份程式碼可以 `wrangler deploy` 到 Cloudflare，也可以 `rucloud deploy` 到自己的主機）。
 
@@ -58,7 +58,7 @@ rupm remove leanai
 rupm list                        # 列出目前專案各 manifest 的依賴
 ```
 
-### Workers 應用（Cloudflare / rucloud）
+### Cloudflare 應用（Cloudflare Workers / rucloud）
 
 ```bash
 rupm search blog -e app                          # 搜尋應用
@@ -73,7 +73,7 @@ rupm remove app:friendbook [--purge]             # rucloud delete（--purge 連 
 
 - 應用的寫法：索引名稱（`app:friendbook`）、`app:owner/repo/子資料夾`、或 GitHub 網址 `https://github.com/owner/repo/tree/分支/子資料夾`（網址有子資料夾時不必寫 `app:`）。
 - 部署到哪台 rucloud：`--admin <網址>` 或環境變數 `RUCLOUD_ADMIN`（預設 `http://127.0.0.1:8799`），token 用 `RUCLOUD_ADMIN_TOKEN`（rucloud 自己讀）。遠端主機的管理埠通常只聽 127.0.0.1，先開 SSH 通道：`ssh -N -L 8799:127.0.0.1:8799 主機`。
-- `--app` 改部署用的名稱（預設用套件名稱），`--to` 改下載的資料夾。資料夾已經存在而且是 Workers 應用，就直接用它重新部署。
+- `--app` 改部署用的名稱（預設用套件名稱），`--to` 改下載的資料夾。資料夾已經存在而且是 Cloudflare 應用，就直接用它重新部署。
 
 - `<套件>` 可以寫 `語言:名稱`、只寫名稱（從目前目錄的 lakefile / conanfile / CMakeLists.txt / Cargo.toml / package.json / requirements.txt 判斷語言）、`github:owner/repo`，或 Lean 的 `lean:owner/name`（直接查 Reservoir）。
 - `--no-sync`：只改 manifest，不執行 `lake update` / `conan install`。
@@ -97,7 +97,7 @@ C/C++ 用 FetchContent 時，rupm 會在 `CMakeLists.txt` 的 `project(...)` 後
 
 ## 收錄自己的專案（rupm publish）
 
-已經放在 GitHub 上的 Lean、C/C++ 或 Workers 應用，可以登記進 rupm 的索引；**程式碼還是在 GitHub**，rupm 只記錄位置與說明。
+已經放在 GitHub 上的 Lean、C/C++ 或 Cloudflare 應用，可以登記進 rupm 的索引；**程式碼還是在 GitHub**，rupm 只記錄位置與說明。
 
 ```bash
 rupm login                      # 有 gh 就用 gh auth token；沒有的話貼上 GitHub personal access token

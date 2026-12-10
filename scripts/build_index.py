@@ -4,7 +4,7 @@
     python3 scripts/build_index.py            # 兩種都做
     python3 scripts/build_index.py lean       # 只做 Lean
     python3 scripts/build_index.py cpp        # 只做 C/C++
-    python3 scripts/build_index.py app        # 只做 Workers 應用
+    python3 scripts/build_index.py app        # 只做 Cloudflare 應用
 
 需要：gh（已登入，用它的 token 呼叫 GitHub API）、git、網路。
 中間結果快取在 .cache/（可整個刪掉），重跑很快。
@@ -316,7 +316,7 @@ def build_cpp():
     write("cpp", pkgs)
 
 
-# ---------------------------------------------------------------- Workers 應用
+# ---------------------------------------------------------------- Cloudflare 應用
 
 MULTI_APP_REPOS = ["ccc-claude-opus/rucloud", "cloudflare/templates"]
 WRANGLER = re.compile(r"(^|/)wrangler\.(toml|jsonc|json)$")

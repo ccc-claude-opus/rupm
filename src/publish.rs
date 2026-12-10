@@ -165,7 +165,7 @@ pub fn detect_eco() -> Result<String, String> {
     }
     match found.as_slice() {
         [one] => Ok(one.to_string()),
-        [] => Err("目前目錄看不出是 Lean（lakefile）、C/C++（CMakeLists.txt）還是 Workers 應用（wrangler 設定）；請指定，例如 rupm publish app".into()),
+        [] => Err("目前目錄看不出是 Lean（lakefile）、C/C++（CMakeLists.txt）還是 Cloudflare 應用（wrangler 設定）；請指定，例如 rupm publish app".into()),
         many => Err(format!("目前目錄同時像 {}，請指定，例如 rupm publish {}", many.join("、"), many[0])),
     }
 }

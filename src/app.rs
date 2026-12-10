@@ -1,4 +1,4 @@
-//! Workers 應用（Cloudflare / rucloud）：從 GitHub 下載應用資料夾（可以是 repo 的子資料夾），
+//! Cloudflare 應用（Cloudflare Workers / rucloud）：從 GitHub 下載應用資料夾（可以是 repo 的子資料夾），
 //! 需要的話 npm install / npm run build，再用 rucloud deploy（或 wrangler deploy）部署。
 use serde_json::{Value, json};
 use std::fs;
@@ -71,7 +71,7 @@ pub fn download(git_url: &str, branch: &str, path: &str, dest: &Path) -> Result<
             println!("{} 已經存在，直接使用", dest.display());
             return Ok(());
         }
-        return Err(format!("{} 已經存在，而且不是 Workers 應用（用 --to 換一個資料夾）", dest.display()));
+        return Err(format!("{} 已經存在，而且不是 Cloudflare 應用（用 --to 換一個資料夾）", dest.display()));
     }
     let name = dest.file_name().and_then(|n| n.to_str()).unwrap_or("app");
     let tmp: PathBuf = dest.with_file_name(format!(".{name}.rupm-tmp"));
@@ -95,7 +95,7 @@ pub fn download(git_url: &str, branch: &str, path: &str, dest: &Path) -> Result<
     result?;
     if !has_wrangler(dest) {
         let _ = fs::remove_dir_all(dest);
-        return Err("這個資料夾沒有 wrangler.jsonc / wrangler.json / wrangler.toml，不是 Workers 應用".into());
+        return Err("這個資料夾沒有 wrangler.jsonc / wrangler.json / wrangler.toml，不是 Cloudflare 應用".into());
     }
     Ok(())
 }

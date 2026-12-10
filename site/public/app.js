@@ -6,7 +6,7 @@
     lean: { label: 'Lean', manifest: 'lakefile.toml' }, cpp: { label: 'C/C++', manifest: 'conanfile.txt' },
     rust: { label: 'Rust', manifest: 'Cargo.toml' }, npm: { label: 'npm', manifest: 'package.json' },
     pip: { label: 'Python (pip)', manifest: 'requirements.txt' },
-    app: { label: 'Workers 應用', manifest: 'rucloud deploy' },
+    app: { label: 'Cloudflare 應用', manifest: 'rucloud deploy' },
   };
   const INDEXED = ['lean', 'cpp', 'app'];
   const INSTALL_CODE = `cargo install rupm
@@ -138,7 +138,7 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
     }).join('');
     app.innerHTML = `<section class="hero"><h1>rupm 多語言套件搜尋</h1><p>rupm 替 Lean（lake）、C/C++（conan / CMake）與 Cloudflare Workers / rucloud 應用整理 GitHub 上最重要的前 100 個套件（應用可以在 repo 的子資料夾裡）；Rust、npm、pip 直接轉接官方 registry。</p></section>
       <section class="section"><h2 class="section-title">收錄你的專案</h2><div class="install-panel">
-        <p>Lean、C/C++ 或 Workers 應用已經放在 GitHub 上？在 repo（或它的子資料夾）裡執行下面的指令就能收錄進 rupm。rupm 用你的 GitHub 身分確認你對那個 repo 有 push 權限；名稱重複時可以換名稱，或用 GitHub 位址當名稱（<code>--github</code>）。</p>
+        <p>Lean、C/C++ 或 Cloudflare 應用已經放在 GitHub 上？在 repo（或它的子資料夾）裡執行下面的指令就能收錄進 rupm。rupm 用你的 GitHub 身分確認你對那個 repo 有 push 權限；名稱重複時可以換名稱，或用 GitHub 位址當名稱（<code>--github</code>）。</p>
         <div class="code-block"><div class="code-heading"><span>Terminal</span>${copyButton(PUBLISH_CODE)}</div><pre>${esc(PUBLISH_CODE)}</pre></div>
       </div></section>
       <section class="section"><h2 class="section-title">安裝 rupm CLI</h2><div class="install-panel">
@@ -187,7 +187,7 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
       const snippet = pkg.snippet || '（沒有提供手動安裝內容）';
       let notice = '';
       if (eco === 'lean' && pkg.reservoir === false) notice = '<p class="detail-notice">這個套件 Reservoir 沒有收錄，rupm 直接用 GitHub 的 git 位址</p>';
-      if (eco === 'app') notice = `<p class="detail-notice">Workers 應用：${pkg.bindings && pkg.bindings.length ? `用到 ${esc(pkg.bindings.join('、'))}；` : ''}${pkg.path ? `在 repo 的 ${esc(pkg.path)} 資料夾；` : ''}rupm install 會下載並用 rucloud deploy 部署（加 --wrangler 改用 wrangler deploy 部署到 Cloudflare）</p>`;
+      if (eco === 'app') notice = `<p class="detail-notice">Cloudflare 應用：${pkg.bindings && pkg.bindings.length ? `用到 ${esc(pkg.bindings.join('、'))}；` : ''}${pkg.path ? `在 repo 的 ${esc(pkg.path)} 資料夾；` : ''}rupm install 會下載並用 rucloud deploy 部署（加 --wrangler 改用 wrangler deploy 部署到 Cloudflare）</p>`;
       if (pkg.origin === 'user') notice += `<p class="detail-notice">由 GitHub 使用者 ${esc(pkg.publisher)} 用 rupm publish 收錄（${esc((pkg.published || '').slice(0, 10))}）；程式碼在 GitHub 上，rupm 只記錄位置。</p>`;
       if (eco === 'cpp' && pkg.conan === false) notice += '<p class="detail-notice">ConanCenter 沒有這個套件，rupm 用 CMake FetchContent 取得</p>';
       app.innerHTML = `<article class="detail-page">
