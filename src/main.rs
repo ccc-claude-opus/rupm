@@ -1,6 +1,7 @@
 //! rupm：Lean（lake）與 C/C++（conan / CMake FetchContent）的套件管理器；
 //! Rust、npm、pip 已有完整的套件管理器，rupm 直接轉接 cargo / npm / pip。
 mod app;
+mod audit;
 mod git;
 mod lean;
 mod lock;
@@ -31,6 +32,8 @@ const HELP: &str = "rupm — 多語言套件管理器（Lean、C/C++、Cloudflar
   rupm tree                                 依賴樹（rupm.lock 與 lake 的間接依賴）
   rupm doctor                               檢查需要的工具（lake、cmake、conan、npm、rucloud…）有沒有裝
   rupm new lean <名稱> [--toolchain v4.x.0]  用最新的 Lean 正式版建立專案
+  rupm audit                                用 OSV.dev 檢查依賴的已知漏洞（Cargo.lock、package-lock.json、
+                                            requirements.txt、rupm.lock）；有漏洞時結束碼不是 0
 
 Lean 版本相容：專案有 lean-toolchain 時，只裝 toolchain 相同的版本（沒有就用比專案舊的最新版並提醒，
       全都比專案新就說明要換哪個 toolchain）；也會提醒 mathlib、batteries 等共同依賴的版本不一致。
@@ -70,6 +73,8 @@ Cloudflare 應用（Cloudflare Workers / rucloud）：
 
 --no-sync    只改 manifest，不執行 lake update / conan install
 環境變數 RUPM_REGISTRY：rupm 索引網站（預設 https://rupm.rucloud.cc）
+安裝 Lean / C/C++ / 應用成功後，rupm 會告訴索引網站「哪個套件被安裝了一次」（只有語言與名稱，用來算安裝次數）；
+設 RUPM_NO_TELEMETRY=1 或 DO_NOT_TRACK=1 就不送
 ";
 
 fn main() -> ExitCode {
@@ -146,7 +151,12 @@ fn run(args: &[String]) -> Result<(), String> {
                 return project::restore(&opts);
             }
             for p in &positional {
-                cmd_install(&parse_spec(p)?, &opts)?;
+                let spec = parse_spec(p)?;
+                cmd_install(&spec, &opts)?;
+                if matches!(spec.eco.as_str(), "lean" | "cpp" | "app") {
+                    let name = spec.app.as_ref().map(|a| a.path.rsplit('/').next().unwrap_or("").to_string()).filter(|n| !n.is_empty()).unwrap_or_else(|| spec.name.clone());
+                    net::report_install(&spec.eco, &name);
+                }
             }
             Ok(())
         }
@@ -164,6 +174,7 @@ fn run(args: &[String]) -> Result<(), String> {
         "update" | "up" | "upgrade" => project::update(&positional.iter().map(|s| s.to_string()).collect::<Vec<_>>(), sync),
         "tree" => project::tree(),
         "doctor" => project::doctor(),
+        "audit" => audit::audit(),
         "new" => match positional.as_slice() {
             [eco, name] => project::new_project(&check_eco(eco)?, name, opt("--toolchain", "--toolchain")),
             _ => Err("用法：rupm new lean <名稱> [--toolchain v4.x.0]".into()),

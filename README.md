@@ -36,7 +36,10 @@ site/                         網站（標準 wrangler 專案）
   src/publish.js              使用者收錄（rupm publish）
   src/watch.js                監控 GitHub、自動加入索引（cron）
   test/api.test.mjs           網站 API 測試
+  src/trust.js                搜尋排序、安裝次數、徽章、回報、名稱仿冒檢查
   test/watch.test.mjs         監控的單元測試（node:sqlite 模擬 D1，不連外網）
+  test/trust.test.mjs         可信的索引的單元測試
+  test/d1.mjs                 測試用的 D1（node:sqlite）
 .github/workflows/            ci.yml（每次 push 跑測試）、release.yml（推 v* tag 時編譯各平台執行檔放到 GitHub Release）
 site/public/install.sh        一行安裝腳本（從 GitHub Release 下載）
 data/extra.json               一定要收的 GitHub 套件 / 應用（不管星數、Reservoir 有沒有收錄）
@@ -168,6 +171,12 @@ rupm logout
 | `POST /api/publish` | 收錄：body `{eco, repo, path?, branch?, name? \| github: true}`，`Authorization: Bearer <GitHub token>`；名稱重複回 409（帶 `suggestion`） |
 | `DELETE /api/publish/<eco>/<name>` | 移除自己收錄的套件（收錄者或對 repo 有 push 權限的人） |
 | `GET /api/whoami` | token 對應的 GitHub 帳號與他收錄的套件 |
+| `GET /api/trending?eco=&limit=` | 近 30 天 rupm 安裝次數最多的套件（同分看星數） |
+| `GET /api/new?eco=&limit=` | 最近收錄（publish）或監控自動加入的套件 |
+| `POST /api/stats/install` | CLI 安裝成功後回報 `{eco, name}`（匿名；同一個 IP 同一天同一個套件只算一次，IP 只存雜湊、兩天後刪除） |
+| `POST /api/report` | 回報問題套件 `{eco, name, reason}`；3 個不同的人回報就暫時隱藏 |
+| `GET /api/reports`、`DELETE /api/report/<eco>/<name>` | 管理者看回報、清除回報（`Authorization: Bearer <ADMIN_TOKEN>`，ADMIN_TOKEN 是 Worker 的 secret） |
+| `GET /badge/<eco>/<名稱>.svg` | README 用的徽章（套件名稱與 rupm 安裝次數） |
 | `GET /api/lean/versions/<名稱>` | Lean 套件各版本（tag，最多 15 個）的 `lean-toolchain` 與預設分支的 toolchain（快取一天） |
 | `GET /api/watch` | 監控 GitHub 的狀態：各語言最近一輪的結果、自動加入的套件數與最近 50 個 |
 | `GET /api/pkg/<eco>/<name>` | 單一套件；回應帶 `rupm`（安裝指令）、`manifest`、`snippet`（手動要加的內容） |
@@ -185,6 +194,16 @@ python3 scripts/build_index.py            # 全部；也可以只做 lean / cpp 
 - 應用：整個掃過 `MULTI_APP_REPOS`（rucloud、cloudflare/templates）裡所有含 `wrangler.jsonc` / `.json` / `.toml` 的資料夾（一定收），再加 GitHub topic `cloudflare-workers` / `cloudflare-worker` / `wrangler` 中根目錄就是 wrangler 專案的 repo，依星數補滿 100 個；從 wrangler 設定讀出用到的綁定，子資料夾的說明取自它的 README。
 
 重新產生後 commit、重新部署即可：JSON 裡的 `generated` 時間變了，Worker 下一次請求就會把 D1 的資料換掉。
+
+## 可信的索引
+
+- **搜尋排序**：關鍵字拆成詞，每個詞都要出現在名稱、repo、topics 或說明裡；名稱完全相符的最前面，其次是名稱開頭、名稱包含、topics、repo、說明，再加上星數、近 30 天 rupm 安裝次數與最近一年有沒有更新。
+- **安裝次數**：`rupm install` 成功後送 `POST /api/stats/install`（只有語言與套件名稱），網站顯示總數與近 30 天、首頁有「熱門」與「新上架」。設 `RUPM_NO_TELEMETRY=1` 或 `DO_NOT_TRACK=1` 就不送。
+- **徽章**：套件頁有 README 用的 Markdown，例如 `[![rupm](https://rupm.rucloud.cc/badge/lean/leanai.svg)](https://rupm.rucloud.cc/#pkg=lean%2Fleanai)`。
+- **名稱仿冒**：`rupm publish` 或監控自動加入時，名稱跟熱門套件（★ ≥ 100）只差一個字、或只差大小寫與 `-` `_` `.`，就不給用（收錄時回 409，可以改用 `--github`；監控改用 `owner/repo`）。
+- **回報**：套件頁的「回報」按鈕；3 個不同的人回報就暫時從搜尋與熱門隱藏，套件頁顯示警告，等管理者確認（`DELETE /api/report/...`）。
+- **授權**：沒有標示授權的套件在套件頁標示「使用前請確認」。
+- **漏洞**：`rupm audit` 用 [OSV.dev](https://osv.dev) 檢查 `Cargo.lock`、`package-lock.json`、`requirements.txt`（固定版本的）、`rupm.lock`（conan 的 reference，以及 git 依賴的 commit），有漏洞時結束碼不是 0，可以放進 CI。
 
 ## 監控 GitHub、自動加入索引
 

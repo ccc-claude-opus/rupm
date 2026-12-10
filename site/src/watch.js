@@ -17,6 +17,7 @@
 //   GITHUB_API          GitHub API 位址（測試用）
 
 import { inspect, NAME_RE } from './publish.js';
+import { lookalike } from './trust.js';
 
 export const WATCH_ECOS = ['lean', 'cpp', 'app'];
 
@@ -80,7 +81,7 @@ async function nextEco(db) {
 /** 選名稱：預設名稱沒被用就用它，否則用 owner/repo */
 async function chooseName(db, eco, rec) {
   const want = rec.defaultName;
-  if (want && NAME_RE.test(want)) {
+  if (want && NAME_RE.test(want) && !(await lookalike(db, eco, want, rec.repo))) {
     const taken = await db.prepare('SELECT 1 FROM packages WHERE eco = ? AND lower(name) = lower(?)').bind(eco, want).first();
     if (!taken) return want;
   }

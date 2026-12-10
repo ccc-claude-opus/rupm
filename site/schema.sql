@@ -25,3 +25,25 @@ CREATE TABLE IF NOT EXISTS watch_seen (
   result  TEXT NOT NULL,   -- added 或不合格的原因
   PRIMARY KEY (eco, repo)
 );
+-- 安裝次數（CLI 安裝成功後匿名回報）：每個套件每天一筆
+CREATE TABLE IF NOT EXISTS installs (
+  eco  TEXT NOT NULL,
+  name TEXT NOT NULL,
+  day  TEXT NOT NULL,       -- YYYY-MM-DD
+  n    INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (eco, name, day)
+);
+-- 同一個 IP 同一天同一個套件只算一次：key 是 (IP, 套件, 日期) 的雜湊，兩天後刪掉
+CREATE TABLE IF NOT EXISTS install_seen (
+  key TEXT PRIMARY KEY,
+  day TEXT NOT NULL
+);
+-- 回報問題套件；不同的人回報到 3 次就暫時隱藏（src/trust.js 的 REPORT_HIDE）
+CREATE TABLE IF NOT EXISTS reports (
+  eco      TEXT NOT NULL,
+  name     TEXT NOT NULL,
+  reporter TEXT NOT NULL,   -- IP 的雜湊
+  reason   TEXT NOT NULL,
+  at       TEXT NOT NULL,
+  PRIMARY KEY (eco, name, reporter)
+);

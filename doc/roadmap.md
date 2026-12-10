@@ -19,7 +19,7 @@ flowchart LR
   v02["0.2 ✓<br/>搜尋、安裝、收錄<br/>監控 GitHub"]
   v03["0.3 ✓<br/>可重現的安裝<br/>rupm.lock"]
   v04["0.4 ✓<br/>Lean 版本相容性"]
-  v05["0.5<br/>可信的索引<br/>搜尋、統計、安全"]
+  v05["0.5 ✓<br/>可信的索引<br/>搜尋、統計、安全"]
   v06["0.6<br/>GitHub App<br/>建置驗證"]
   v07["0.7<br/>Cloudflare 應用商店"]
   v08["0.8<br/>語言描述檔<br/>Veryl / Verilog / Zig"]
@@ -33,7 +33,7 @@ flowchart LR
 | 0.2 ✓ | 搜尋、安裝、收錄 | 六種語言搜尋；Lean、C/C++、應用的索引；login / publish；監控 GitHub 自動加入索引 |
 | 0.3 ✓ | 可重現的安裝 | `rupm.lock`、`outdated` / `update` / `tree` / `doctor`；預先編好的執行檔 |
 | 0.4 ✓ | Lean 版本相容性 | 索引記錄每個版本的 `lean-toolchain`；依專案的 toolchain 挑相容版本 |
-| 0.5 | 可信的索引 | 全文搜尋與排序、安裝次數、徽章、名稱仿冒檢查、回報、`rupm audit` |
+| 0.5 ✓ | 可信的索引 | 全文搜尋與排序、安裝次數、徽章、名稱仿冒檢查、回報、`rupm audit` |
 | 0.6 | GitHub App 與建置驗證 | webhook 即時更新取代輪詢；CI 實際建置，網站顯示通過與否 |
 | 0.7 | Cloudflare 應用商店 | 安裝時自動建立 D1 / KV / secrets；`upgrade` 保留資料；網站一鍵安裝到 rucloud |
 | 0.8 | 語言描述檔與新語言 | 語言的處理改成資料描述；加入 Veryl、Verilog / SystemVerilog、Zig |
@@ -96,17 +96,18 @@ flowchart LR
 
 **完成條件**：在 toolchain 不同的三個專案裡安裝同一個套件，各自拿到相容的版本；不相容時錯誤訊息講得出原因。
 
-## 0.5：可信的索引
+## 0.5：可信的索引 ✓
 
 **目標**：搜尋結果排得好、有使用量資料，而且不容易被濫用。
 
-- [ ] 搜尋改用 D1 的 FTS5 全文檢索；排序綜合相關度、星數、最近更新、安裝次數。
-- [ ] 安裝次數：CLI 安裝時送一個匿名計數（不帶任何身分資料，可以用環境變數關掉）；網站顯示總數與近 30 天趨勢、「熱門」與「新上架」列表。
-- [ ] 徽章：`https://rupm.rucloud.cc/badge/<語言>/<名稱>.svg`，維護者放在 README。
-- [ ] 名稱仿冒檢查：收錄或自動加入時，名稱跟現有熱門套件很接近（編輯距離、大小寫、`-` 與 `_`）的就擋下或標示。
-- [ ] 網站加「回報問題套件」，回報累積到一定數量就暫時隱藏，等管理者確認。
-- [ ] `rupm audit`：用 OSV.dev 的漏洞資料庫檢查依賴（crates、npm、PyPI，以及 OSV 有收錄的 C/C++）。
-- [ ] 套件頁顯示授權（license），並標示沒有授權的專案。
+- [x] 搜尋排序：多個詞都要相符；名稱完全相符 > 名稱開頭 > 名稱包含 > topics > repo > 說明，再加上星數、近 30 天安裝次數、最近更新。
+- [x] 安裝次數：CLI 安裝成功後匿名回報（`RUPM_NO_TELEMETRY` / `DO_NOT_TRACK` 可關），同一個 IP 同一天同一個套件只算一次；網站顯示總數與近 30 天、首頁「熱門」「新上架」（`/api/trending`、`/api/new`）。
+- [x] 徽章：`/badge/<語言>/<名稱>.svg`，套件頁附 README 用的 Markdown。
+- [x] 名稱仿冒檢查：跟熱門套件只差一個字（含相鄰字對調）或只差大小寫與 `-_.` 的名稱不給用（publish 回 409、監控改用 owner/repo）。
+- [x] 回報：3 個不同的人回報就暫時隱藏；管理者用 `ADMIN_TOKEN` 看回報、清除。
+- [x] `rupm audit`：OSV.dev 檢查 Cargo.lock、package-lock.json、requirements.txt、rupm.lock（conan reference 與 git commit）。
+- [x] 沒有標示授權的套件在套件頁提醒。
+- 調整：原本計畫用 D1 的 FTS5。索引只有幾百個套件，改成 SQL 撈候選、在 Worker 裡評分，不必維護全文索引表（每個寫入路徑都要同步），排序規則也比較好調整。套件數量變大時再換 FTS5。
 
 **完成條件**：常見查詢（json、http、matrix、todo app…）前 5 名都是合理的結果；仿冒名稱的測試案例會被擋下。
 

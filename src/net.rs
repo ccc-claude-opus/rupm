@@ -176,3 +176,26 @@ pub fn request(method: &str, url: &str, token: &str, body: Option<&Value>) -> Re
 pub fn github_api() -> String {
     std::env::var("RUPM_GITHUB_API").unwrap_or_else(|_| "https://api.github.com".into()).trim_end_matches('/').to_string()
 }
+
+/// POST JSON（不帶 token）；timeout 秒數內沒回應就放棄。回傳 (狀態碼, JSON)
+pub fn post_json(url: &str, body: &Value, timeout: u64) -> Result<(u16, Value), String> {
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .http_status_as_error(false)
+        .timeout_global(Some(std::time::Duration::from_secs(timeout)))
+        .build()
+        .into();
+    let mut res = agent.post(url).header("User-Agent", UA).send_json(body).map_err(|e| format!("連不上 {url}：{e}"))?;
+    let status = res.status().as_u16();
+    let text = res.body_mut().read_to_string().map_err(|e| format!("讀取 {url} 失敗：{e}"))?;
+    Ok((status, serde_json::from_str(&text).unwrap_or(Value::Null)))
+}
+
+/// 安裝成功後告訴 rupm 網站（只送語言與套件名稱，用來算安裝次數）。
+/// 設了 RUPM_NO_TELEMETRY 或 DO_NOT_TRACK 就不送；失敗也不影響安裝。
+pub fn report_install(eco: &str, name: &str) {
+    let off = |k: &str| std::env::var(k).is_ok_and(|v| !v.is_empty() && v != "0");
+    if off("RUPM_NO_TELEMETRY") || off("DO_NOT_TRACK") {
+        return;
+    }
+    let _ = post_json(&format!("{}/api/stats/install", registry()), &serde_json::json!({ "eco": eco, "name": name }), 3);
+}

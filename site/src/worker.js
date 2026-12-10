@@ -5,6 +5,10 @@
 //   GET /api/pkg/:eco/:name         單一套件的詳細資料與安裝方式
 //   POST /api/publish、DELETE /api/publish/:eco/:name、GET /api/whoami
 //                                   使用者收錄自己在 GitHub 上的專案（見 publish.js）
+//   GET /api/trending?eco=&limit=   近 30 天安裝最多的；GET /api/new?eco= 最近收錄 / 自動加入的
+//   POST /api/stats/install         CLI 安裝成功後回報（匿名，見 trust.js）
+//   POST /api/report                回報問題套件；GET /api/reports、DELETE /api/report/:eco/:name（管理者）
+//   GET /badge/:eco/:name.svg       README 用的徽章
 //   GET /api/lean/versions/:name    Lean 套件各版本（tag）的 lean-toolchain（快取一天）
 //   GET /api/watch                  監控 GitHub 自動加入索引的狀態（見 watch.js）
 //   其他                             靜態檔案（public/，由 Assets 提供）
@@ -13,6 +17,7 @@
 
 import { publish, unpublish, whoami, HttpError } from './publish.js';
 import { watch, watchStatus } from './watch.js';
+import * as trust from './trust.js';
 
 const ECOSYSTEMS = [
   { id: 'lean', label: 'Lean', tool: 'lake', manifest: 'lakefile.toml', source: 'rupm 索引（Reservoir + GitHub）' },
@@ -37,6 +42,7 @@ export default {
     if (env.WATCH === 'off') return;
     ctx.waitUntil((async () => {
       await ensureData(env);
+      await trust.pruneSeen(env);
       const r = await watch(env, UA);
       console.log(`rupm watch ${r.eco}：搜到 ${r.searched}、檢查 ${r.checked}、加入 ${r.added.length}${r.added.length ? '（' + r.added.join('、') + '）' : ''}${r.errors.length ? '；錯誤：' + r.errors.join('；') : ''}`);
     })());
@@ -45,6 +51,11 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const path = url.pathname;
+    const badge = path.match(/^\/badge\/([a-z]+)\/(.+)\.svg$/);
+    if (badge) {
+      await ensureData(env);
+      return trust.badge(env, badge[1], decodeURIComponent(badge[2]));
+    }
     if (!path.startsWith('/api/')) return env.ASSETS.fetch(request);
     try {
       if (path === '/api/ecosystems') return json(ECOSYSTEMS);
@@ -54,6 +65,18 @@ export default {
       if (del && request.method === 'DELETE') return json(await unpublish(request, env, del[1], decodeURIComponent(del[2]), UA));
       if (path === '/api/whoami' && request.method === 'GET') return json(await whoami(request, env, UA));
       if (path === '/api/watch' && request.method === 'GET') return json(await watchStatus(env));
+      if (path === '/api/stats/install' && request.method === 'POST') return json(await trust.recordInstall(request, env, INDEXED));
+      if (path === '/api/report' && request.method === 'POST') return json(await trust.report(request, env, HttpError));
+      if (path === '/api/reports' && request.method === 'GET') return json(await trust.listReports(request, env, HttpError));
+      const rep = path.match(/^\/api\/report\/([a-z]+)\/(.+)$/);
+      if (rep && request.method === 'DELETE') return json(await trust.clearReports(request, env, rep[1], decodeURIComponent(rep[2]), HttpError));
+      if (path === '/api/trending' || path === '/api/new') {
+        const eco = url.searchParams.get('eco') || 'lean';
+        if (!INDEXED.includes(eco)) return json({ error: `只有 ${INDEXED.join('、')}` }, 400);
+        const limit = Math.min(Math.max(parseInt(url.searchParams.get('limit') || '20', 10) || 20, 1), 100);
+        const results = path === '/api/new' ? await trust.newest(env, eco, limit) : await trust.trending(env, eco, limit);
+        return json({ eco, results: results.map(withInstall) });
+      }
       if (request.method !== 'GET') return json({ error: 'method not allowed' }, 405);
       if (path === '/api/search') {
         const q = (url.searchParams.get('q') || '').trim();
@@ -105,6 +128,7 @@ async function ensureData(env) {
     db.prepare(`CREATE TABLE IF NOT EXISTS watch_seen (eco TEXT NOT NULL, repo TEXT NOT NULL, checked TEXT NOT NULL,
       result TEXT NOT NULL, PRIMARY KEY (eco, repo))`),
   ]);
+  await db.batch(trust.TABLES.map((t) => db.prepare(t)));
   // 使用者收錄（origin = 'user'）的欄位；舊的資料庫補上
   for (const col of ["origin TEXT NOT NULL DEFAULT 'index'", 'owner TEXT']) {
     try { await db.prepare(`ALTER TABLE packages ADD COLUMN ${col}`).run(); } catch { /* 已經有了 */ }
@@ -130,17 +154,7 @@ async function ensureData(env) {
   loaded = true;
 }
 
-async function searchIndex(env, eco, q, limit) {
-  const like = `%${q.toLowerCase().replace(/[%_\\]/g, (c) => '\\' + c)}%`;
-  const { results } = await env.DB.prepare(
-    `SELECT data, (CASE WHEN lower(name) = ?2 THEN 3 WHEN lower(name) LIKE ?3 ESCAPE '\\' THEN 2
-                        WHEN lower(repo) LIKE ?3 ESCAPE '\\' THEN 1 ELSE 0 END) AS rank
-     FROM packages WHERE eco = ?1 AND (lower(name) LIKE ?3 ESCAPE '\\' OR lower(repo) LIKE ?3 ESCAPE '\\'
-       OR lower(description) LIKE ?3 ESCAPE '\\' OR lower(topics) LIKE ?3 ESCAPE '\\')
-     ORDER BY rank DESC, stars DESC LIMIT ?4`,
-  ).bind(eco, q.toLowerCase(), like, limit).all();
-  return results.map((r) => withInstall(JSON.parse(r.data)));
-}
+const searchIndex = (env, eco, q, limit) => trust.searchIndex(env, eco, q, limit, withInstall);
 
 // ---------------------------------------------------------------- 官方 registry
 
@@ -198,7 +212,11 @@ async function info(env, eco, name) {
       row = await env.DB.prepare("SELECT data FROM packages WHERE eco = 'app' AND lower(repo) = lower(?) AND json_extract(data, '$.path') = ?")
         .bind(`${owner}/${repo}`, rest.join('/')).first();
     }
-    if (row) return withInstall(JSON.parse(row.data));
+    if (row) {
+      const p = JSON.parse(row.data);
+      const reports = await trust.reportCount(env, eco, p.name);
+      return withInstall({ ...p, installs: await trust.installStats(env, eco, p.name), reports, hidden: reports >= trust.REPORT_HIDE });
+    }
     if (eco === 'lean' && name.includes('/')) return reservoir(name);
     return null;
   }

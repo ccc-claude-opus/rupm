@@ -6,6 +6,9 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::{fs, thread};
 
+/// 收到的安裝次數回報（所有測試共用，用套件名稱區分）
+static STATS: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
 fn fake_registry() -> String {
     let l = TcpListener::bind("127.0.0.1:0").unwrap();
     let addr = l.local_addr().unwrap();
@@ -55,6 +58,20 @@ fn route_auth(method: &str, path: &str, auth: &str, body: &str) -> (&'static str
             // 把收到的內容放進 description，讓測試檢查
             ok(serde_json::json!({"ok": true, "updated": false, "package": {"name": b["name"].as_str().unwrap_or("mylib"), "description": b.to_string()}}))
         }
+        ("POST", "/api/stats/install") => {
+            STATS.lock().unwrap().push(body.to_string());
+            ok(serde_json::json!({"ok": true}))
+        }
+        ("POST", "/v1/querybatch") => {
+            // 假的 OSV：crates.io 的 time 0.1.43 有漏洞
+            let b: serde_json::Value = serde_json::from_str(body).unwrap();
+            let results: Vec<serde_json::Value> = b["queries"].as_array().unwrap().iter().map(|q| {
+                if q["package"]["name"] == "time" && q["version"] == "0.1.43" { serde_json::json!({"vulns": [{"id": "RUSTSEC-2020-0071"}]}) } else { serde_json::json!({}) }
+            }).collect();
+            ok(serde_json::json!({"results": results}))
+        }
+        ("GET", "/v1/vulns/RUSTSEC-2020-0071") => ok(serde_json::json!({"id": "RUSTSEC-2020-0071", "summary": "Potential segfault in the time crate",
+            "affected": [{"ranges": [{"events": [{"introduced": "0"}, {"fixed": "0.2.23"}]}]}]})),
         ("DELETE", "/api/publish/lean/mylib") if good => ok(serde_json::json!({"ok": true, "removed": "lean:mylib"})),
         ("POST", _) | ("DELETE", _) => ("401 Unauthorized", r#"{"error":"需要登入"}"#.into()),
         _ => route(path),
@@ -82,6 +99,8 @@ fn route(path: &str) -> (&'static str, String) {
             "install":{"lake":"foo","git": format!("file://{}", tagged_repo().display()),"rev":"main"}})),
         "/api/pkg/cpp/bar" => ok(serde_json::json!({"eco":"cpp","name":"bar","repo":"x/bar","conan":false,
             "install":{"conan":null,"git": format!("file://{}", tagged_repo().display()),"tag":"main","cmake":true}})),
+        "/api/pkg/lean/tc2" => ok(serde_json::json!({"eco":"lean","name":"tc2","repo":"x/tc","reservoir":false,
+            "install":{"lake":"tc2","git": format!("file://{}", tc_repo().display()),"rev":"main"}})),
         "/api/pkg/lean/tc" => ok(serde_json::json!({"eco":"lean","name":"tc","repo":"x/tc","reservoir":false,
             "install":{"lake":"tc","git": format!("file://{}", tc_repo().display()),"rev":"main"}})),
         _ => ("404 Not Found", r#"{"error":"not found"}"#.to_string()),
@@ -94,6 +113,11 @@ fn tc_repo() -> PathBuf {
 }
 
 fn make_tc_repo() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(build_tc_repo);
+}
+
+fn build_tc_repo() {
     let d = tc_repo();
     let _ = fs::remove_dir_all(&d);
     fs::create_dir_all(&d).unwrap();
@@ -172,8 +196,13 @@ fn tmpdir(tag: &str) -> PathBuf {
 }
 
 fn rupm(dir: &PathBuf, reg: &str, args: &[&str]) -> (bool, String) {
+    rupm_env(dir, reg, args, &[])
+}
+
+fn rupm_env(dir: &PathBuf, reg: &str, args: &[&str], envs: &[(&str, &str)]) -> (bool, String) {
     // 只允許 file:// 的 git，測試不連外網（https 的 ls-remote 會立刻失敗，rupm 沿用索引的設定）
-    let out = Command::new(env!("CARGO_BIN_EXE_rupm")).args(args).current_dir(dir).env("RUPM_REGISTRY", reg).env("GIT_ALLOW_PROTOCOL", "file").output().unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_rupm")).args(args).current_dir(dir).env("RUPM_REGISTRY", reg).env("GIT_ALLOW_PROTOCOL", "file")
+        .env_remove("RUPM_NO_TELEMETRY").env_remove("DO_NOT_TRACK").envs(envs.iter().copied()).output().unwrap();
     let text = String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
     (out.status.success(), text)
 }
@@ -459,4 +488,33 @@ fn lean_toolchain_compat() {
     assert_eq!(fs::read_to_string(d.join("my-proj/lean-toolchain")).unwrap(), "leanprover/lean4:v4.20.0\n");
     assert!(fs::read_to_string(d.join("my-proj/lakefile.toml")).unwrap().contains("name = \"MyProj\""));
     assert!(d.join("my-proj/MyProj.lean").exists());
+}
+
+#[test]
+fn telemetry_and_audit() {
+    make_tc_repo();
+    let reg = fake_registry();
+    let d = tmpdir("audit");
+    fs::write(d.join("lakefile.toml"), "name = \"demo\"\n").unwrap();
+    // 安裝成功後回報安裝次數；RUPM_NO_TELEMETRY / DO_NOT_TRACK 時不送
+    let (ok, out) = rupm(&d, &reg, &["install", "lean:tc2", "--no-sync"]);
+    assert!(ok, "{out}");
+    let count = || STATS.lock().unwrap().iter().filter(|b| serde_json::from_str::<serde_json::Value>(b).is_ok_and(|v| v["eco"] == "lean" && v["name"] == "tc2")).count();
+    assert_eq!(count(), 1);
+    rupm(&d, &reg, &["remove", "lean:tc2", "--no-sync"]);
+    let (ok, _) = rupm_env(&d, &reg, &["install", "lean:tc2", "--no-sync"], &[("RUPM_NO_TELEMETRY", "1")]);
+    assert!(ok);
+    rupm(&d, &reg, &["remove", "lean:tc2", "--no-sync"]);
+    rupm_env(&d, &reg, &["install", "lean:tc2", "--no-sync"], &[("DO_NOT_TRACK", "1")]);
+    assert_eq!(count(), 1);
+
+    // audit：Cargo.lock 裡有漏洞的 crate
+    let osv = [("RUPM_OSV_API", reg.as_str())];
+    fs::write(d.join("Cargo.lock"), "version = 4\n[[package]]\nname = \"serde\"\nversion = \"1.0.0\"\nsource = \"registry+https://github.com/rust-lang/crates.io-index\"\n").unwrap();
+    let (ok, out) = rupm_env(&d, &reg, &["audit"], &osv);
+    assert!(ok && out.contains("沒有已知的漏洞") && out.contains("Cargo.lock、rupm.lock"), "{out}");
+    fs::write(d.join("Cargo.lock"), "version = 4\n[[package]]\nname = \"time\"\nversion = \"0.1.43\"\nsource = \"registry+https://github.com/rust-lang/crates.io-index\"\n").unwrap();
+    let (ok, out) = rupm_env(&d, &reg, &["audit"], &osv);
+    assert!(!ok, "有漏洞時結束碼不是 0：{out}");
+    assert!(out.contains("crates.io:time@0.1.43") && out.contains("RUSTSEC-2020-0071") && out.contains("Potential segfault") && out.contains("修正於 0.2.23"), "{out}");
 }

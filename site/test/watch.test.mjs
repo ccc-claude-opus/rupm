@@ -3,22 +3,8 @@
 // D1 用 node:sqlite 模擬，GitHub API 與 raw.githubusercontent.com 用假的 fetch。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { DatabaseSync } from 'node:sqlite';
+import { d1 } from './d1.mjs';
 import { watch, watchStatus } from '../src/watch.js';
-
-/** 最小的 D1 介面 */
-function d1() {
-  const db = new DatabaseSync(':memory:');
-  db.exec(readFileSync(new URL('../schema.sql', import.meta.url), 'utf8'));
-  const stmt = (sql, args = []) => ({
-    bind: (...a) => stmt(sql, a),
-    first: async () => db.prepare(sql).get(...args) ?? null,
-    run: async () => db.prepare(sql).run(...args),
-    all: async () => ({ results: db.prepare(sql).all(...args) }),
-  });
-  return { sqlite: db, prepare: (sql) => stmt(sql), batch: async (list) => { for (const s of list) await s.run(); } };
-}
 
 const repo = (full, stars, extra = {}) => ({
   full_name: full, name: full.split('/')[1], description: `${full} 的說明`, stargazers_count: stars,

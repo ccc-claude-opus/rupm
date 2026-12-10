@@ -128,6 +128,10 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
       try { return { eco, data: await api(`/api/top?eco=${eco}`) }; }
       catch (error) { return { eco, error: error.message }; }
     }));
+    const news = await Promise.all(INDEXED.map(async (eco) => {
+      try { return { eco, data: await api(`/api/new?eco=${eco}&limit=8`) }; }
+      catch (error) { return { eco, error: error.message }; }
+    }));
     if (token !== renderToken) return;
     const columns = tops.map(({ eco, data, error }) => {
       const packages = Array.isArray(data?.results) ? data.results.slice(0, 20) : [];
@@ -146,7 +150,10 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
         <p>安裝後即可跨語言搜尋與安裝套件：</p>
         <div class="code-block"><div class="code-heading"><span>Terminal</span>${copyButton(INSTALL_CODE)}</div><pre>${esc(INSTALL_CODE)}</pre></div>
       </div></section>
-      <section class="section hot-grid">${columns}</section>`;
+      <section class="section hot-grid">${columns}</section>
+      <section class="section"><h2 class="section-title">新上架</h2><p class="muted">最近用 rupm publish 收錄、或 rupm 監控 GitHub 時自動發現的套件</p>
+        <div class="hot-grid">${news.map(({ eco, data, error }) => `<div class="hot-column"><h2>${esc(ECO[eco].label)}</h2>${error ? `<p class="group-error">${esc(error)}</p>` : hotList(Array.isArray(data?.results) ? data.results : [], eco)}</div>`).join('')}</div>
+      </section>`;
   }
   async function renderHot(eco, token) {
     app.innerHTML = '<div class="loading" role="status">搜尋中…</div>';
@@ -191,6 +198,31 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
       if (token === renderToken && box()) box().innerHTML = `<h2>Lean 版本相容</h2><p class="muted">讀不到版本資料：${esc(error.message)}</p>`;
     }
   }
+  // 徽章與回報
+  function trustPanel(eco, pkg) {
+    const url = `${location.origin}/badge/${eco}/${encodeURIComponent(pkg.name)}.svg`;
+    const md = `[![rupm](${url})](${location.origin}/#pkg=${encodeURIComponent(`${eco}/${pkg.name}`)})`;
+    return `<section class="detail-panel trust-panel"><h2>徽章</h2>
+      <p><img src="${esc(url)}" alt="rupm 徽章"></p>
+      <div class="code-block"><div class="code-heading"><span>貼到 README</span>${copyButton(md)}</div><pre>${esc(md)}</pre></div>
+      <p class="muted">這個套件有問題（惡意程式、冒用名稱、無法使用）？<button type="button" class="link-button" data-report="${esc(eco)}/${esc(pkg.name)}">回報</button>
+      <span class="report-result" role="status"></span></p></section>`;
+  }
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-report]');
+    if (!b) return;
+    const [eco, ...rest] = b.dataset.report.split('/');
+    const reason = window.prompt('回報的原因（例如：惡意程式、冒用其他套件的名稱、無法安裝）');
+    if (!reason || !reason.trim()) return;
+    const out = b.parentElement.querySelector('.report-result');
+    try {
+      const res = await fetch('/api/report', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ eco, name: rest.join('/'), reason }) });
+      const d = await res.json();
+      out.textContent = res.ok ? `已收到，謝謝（目前 ${d.reports} 個人回報${d.hidden ? '，已暫時隱藏' : ''}）` : d.error || '回報失敗';
+    } catch (err) {
+      out.textContent = `回報失敗：${err.message}`;
+    }
+  });
   async function renderDetail(eco, name, token) {
     app.innerHTML = '<div class="loading" role="status">搜尋中…</div>';
     try {
@@ -208,6 +240,7 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
       if (eco === 'app') notice = `<p class="detail-notice">Cloudflare 應用：${pkg.bindings && pkg.bindings.length ? `用到 ${esc(pkg.bindings.join('、'))}；` : ''}${pkg.path ? `在 repo 的 ${esc(pkg.path)} 資料夾；` : ''}rupm install 會下載並用 rucloud deploy 部署（加 --wrangler 改用 wrangler deploy 部署到 Cloudflare）</p>`;
       if (pkg.origin === 'watch') notice += `<p class="detail-notice">rupm 監控 GitHub 時自動發現並加入（${esc((pkg.discovered || '').slice(0, 10))}）；專案維護者可以用 rupm publish 接手（改名稱、改說明），或 rupm unpublish 移除。</p>`;
       if (pkg.origin === 'user') notice += `<p class="detail-notice">由 GitHub 使用者 ${esc(pkg.publisher)} 用 rupm publish 收錄（${esc((pkg.published || '').slice(0, 10))}）；程式碼在 GitHub 上，rupm 只記錄位置。</p>`;
+      if (pkg.hidden) notice = `<p class="detail-notice warn">這個套件被 ${esc(pkg.reports)} 個人回報有問題，暫時不出現在搜尋結果，等管理者確認。安裝前請先檢查原始碼。</p>` + notice;
       if (eco === 'cpp' && pkg.conan === false) notice += '<p class="detail-notice">ConanCenter 沒有這個套件，rupm 用 CMake FetchContent 取得</p>';
       app.innerHTML = `<article class="detail-page">
         <header class="detail-header"><div class="detail-title-row"><h1>${esc(pkg.name)}</h1><span class="tag tag-${eco}">${esc(label)}</span>${userBadge(pkg)}</div><p class="detail-description">${esc(pkg.description || '暫無描述')}</p></header>
@@ -215,7 +248,8 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
           <tr><th scope="row">版本</th><td>${esc(pkg.version || '—')}</td></tr>
           <tr><th scope="row">星數</th><td>${numeric(pkg.stars) ? `★ ${exact(pkg.stars)}` : '—'}</td></tr>
           <tr><th scope="row">下載數</th><td>${numeric(pkg.downloads) ? exact(pkg.downloads) : '—'}</td></tr>
-          <tr><th scope="row">授權</th><td>${esc(pkg.license || '—')}</td></tr>
+          ${pkg.installs ? `<tr><th scope="row">rupm 安裝</th><td>${exact(pkg.installs.total)} 次（近 30 天 ${exact(pkg.installs.last30)} 次）</td></tr>` : ''}
+          <tr><th scope="row">授權</th><td>${pkg.license && pkg.license !== 'NOASSERTION' ? esc(pkg.license) : (INDEXED.includes(eco) ? '<span class="warn">沒有標示授權，使用前請確認</span>' : '—')}</td></tr>
           <tr><th scope="row">最後更新</th><td>${esc(pkg.updated || '—')}</td></tr>
           <tr><th scope="row">GitHub</th><td>${github ? externalLink(pkg.source || github, pkg.path ? `${pkg.repo}/${pkg.path}` : (pkg.repo || github)) : '—'}</td></tr>
           <tr><th scope="row">首頁</th><td>${externalLink(pkg.homepage, pkg.homepage)}</td></tr>
@@ -225,7 +259,7 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
         <section class="detail-panel"><h2>安裝</h2>
           <div class="code-block"><div class="code-heading"><span>rupm 安裝指令</span>${copyButton(command)}</div><pre>${esc(command)}</pre></div>
           <div class="code-block manual-code"><div class="code-heading"><span>${eco === 'app' ? '或手動下載部署' : `或手動加到 ${esc(manifest)}`}</span>${copyButton(snippet)}</div><pre>${esc(snippet)}</pre></div>
-        </section></div>${eco === 'lean' ? '<section class="detail-panel lean-versions" id="lean-versions"><h2>Lean 版本相容</h2><p class="muted">讀取各版本的 lean-toolchain…</p></section>' : ''}${notice}<a class="back-link" href="${esc(lastReturnHash)}">← 回到搜尋</a>
+        </section></div>${eco === 'lean' ? '<section class="detail-panel lean-versions" id="lean-versions"><h2>Lean 版本相容</h2><p class="muted">讀取各版本的 lean-toolchain…</p></section>' : ''}${notice}${INDEXED.includes(eco) ? trustPanel(eco, pkg) : ''}<a class="back-link" href="${esc(lastReturnHash)}">← 回到搜尋</a>
       </article>`;
       if (eco === 'lean') renderLeanVersions(pkg.name, token);
     } catch (error) {

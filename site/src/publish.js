@@ -6,6 +6,8 @@
 // 名稱規則：同一個語言裡名稱不能重複；重複時回 409，請使用者換名稱，或用 GitHub 位址
 // （owner/repo 或 owner/repo/子資料夾）當名稱收錄。
 
+import { lookalike } from './trust.js';
+
 export const PUBLISHABLE = ['lean', 'cpp', 'app'];
 export const NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const BINDINGS = {
@@ -173,6 +175,15 @@ export async function publish(request, env, ua) {
   }
 
   const db = env.DB;
+  if (!byGithub) {
+    const look = await lookalike(db, eco, name, rec.repo);
+    if (look) {
+      throw new HttpError(409, `名稱 ${eco}:${name} 跟熱門套件 ${eco}:${look.name}（${look.repo}）太像，容易被誤認；請換一個名稱（--name），或用 GitHub 位址當名稱（--github）`, {
+        lookalike: { name: look.name, repo: look.repo },
+        suggestion: path ? `${rec.repo}/${path}` : rec.repo,
+      });
+    }
+  }
   const same = await db.prepare("SELECT name, origin, owner FROM packages WHERE eco = ? AND lower(repo) = lower(?) AND coalesce(json_extract(data, '$.path'), '') = ?")
     .bind(eco, rec.repo, path).first();
   if (same && same.origin === 'index') {
