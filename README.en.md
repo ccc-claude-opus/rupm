@@ -309,6 +309,10 @@ cd site && RUPM_TEST_TOKEN=$(gh auth token) node --test test/*.test.mjs   # Incl
 cargo test                                         # CLI tests (fake registry website, local git repository, fake rucloud; no external network access)
 ```
 
+## Website languages
+
+The website has eight interface languages (menu in the header): 繁體中文, 简体中文, English, Français, Deutsch, Español, 日本語, 한국어. Dictionaries live in `site/public/i18n/`; after changing UI text in `app.js`, run `python3 scripts/i18n.py` to see what needs translating. To add a language, add one dictionary file and list it in `LANGS` in `public/i18n.js`.
+
 ## Documentation
 
 - [doc/guide.md](doc/guide.md): user guide (Chinese)

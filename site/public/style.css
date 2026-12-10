@@ -471,5 +471,5 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .ok { color: #15803d; }
 .app-shot { max-width: 100%; border: 1px solid #e5e7eb; border-radius: 8px; }
 .app-preview:empty { display: none; }
-.lang-toggle { margin-left: auto; font-size: 0.9rem; color: inherit; opacity: 0.75; text-decoration: none; white-space: nowrap; }
-.lang-toggle:hover { opacity: 1; text-decoration: underline; }
+.i18n-pending body { visibility: hidden; }
+.lang-select { margin-left: auto; font: inherit; font-size: 0.9rem; padding: 0.3rem 0.5rem; border: 1px solid var(--border, #d0d7de); border-radius: 6px; background: var(--surface, #fff); color: inherit; cursor: pointer; }

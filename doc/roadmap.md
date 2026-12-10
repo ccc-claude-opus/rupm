@@ -192,9 +192,38 @@ flowchart LR
 
 ---
 
-## 1.x 之後
+## 1.x 規劃
 
-### 發現還沒發佈的套件（npm、Rust、Python 等）
+1.x 期間遵守 [spec.md](spec.md) 的相容性承諾：格式只增不改。
+
+| 版本 | 主題 | 重點 |
+|---|---|---|
+| 1.1 ✓ | 多國語言介面 | 網站用下拉選單切換：繁中、簡中、English、Français、Deutsch、Español、日本語、한국어 |
+| 1.2 | 更多程式語言與語言目錄 | 語言列改成「常用分頁 + 更多語言選單」，加語言目錄頁；用描述檔加入 Ruby、PHP、Dart、C#、Swift 等 |
+| 1.3 | 發現還沒發佈的套件 | npm、Rust、Python 也搜 GitHub；「已發佈／未發佈」過濾；依星數排序 |
+| 1.4 | CLI 多國語言 | `rupm` 的訊息依 `LANG` 顯示（先做英文） |
+
+## 1.1：多國語言介面
+
+- [x] 頁首的語言下拉選單（`<select>`）：繁體中文、简体中文、English、Français、Deutsch、Español、日本語、한국어；預設照瀏覽器語言，選了會記住；網址 `?lang=` 可以直接指定（舊的 `?lang=zh` 等於繁中）。
+- [x] 字典放在 `site/public/i18n/<語言>.json`，切換時才下載；`i18n.js` 在 `<head>` 同步執行，字典載入、翻完才顯示頁面（最多等 2.5 秒），不會先閃一下中文。
+- [x] `scripts/i18n.py`：從 `app.js`、`index.html` 與網站 API 的錯誤訊息抽出要翻譯的文字（API 訊息只收 4 個字以上的片段，避免「是」「的」換掉別的字），`--check` 檢查每個語言有沒有缺（CI 執行）。
+- [x] 簡中用 OpenCC（tw2sp）從繁中轉換，再把「套件」換成「软件包」；中日文保留全形標點，其他語言換成半形。
+- [x] 套件說明（使用者的內容）不翻譯。
+
+**完成條件**：八種語言都能從選單切換，畫面上沒有漏翻的介面文字。✓
+
+## 1.2：更多程式語言與語言目錄
+
+- [ ] 語言列：常用的幾個（全部、Lean、C/C++、Rust、npm、Python、Cloudflare 應用）保留分頁，其他放進「更多語言」下拉選單（依類別分組）。
+- [ ] 語言目錄頁（`#langs`）：依類別列出所有語言、套件來源與安裝方式。
+- [ ] 描述檔加上 `category`；轉接搜尋 `[search]` 支援官方 registry 的欄位對應（不只 GitHub 搜尋）。
+- [ ] 新增語言（都只寫描述檔）：Ruby（RubyGems，`bundle add`）、PHP（Packagist，`composer require`）、Dart（pub.dev，`dart pub add`）、C#（NuGet，`dotnet add package`）、Swift（`swift package add-dependency`）、Gleam（Hex，`gleam add`）、Deno（JSR，`deno add`）、Haskell、R、Nim 等。
+
+**完成條件**：網站與 CLI 都能搜尋、安裝新加的語言；語言多了之後畫面仍然只有一列。
+
+## 1.3：發現還沒發佈的套件（npm、Rust、Python 等）
+
 
 這些語言已經有很好的套件管理器，但 GitHub 上很多好用的專案從來沒有發佈到官方 registry。
 
@@ -202,6 +231,10 @@ flowchart LR
 - 每筆結果標示「已發佈」（在 npm / crates.io / PyPI 上，連到 registry 頁面）或「未發佈」（只在 GitHub）。
 - 網站與 `rupm search` 加上過濾選項：全部、已發佈、未發佈。
 - 未發佈的也能裝：npm 用 `npm install github:owner/repo`、cargo 用 `cargo add --git`、pip 用 `pip install git+https://...`，版本一樣記在 `rupm.lock`。
+
+## 1.4：CLI 多國語言
+
+- [ ] CLI 的訊息抽成字典，依 `LANG` / `RUPM_LANG` 顯示；先做英文，其他語言照網站的字典流程加。
 
 ## 暫時不做
 

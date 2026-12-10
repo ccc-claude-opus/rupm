@@ -309,6 +309,10 @@ cd site && RUPM_TEST_TOKEN=$(gh auth token) node --test test/*.test.mjs   # 加�
 cargo test                                         # CLI 測試（假的索引網站、本機 git repo、假的 rucloud，不連外網）
 ```
 
+## 網站的介面語言
+
+網站有八種介面語言（頁首的選單切換）：繁中、简中、English、Français、Deutsch、Español、日本語、한국어。字典在 `site/public/i18n/`，改了 `app.js` 的文字後執行 `python3 scripts/i18n.py` 看哪些要補翻譯；加新語言只要加一個字典檔，並加進 `public/i18n.js` 的 `LANGS`。
+
 ## 文件
 
 - [doc/guide.md](doc/guide.md)：使用指南（入門、各語言、維護者、FAQ）
