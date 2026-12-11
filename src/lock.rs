@@ -30,6 +30,9 @@ pub struct Locked {
     /// conan reference（name/version）
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reference: Option<String>,
+    /// AI 模型（2.5）：GGUF 模型只下載的那個檔案（分割檔是第一個）
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file: Option<String>,
     /// 應用：下載到哪個資料夾、部署名稱
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dir: Option<String>,

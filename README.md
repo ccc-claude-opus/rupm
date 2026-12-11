@@ -209,6 +209,30 @@ rupm remove hf:Qwen/Qwen3-0.6B                   # 只從 rupm.lock 移除；模
 - 下載交給官方的 `hf`（`pip install -U huggingface_hub`）。要申請才能用的模型（例如 Llama），先在 Hugging Face 網站申請，再 `hf auth login`；rupm 不經手你的 token。
 - 網站的 AI 模型首頁有任務選單（文字生成、文字生成圖片、語音辨識……），搜尋與熱門清單都照它過濾。
 
+#### 本機執行模型：llama.cpp（2.5）
+
+```bash
+rupm install hf:Qwen/Qwen3-0.6B-GGUF             # GGUF 模型只下載一個量化版本（預設 Q4_K_M；--quant Q8_0 指定），記在 rupm.lock
+rupm serve hf:Qwen/Qwen3-0.6B-GGUF               # llama-server：OpenAI 相容的 API，http://127.0.0.1:8080/v1（--port 改埠號）
+rupm run hf:Qwen/Qwen3-0.6B-GGUF "用一句話介紹台灣"   # llama-cli：有提示詞就只回答一次，沒有就進入對話
+rupm serve hf:Qwen/Qwen3-0.6B                    # 沒有 GGUF 檔的模型會自動改用 <名稱>-GGUF
+rupm serve -- -c 8192 -ngl 99                    # -- 之後的參數原樣交給 llama.cpp；rupm.lock 只有一個 GGUF 模型時可以不寫模型
+```
+
+- rupm 預設帶 `-c 4096`（context 長度）。llama.cpp 自己的預設是模型的上限（Qwen3 是 40960），KV cache 要好幾 GB，記憶體小的電腦會被拖垮；要更長就在 `--` 後面寫 `-c 16384`。
+- 需要先安裝 llama.cpp：`brew install llama.cpp`，或從 [llama.cpp 的 releases](https://github.com/ggml-org/llama.cpp/releases) 下載。
+- 跟 Ollama 一樣，可以用任何 OpenAI 的 SDK 呼叫（`base_url="http://127.0.0.1:8080/v1"`，模型名稱就是 `Qwen/Qwen3-0.6B-GGUF`）；版本與檔案記在 `rupm.lock`，團隊裡每個人跑的是同一個模型檔。
+- 網站的任務選單有「可在本機執行（GGUF）」；模型頁列出每個量化版本的大小。
+- 下載用的是 Hugging Face 的 `hf`。如果卡在 0 位元組，或連不上 `cdn.hf.co`（Xet 儲存），設 `HF_HUB_DISABLE_XET=1` 再裝一次。
+
+#### 資料集（2.5）
+
+```bash
+rupm search squad -e dataset                     # 搜尋 Hugging Face 的資料集
+rupm install dataset:rajpurkar/squad             # hf download --repo-type dataset，rupm.lock 記下 commit（--to data/squad 放進專案）
+rupm install https://huggingface.co/datasets/rajpurkar/squad   # 也可以貼網址
+```
+
 ### Cloudflare 應用（Cloudflare Workers / rucloud）
 
 ```bash

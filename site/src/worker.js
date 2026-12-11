@@ -24,7 +24,7 @@ import { webhook } from './webhook.js';
 import * as builds from './builds.js';
 import { LANGS, LANG } from './langs.js';
 import { searchAdapter } from './adapter.js';
-import { TASKS, searchHF, topHF, infoHF } from './hf.js';
+import { TASKS, validTask, searchHF, topHF, infoHF, searchHFData, topHFData, infoHFData } from './hf.js';
 
 // 領域（2.0）：lib 軟體套件、app 應用、hw 硬體專案、ai AI 模型
 export const AREAS = ['lib', 'app', 'hw', 'ai'];
@@ -36,6 +36,7 @@ const ECOSYSTEMS = [
   { id: 'pip', label: 'Python', tool: 'pip', manifest: 'requirements.txt', source: 'pypi.org', category: 'general', area: 'lib' },
   { id: 'app', label: 'Cloudflare', tool: 'rucloud / wrangler', manifest: 'wrangler.jsonc', source: 'rupm 索引（GitHub，含子資料夾）', indexed: true, category: 'web', area: 'app' },
   { id: 'hf', label: 'Hugging Face', tool: 'hf（huggingface_hub）', manifest: 'Hugging Face 快取', source: 'huggingface.co', category: 'ml', area: 'ai' },
+  { id: 'dataset', label: '資料集', tool: 'hf（huggingface_hub）', manifest: 'Hugging Face 快取', source: 'huggingface.co/datasets', category: 'ml', area: 'ai' },
   // 語言描述檔（langs/*.toml → scripts/langs.py → src/langs.js）
   ...LANGS.map((l) => ({ id: l.id, label: l.label, tool: l.tool, manifest: l.manifest, source: l.source, indexed: l.kind === 'indexed', category: l.category || 'general', area: l.area || 'lib' })),
 ];
@@ -109,7 +110,7 @@ export default {
         const scope = url.searchParams.get('in') || 'all';
         if (!trust.SCOPES.includes(scope)) return json({ error: `in 只能是 ${trust.SCOPES.join('、')}` }, 400);
         const task = url.searchParams.get('task') || '';
-        if (task && !TASKS.includes(task)) return json({ error: `不認得的任務 ${task}` }, 400);
+        if (!validTask(task)) return json({ error: `不認得的任務 ${task}` }, 400);
         // 全部：只搜 area 指定的領域（沒寫等於 all，跟 1.x 一樣搜全部領域；網站一律帶 area），
         // 而且不含轉接 GitHub 搜尋的語言（Go、Julia…），避免每次都用到 GitHub 搜尋的額度；要搜它們請指定 eco
         const area = url.searchParams.get('area') || 'all';
@@ -129,6 +130,10 @@ export default {
           // AI 模型：Hugging Face 的熱門（trending），可用 task 過濾
           const task = url.searchParams.get('task') || '';
           return json({ eco, results: (await topHF(50, task, UA)).map(withInstall) });
+        }
+        if (eco === 'dataset') {
+          const task = url.searchParams.get('task') || '';
+          return json({ eco, results: (await topHFData(50, task, UA)).map(withInstall) });
         }
         if (LANG[eco] && LANG[eco].search && LANG[eco].area !== 'lib' && !INDEXED.includes(eco)) {
           // 硬體類的轉接語言（Arduino、PlatformIO）：registry 依熱門度排序的前 50 個
@@ -221,6 +226,8 @@ async function searchRegistry(env, eco, q, limit, task = '') {
   let results = [];
   if (eco === 'hf') {
     results = (await searchHF(q, limit, task, UA)).map(withInstall);
+  } else if (eco === 'dataset') {
+    results = (await searchHFData(q, limit, task, UA)).map(withInstall);
   } else if (eco === 'rust') {
     const d = await getJson(`https://crates.io/api/v1/crates?q=${encodeURIComponent(q)}&per_page=${limit}`);
     results = (d?.crates || []).map(crate);
@@ -277,6 +284,10 @@ async function info(env, eco, name) {
   if (eco === 'hf') {
     const m = await infoHF(name, UA);
     return m && withInstall(m);
+  }
+  if (eco === 'dataset') {
+    const d = await infoHFData(name, UA);
+    return d && withInstall(d);
   }
   if (eco === 'rust') {
     const d = await getJson(`https://crates.io/api/v1/crates/${encodeURIComponent(name)}`);
@@ -347,7 +358,14 @@ function withInstall(p) {
   } else if (p.eco === 'hf') {
     // AI 模型：hf download 到 Hugging Face 的共用快取（~/.cache/huggingface）；rupm install 另外在 rupm.lock 記下 commit
     file = 'Hugging Face 快取';
-    snippet = `hf download ${p.name}${p.sha ? ` --revision ${p.sha}` : ''}\n# 或放進專案：hf download ${p.name} --local-dir models/${String(p.name).split('/').pop()}\n# Python：from huggingface_hub import snapshot_download; snapshot_download("${p.name}")`;
+    const def = (p.gguf_files || []).find((f) => f.quant === p.gguf_default);
+    snippet = def
+      // GGUF：只下載一個量化版本，交給 llama.cpp
+      ? `hf download ${p.name} ${def.parts > 1 ? `--include "${def.file.replace(/-00001-of-\d+\.gguf$/i, '-*.gguf')}"` : def.file}${p.sha ? ` --revision ${p.sha}` : ''}\n# llama.cpp 直接用：llama-server -hf ${p.name}:${def.quant}`
+      : `hf download ${p.name}${p.sha ? ` --revision ${p.sha}` : ''}\n# 或放進專案：hf download ${p.name} --local-dir models/${String(p.name).split('/').pop()}\n# Python：from huggingface_hub import snapshot_download; snapshot_download("${p.name}")`;
+  } else if (p.eco === 'dataset') {
+    file = 'Hugging Face 快取';
+    snippet = `hf download --repo-type dataset ${p.name}${p.sha ? ` --revision ${p.sha}` : ''}\n# Python：from datasets import load_dataset; load_dataset("${p.name}")`;
   } else if (p.eco === 'rust') {
     file = 'Cargo.toml';
     snippet = `cargo add ${p.name}`;

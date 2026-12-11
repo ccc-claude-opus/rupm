@@ -14,9 +14,11 @@
   const AREAS = [['lib', '軟體套件'], ['app', '應用'], ['hw', '硬體專案'], ['ai', 'AI 模型']];
   const AREA_LABEL = Object.fromEntries(AREAS);
   const HOT = { lib: '熱門套件', app: '熱門應用', hw: '熱門套件', ai: '熱門模型' };
-  const PRIMARY = { lib: ['lean', 'cpp'], app: ['app', 'react', 'vue', 'html', 'flutter', 'ios', 'android'], hw: ['arduino', 'platformio', 'verilog', 'veryl'], ai: ['hf'] };
+  const PRIMARY = { lib: ['lean', 'cpp'], app: ['app', 'react', 'vue', 'html', 'flutter', 'ios', 'android'], hw: ['arduino', 'platformio', 'verilog', 'veryl'], ai: ['hf', 'dataset'] };
+  // Hugging Face 的模型與資料集（按讚、下載數、hf download）
+  const HFE = (eco) => eco === 'hf' || eco === 'dataset';
   // 不在 rupm 索引、但有熱門清單（/api/top）的來源
-  const TOP_EXTRA = ['hf', 'arduino', 'platformio'];
+  const TOP_EXTRA = ['hf', 'dataset', 'arduino', 'platformio'];
   // AI 模型的任務（Hugging Face 的 pipeline_tag；跟 site/src/hf.js 的 TASKS 一致）
   const TASKS = [
     ['text-generation', '文字生成'], ['image-text-to-text', '圖文對話（多模態）'], ['text-to-image', '文字生成圖片'],
@@ -28,13 +30,18 @@
     ['depth-estimation', '深度估計'], ['image-to-text', '圖片轉文字'], ['audio-classification', '聲音分類'],
   ];
   const TASK_LABEL = Object.fromEntries(TASKS);
+  // 不是任務：只看有 GGUF 檔、可以用 rupm serve（llama.cpp）在本機執行的模型
+  TASK_LABEL.gguf = '可在本機執行（GGUF）';
   const taskSelect = document.getElementById('task-select');
   let currentTask = '';
-  if (taskSelect) for (const [id, label] of TASKS) taskSelect.append(new Option(label, id));
+  if (taskSelect) for (const [id, label] of [['gguf', TASK_LABEL.gguf], ...TASKS]) taskSelect.append(new Option(label, id));
   const AI_CODE = `rupm search qwen --area ai                 # 搜尋模型（--task text-generation 只看某個任務）
 rupm install hf:Qwen/Qwen3-0.6B            # hf download 到 Hugging Face 快取，rupm.lock 記下 commit
 rupm install hf:Qwen/Qwen3-0.6B --to models/qwen   # 改放進專案的資料夾
-rupm install                               # 別人 clone 專案後，照 rupm.lock 下載同一個版本`;
+rupm install                               # 別人 clone 專案後，照 rupm.lock 下載同一個版本
+rupm serve hf:Qwen/Qwen3-0.6B              # 用 llama.cpp 在本機提供 OpenAI 相容的 API（自動找 GGUF 版本）
+rupm run hf:Qwen/Qwen3-0.6B                # 在終端機直接對話
+rupm install dataset:rajpurkar/squad       # 資料集`;
   const POPULAR = { lib: ['rust', 'npm', 'pip'] };
   const HERO = {
     lib: ['rupm 多語言套件搜尋', 'rupm 替 Lean（lake）與 C/C++（conan / CMake）整理 GitHub 上最重要的前 100 個套件；Rust、npm、pip、Go、Ruby 等直接轉接官方 registry。'],
@@ -171,7 +178,7 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
     return `<button type="button" class="copy-button" data-copy="${esc(command)}">複製</button>`;
   }
   function hotItem(pkg, eco) {
-    const stars = numeric(pkg.stars) ? `<span class="hot-stars">${eco === 'hf' ? '♥' : '★'} ${compact(pkg.stars)}</span>` : '';
+    const stars = numeric(pkg.stars) ? `<span class="hot-stars">${HFE(eco) ? '♥' : '★'} ${compact(pkg.stars)}</span>` : '';
     return `<li class="hot-item">
       <div class="hot-item-header"><a class="hot-name" href="${pkgHref(eco, pkg.name)}">${esc(pkg.name)}</a>${stars}</div>
       <p class="hot-description">${esc(pkg.description || '暫無描述')}</p>
@@ -191,7 +198,7 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
     const label = ECO[eco]?.label || eco;
     const version = pkg.version ? `<span class="result-version">${esc(pkg.version)}</span>` : '';
     // AI 模型：下載數比按讚數有意義，兩個都顯示
-    const metric = eco === 'hf'
+    const metric = HFE(eco)
       ? `<span class="result-stat">↓ ${compact(pkg.downloads || 0)} 下載 · ♥ ${compact(pkg.stars || 0)}</span>`
       : numeric(pkg.stars)
       ? `<span class="result-stat">★ ${compact(pkg.stars)}</span>`
@@ -251,7 +258,7 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
       return;
     }
     const tops = await Promise.all(indexed.map(async (eco) => {
-      try { return { eco, data: await api(`/api/top?eco=${eco}${eco === 'hf' && currentTask ? `&task=${currentTask}` : ''}`) }; }
+      try { return { eco, data: await api(`/api/top?eco=${eco}${HFE(eco) && currentTask ? `&task=${currentTask}` : ''}`) }; }
       catch (error) { return { eco, error: error.message }; }
     }));
     const news = await Promise.all(indexed.filter((eco) => INDEXED.includes(eco)).map(async (eco) => {
@@ -291,10 +298,10 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
   async function renderHot(eco, token) {
     app.innerHTML = '<div class="loading" role="status">搜尋中…</div>';
     try {
-      const data = await api(`/api/top?eco=${eco}${eco === 'hf' && currentTask ? `&task=${currentTask}` : ''}`);
+      const data = await api(`/api/top?eco=${eco}${HFE(eco) && currentTask ? `&task=${currentTask}` : ''}`);
       if (token !== renderToken) return;
       const packages = Array.isArray(data.results) ? data.results.slice(0, 100) : [];
-      app.innerHTML = `<section class="section hot-page"><div class="hot-page-header"><h1 class="section-title">${esc(ECO[eco].label)} ${HOT[areaOf(eco)] || '熱門套件'}${eco === 'hf' && currentTask ? ` · ${esc(TASK_LABEL[currentTask])}` : ''}</h1><span class="result-count">共 ${packages.length} 個</span></div>${hotList(packages, eco, true)}</section>`;
+      app.innerHTML = `<section class="section hot-page"><div class="hot-page-header"><h1 class="section-title">${esc(ECO[eco].label)} ${HOT[areaOf(eco)] || '熱門套件'}${HFE(eco) && currentTask ? ` · ${esc(TASK_LABEL[currentTask])}` : ''}</h1><span class="result-count">共 ${packages.length} 個</span></div>${hotList(packages, eco, true)}</section>`;
     } catch (error) {
       if (token === renderToken) app.innerHTML = errorHtml('無法載入熱門套件', error.message, '#eco=all');
     }
@@ -403,27 +410,47 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
           <tr><th scope="row">參數量</th><td>${numeric(pkg.params) ? compact(pkg.params) : '—'}</td></tr>
           <tr><th scope="row">大小</th><td>${bytes(pkg.size)}${numeric(pkg.files) ? `（${exact(pkg.files)} 個檔案）` : ''}</td></tr>
           <tr><th scope="row">需要申請</th><td>${pkg.gated ? '<span class="warn">是：先在 Hugging Face 網站申請使用權限，再用 hf auth login 登入</span>' : '不需要'}</td></tr>` : ''}
-          <tr><th scope="row">${eco === 'hf' ? '按讚' : '星數'}</th><td>${numeric(pkg.stars) ? `${eco === 'hf' ? '♥' : '★'} ${exact(pkg.stars)}` : '—'}</td></tr>
+          ${eco === 'dataset' ? `<tr><th scope="row">任務</th><td>${(pkg.tasks || []).map((t) => `${esc(TASK_LABEL[t] || t)} <code>${esc(t)}</code>`).join('、') || '—'}</td></tr>
+          <tr><th scope="row">資料筆數</th><td>${esc(pkg.rows || '—')}</td></tr>
+          <tr><th scope="row">格式</th><td>${esc([...(pkg.modalities || []), ...(pkg.formats || [])].join('、') || '—')}</td></tr>
+          <tr><th scope="row">大小</th><td>${bytes(pkg.size)}${numeric(pkg.files) ? `（${exact(pkg.files)} 個檔案）` : ''}</td></tr>
+          <tr><th scope="row">需要申請</th><td>${pkg.gated ? '<span class="warn">是：先在 Hugging Face 網站申請使用權限，再用 hf auth login 登入</span>' : '不需要'}</td></tr>` : ''}
+          <tr><th scope="row">${HFE(eco) ? '按讚' : '星數'}</th><td>${numeric(pkg.stars) ? `${HFE(eco) ? '♥' : '★'} ${exact(pkg.stars)}` : '—'}</td></tr>
           <tr><th scope="row">下載數</th><td>${numeric(pkg.downloads) ? exact(pkg.downloads) : '—'}</td></tr>
           ${pkg.installs ? `<tr><th scope="row">rupm 安裝</th><td>${exact(pkg.installs.total)} 次（近 30 天 ${exact(pkg.installs.last30)} 次）</td></tr>` : ''}
           <tr><th scope="row">授權</th><td>${pkg.license && pkg.license !== 'NOASSERTION' ? esc(pkg.license) : (INDEXED.includes(eco) ? '<span class="warn">沒有標示授權，使用前請確認</span>' : '—')}</td></tr>
           ${pkg.build ? `<tr><th scope="row">建置驗證</th><td>${pkg.build.ok ? '<span class="ok">✓ 建置通過</span>' : '<span class="warn">✗ 建置失敗</span>'}（${esc(pkg.build.rev)}${pkg.build.toolchain ? `、${esc(pkg.build.toolchain.split(':').pop())}` : ''}，${esc((pkg.build.at || '').slice(0, 10))}）<a href="/api/builds?eco=${esc(eco)}&name=${encodeURIComponent(pkg.name)}&limit=5" target="_blank" rel="noopener">紀錄</a></td></tr>` : ''}
           <tr><th scope="row">最後更新</th><td>${esc(pkg.updated || '—')}</td></tr>
-          ${eco === 'hf' ? '' : `<tr><th scope="row">GitHub</th><td>${github ? externalLink(pkg.source || github, pkg.path ? `${pkg.repo}/${pkg.path}` : (pkg.repo || github)) : '—'}</td></tr>`}
+          ${HFE(eco) ? '' : `<tr><th scope="row">GitHub</th><td>${github ? externalLink(pkg.source || github, pkg.path ? `${pkg.repo}/${pkg.path}` : (pkg.repo || github)) : '—'}</td></tr>`}
           <tr><th scope="row">首頁</th><td>${externalLink(pkg.homepage, pkg.homepage)}</td></tr>
           <tr><th scope="row">Registry</th><td>${externalLink(pkg.url, pkg.url)}</td></tr>
-          ${eco === 'hf' ? '' : `<tr><th scope="row">Topics</th><td>${topicHtml}</td></tr>`}
+          ${HFE(eco) ? '' : `<tr><th scope="row">Topics</th><td>${topicHtml}</td></tr>`}
         </tbody></table></section>
         <section class="detail-panel"><h2>安裝</h2>
           <div class="code-block"><div class="code-heading"><span>rupm 安裝指令</span>${copyButton(command)}</div><pre>${esc(command)}</pre></div>
-          <div class="code-block manual-code"><div class="code-heading"><span>${eco === 'app' ? '或手動下載部署' : areaOf(eco) === 'app' ? '或手動下載' : eco === 'hf' ? '或直接用 hf 下載' : `或手動加到 ${esc(manifest)}`}</span>${copyButton(snippet)}</div><pre>${esc(snippet)}</pre></div>
-        </section></div>${areaOf(eco) === 'app' ? `<section class="detail-panel app-preview" id="app-preview">${pkg.homepage ? `<p>線上示範：${externalLink(pkg.homepage, pkg.homepage)}</p>` : ''}</section>` : ''}${eco === 'lean' ? '<section class="detail-panel lean-versions" id="lean-versions"><h2>Lean 版本相容</h2><p class="muted">讀取各版本的 lean-toolchain…</p></section>' : ''}${notice}${INDEXED.includes(eco) ? trustPanel(eco, pkg) : ''}<a class="back-link" href="${esc(lastReturnHash)}">← 回到搜尋</a>
+          <div class="code-block manual-code"><div class="code-heading"><span>${eco === 'app' ? '或手動下載部署' : areaOf(eco) === 'app' ? '或手動下載' : HFE(eco) ? '或直接用 hf 下載' : `或手動加到 ${esc(manifest)}`}</span>${copyButton(snippet)}</div><pre>${esc(snippet)}</pre></div>
+        </section></div>${eco === 'hf' ? localRun(pkg) : ''}${areaOf(eco) === 'app' ? `<section class="detail-panel app-preview" id="app-preview">${pkg.homepage ? `<p>線上示範：${externalLink(pkg.homepage, pkg.homepage)}</p>` : ''}</section>` : ''}${eco === 'lean' ? '<section class="detail-panel lean-versions" id="lean-versions"><h2>Lean 版本相容</h2><p class="muted">讀取各版本的 lean-toolchain…</p></section>' : ''}${notice}${INDEXED.includes(eco) ? trustPanel(eco, pkg) : ''}<a class="back-link" href="${esc(lastReturnHash)}">← 回到搜尋</a>
       </article>`;
       if (eco === 'lean') renderLeanVersions(pkg.name, token);
       if (areaOf(eco) === 'app') renderAppPreview(pkg, token);
     } catch (error) {
       if (token === renderToken) app.innerHTML = errorHtml('無法載入套件', error.message, lastReturnHash);
     }
+  }
+  // 模型頁的「本機執行」：GGUF 檔交給 llama.cpp（rupm serve / rupm run）；沒有 GGUF 的文字模型提示去找 GGUF 版本
+  function localRun(pkg) {
+    const files = Array.isArray(pkg.gguf_files) ? pkg.gguf_files : [];
+    if (!files.length) {
+      if (!['text-generation', 'image-text-to-text'].includes(pkg.task)) return '';
+      const short = String(pkg.name).split('/').pop();
+      return `<section class="detail-panel"><h2>本機執行（llama.cpp）</h2><p>這個 repo 沒有 GGUF 檔。<code>rupm serve hf:${esc(pkg.name)}</code> 會自動改用 <code>${esc(pkg.name)}-GGUF</code>（如果有的話），或是<a href="#q=${encodeURIComponent(short)}&eco=hf&area=ai&task=gguf">找它的 GGUF 版本</a>。</p></section>`;
+    }
+    const code = [`rupm serve hf:${pkg.name}      # OpenAI 相容的 API：http://127.0.0.1:8080/v1`, `rupm run hf:${pkg.name}        # 在終端機直接對話`].join('\n');
+    const rows = files.map((f) => `<tr><td><code>${esc(f.quant)}</code>${f.quant === pkg.gguf_default ? ' <span class="ok">預設</span>' : ''}</td><td>${bytes(f.size)}${f.parts > 1 ? `（${f.parts} 個檔案）` : ''}</td><td><code>--quant ${esc(f.quant)}</code></td></tr>`).join('');
+    return `<section class="detail-panel"><h2>本機執行（llama.cpp）</h2>
+      <p>需要先安裝 llama.cpp（<code>brew install llama.cpp</code>）。rupm 只下載一個量化版本，記在 rupm.lock。</p>
+      <div class="code-block"><div class="code-heading"><span>Terminal</span>${copyButton(code)}</div><pre>${esc(code)}</pre></div>
+      <table class="info-table"><thead><tr><th>量化版本</th><th>大小</th><th>指定</th></tr></thead><tbody>${rows}</tbody></table></section>`;
   }
   function parseRoute() {
     const raw = location.hash.slice(1);

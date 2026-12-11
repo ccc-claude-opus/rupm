@@ -73,7 +73,8 @@ commit = "0123…"                 # rev 當時的 commit（40 字元 SHA）
 | `scope` | Lean（Reservoir） | Reservoir 的 scope |
 | `reference` | C/C++（conan） | conan reference，例如 `fmt/11.0.2` 或 `cjson/[^1.7]` |
 | `dir`、`app` | 應用 | 下載到的資料夾、部署名稱 |
-| `dir` | AI 模型（`eco = "hf"`、`source = "huggingface"`，2.2 起） | `--to` 指定的資料夾；沒有就是 Hugging Face 的共用快取。`rev` 是分支或 tag（預設 `main`），`commit` 是 Hugging Face 的 commit |
+| `file` | GGUF 模型（2.5 起） | 只下載的那個 `.gguf` 檔（分割檔是第一個）；還原時只下載它 |
+| `dir` | AI 模型與資料集（`eco = "hf"` 或 `"dataset"`、`source = "huggingface"`，2.2 / 2.5 起） | `--to` 指定的資料夾；沒有就是 Hugging Face 的共用快取。`rev` 是分支或 tag（預設 `main`），`commit` 是 Hugging Face 的 commit |
 
 `[[package]]` 依 `eco`、`name` 排序，重新產生時內容穩定（方便 diff）。
 
@@ -93,7 +94,7 @@ commit = "0123…"                 # rev 當時的 commit（40 字元 SHA）
 | 方法與路徑 | 說明 |
 |---|---|
 | `GET /api/v1/ecosystems?area=` | 支援的語言：`[{id, label, indexed, area, …}]`；`area`（2.0 起）是領域：`lib` 軟體套件、`app` 應用、`hw` 硬體專案、`ai` AI 模型；帶 `?area=` 只列一個領域 |
-| `GET /api/v1/search?q=&eco=&limit=&in=&area=` | 搜尋；`eco=all` 回每個語言一組結果；`in`（1.3 起）是範圍：`all`、`name`、`desc`，沒寫等於 `all`；`area`（2.0 起）限定 `eco=all` 搜哪個領域：`lib`、`app`、`hw`、`ai`、`all`，沒寫等於 `all`（跟 1.x 一樣）；`task`（2.2 起）只搜某個任務的 AI 模型（`/api/v1/tasks` 列出可用的值） |
+| `GET /api/v1/search?q=&eco=&limit=&in=&area=` | 搜尋；`eco=all` 回每個語言一組結果；`in`（1.3 起）是範圍：`all`、`name`、`desc`，沒寫等於 `all`；`area`（2.0 起）限定 `eco=all` 搜哪個領域：`lib`、`app`、`hw`、`ai`、`all`，沒寫等於 `all`（跟 1.x 一樣）；`task`（2.2 起）只搜某個任務的 AI 模型或資料集（`/api/v1/tasks` 列出可用的值；`task=gguf`（2.5 起）只看有 GGUF 檔、可以用 llama.cpp 執行的模型） |
 | `GET /api/v1/top?eco=` | 索引的全部套件（依星數）；`eco=hf`（2.2 起）是 Hugging Face 的熱門模型，可加 `task=` |
 | `GET /api/v1/pkg/<eco>/<name>` | 單一套件；`install` 物件給 CLI 用（`git`、`rev`／`tag`、`lake`、`conan`、`cmake`、`path`…） |
 | `GET /api/v1/lean/versions/<name>` | Lean 套件各版本的 `lean-toolchain` |

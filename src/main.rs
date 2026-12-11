@@ -20,7 +20,7 @@ use std::path::Path;
 use std::process::{Command, ExitCode};
 use std::{env, fs};
 
-const ECOS: [&str; 7] = ["lean", "cpp", "rust", "npm", "pip", "app", "hf"];
+const ECOS: [&str; 8] = ["lean", "cpp", "rust", "npm", "pip", "app", "hf", "dataset"];
 
 const HELP: &str = "rupm — 軟體套件、應用、硬體專案與 AI 模型的管理器（Lean、C/C++、Zig；Cloudflare、React、iOS 等應用；Verilog、Veryl；Hugging Face 模型；Rust、npm、pip、Go、Ruby 等轉接各自的工具）
 
@@ -35,6 +35,9 @@ const HELP: &str = "rupm — 軟體套件、應用、硬體專案與 AI 模型�
   rupm remove <套件>... [--no-sync]         移除
   rupm list                                 列出目前專案的依賴與已安裝的應用
   rupm outdated                             列出有新版的依賴
+  rupm serve [hf:模型] [--port 8080] [--quant Q4_K_M] [-- llama-server 的參數]
+                                            用 llama.cpp 在本機提供 OpenAI 相容的 API（http://127.0.0.1:8080/v1）
+  rupm run [hf:模型] [提示詞] [-- llama-cli 的參數]   在終端機和模型對話；有提示詞就只回答一次
   rupm update [套件...]                     升級（全部或指定的套件），並更新 rupm.lock
   rupm tree                                 依賴樹（rupm.lock 與 lake 的間接依賴）
   rupm doctor                               檢查需要的工具（lake、cmake、conan、npm、rucloud…）有沒有裝
@@ -75,6 +78,11 @@ Cloudflare 應用（Cloudflare Workers / rucloud）：
   rupm install hf:Qwen/Qwen3-0.6B           hf download 到 Hugging Face 快取，rupm.lock 記下 commit
                                             （--to models/qwen 改放進專案的資料夾；@分支或 commit 指定版本）
   rupm update hf:Qwen/Qwen3-0.6B            分支有新的 commit 就重新下載
+  rupm install hf:Qwen/Qwen3-0.6B-GGUF      GGUF 模型只下載一個量化版本（預設 Q4_K_M，--quant Q8_0 指定）
+  rupm serve hf:Qwen/Qwen3-0.6B-GGUF        llama-server（需要 llama.cpp：brew install llama.cpp）；沒有 GGUF 的模型自動找 <名稱>-GGUF
+  rupm run hf:Qwen/Qwen3-0.6B-GGUF 你好     llama-cli
+  rupm install dataset:rajpurkar/squad      Hugging Face 資料集（hf download --repo-type dataset）
+  rupm install https://huggingface.co/Qwen/Qwen3-0.6B-GGUF   也可以直接貼 Hugging Face 的網址
     安裝時自動準備資源：schema.sql 轉成 D1 migrations；.dev.vars.example 列出的 secrets 逐一詢問
     （或用環境變數 RUPM_SECRET_<名稱>）
     --to <資料夾>      下載到哪裡（預設 ./<名稱>）
@@ -117,7 +125,11 @@ fn run(args: &[String]) -> Result<(), String> {
         print!("{HELP}");
         return Ok(());
     };
-    let rest = &args[1..];
+    // `--` 之後的參數原樣交給 llama.cpp（rupm serve / rupm run）
+    let (rest, extra): (&[String], &[String]) = match args[1..].iter().position(|a| a == "--") {
+        Some(i) => (&args[1..1 + i], &args[2 + i..]),
+        None => (&args[1..], &[]),
+    };
     let flag = |f: &str| rest.iter().any(|a| a == f);
     let opt = |short: &str, long: &str| {
         rest.iter().position(|a| a == short || a == long).and_then(|i| rest.get(i + 1)).cloned()
@@ -128,7 +140,7 @@ fn run(args: &[String]) -> Result<(), String> {
         for a in rest {
             if skip {
                 skip = false;
-            } else if matches!(a.as_str(), "-e" | "--eco" | "-n" | "--limit" | "--to" | "--app" | "--admin" | "--name" | "--path" | "--branch" | "--repo" | "--token" | "--toolchain" | "--in" | "--area" | "--task") {
+            } else if matches!(a.as_str(), "-e" | "--eco" | "-n" | "--limit" | "--to" | "--app" | "--admin" | "--name" | "--path" | "--branch" | "--repo" | "--token" | "--toolchain" | "--in" | "--area" | "--task" | "--quant" | "--port" | "--host") {
                 skip = true;
             } else if !a.starts_with("--") {
                 v.push(a);
@@ -144,6 +156,7 @@ fn run(args: &[String]) -> Result<(), String> {
         admin: opt("--admin", "--admin"),
         wrangler: flag("--wrangler"),
         purge: flag("--purge"),
+        quant: opt("--quant", "--quant"),
     };
     match cmd.as_str() {
         "-h" | "--help" | "help" => {
@@ -216,6 +229,17 @@ fn run(args: &[String]) -> Result<(), String> {
         }
         "list" | "ls" => cmd_list(),
         "outdated" => project::outdated(),
+        "serve" => {
+            let model = positional.first().map(|m| model_id(m)).transpose()?;
+            let host = opt("--host", "--host").unwrap_or_else(|| "127.0.0.1".into());
+            let port = opt("--port", "--port").unwrap_or_else(|| "8080".into());
+            hf::serve(model.as_deref(), opt("--quant", "--quant").as_deref(), &host, &port, extra)
+        }
+        "run" => {
+            let model = positional.first().map(|m| model_id(m)).transpose()?;
+            let prompt = (positional.len() > 1).then(|| positional[1..].iter().map(|s| s.as_str()).collect::<Vec<_>>().join(" "));
+            hf::run(model.as_deref(), opt("--quant", "--quant").as_deref(), prompt.as_deref(), extra)
+        }
         "update" | "up" | "upgrade" => project::update(&positional.iter().map(|s| s.to_string()).collect::<Vec<_>>(), &opts),
         "tree" => project::tree(),
         "doctor" => project::doctor(),
@@ -281,6 +305,7 @@ pub(crate) fn check_eco(e: &str) -> Result<String, String> {
         "python" | "py" | "pypi" => "pip",
         "apps" | "worker" | "workers" | "cloudflare" | "cf" | "rucloud" | "wrangler" => "app",
         "huggingface" | "hugging-face" | "model" | "models" | "ai" => "hf",
+        "datasets" | "hf-dataset" | "data" => "dataset",
         e => e,
     };
     if ECOS.contains(&e) {
@@ -300,7 +325,7 @@ pub(crate) const AREAS: [(&str, &str); 4] = [("lib", "軟體套件"), ("app", "�
 pub(crate) fn eco_area(eco: &str) -> &'static str {
     match eco {
         "app" => "app",
-        "hf" => "ai",
+        "hf" | "dataset" => "ai",
         e => match langs::get(e).map(|l| l.area().to_string()).as_deref() {
             Some("app") => "app",
             Some("hw") => "hw",
@@ -375,7 +400,21 @@ fn parse_spec(s: &str) -> Result<Spec, String> {
     parse_spec_name(s)
 }
 
+/// rupm serve / run 的模型：hf:owner/name、owner/name 或 Hugging Face 的網址
+fn model_id(s: &str) -> Result<String, String> {
+    if let Some((k, id)) = hf::parse_url(s) {
+        return if k == hf::Kind::Model { Ok(id) } else { Err(format!("{s} 是資料集，不是模型")) };
+    }
+    let id = s.strip_prefix("hf:").unwrap_or(s);
+    if hf::valid_id(id) { Ok(id.to_string()) } else { Err(format!("模型要寫成 hf:owner/name（收到 {s}）")) }
+}
+
 fn parse_spec_name(s: &str) -> Result<Spec, String> {
+    // Hugging Face 的網址：模型或資料集
+    if let Some((k, id)) = hf::parse_url(s) {
+        let eco = if k == hf::Kind::Model { "hf" } else { "dataset" };
+        return Ok(Spec { eco: eco.into(), name: id, github: None, app: None, version: None });
+    }
     // GitHub 上的子資料夾（…/tree/分支/路徑 或 github:owner/repo/路徑）一定是 Cloudflare 應用
     let is_url = s.starts_with("https://github.com/") || s.starts_with("github.com/") || s.starts_with("github:");
     if let Some(src) = s.strip_prefix("app:").map(|n| (n, true)).or(Some((s, is_url))).filter(|(_, ok)| *ok).and_then(|(n, _)| app::parse_source(n)) {
@@ -439,12 +478,12 @@ fn cmd_search(q: &str, ecos: &[String], limit: usize, scope: &str, task: &str) -
                     total += 1;
                     let pop = match (h.stars, h.downloads) {
                         // AI 模型：下載數比按讚數有意義
-                        (_, Some(d)) if h.eco == "hf" => format!("↓{}", human(d)),
+                        (_, Some(d)) if h.eco == "hf" || h.eco == "dataset" => format!("↓{}", human(d)),
                         (Some(s), _) => format!("★{}", human(s)),
                         (_, Some(d)) => format!("↓{}", human(d)),
                         _ => String::new(),
                     };
-                    let ver = if h.version.is_empty() || h.eco == "hf" { String::new() } else { format!(" {}", h.version) };
+                    let ver = if h.version.is_empty() || h.eco == "hf" || h.eco == "dataset" { String::new() } else { format!(" {}", h.version) };
                     println!("  {:<32} {:>7}  {}", format!("{}:{}{ver}", h.eco, h.name), pop, cut(&h.description, 60));
                 }
             }
@@ -521,7 +560,7 @@ fn github_pkg(eco: &str, full: &str) -> Result<Value, String> {
 fn cmd_info(spec: &Spec) -> Result<(), String> {
     let p = fetch_pkg(spec)?;
     let s = |k: &str| p[k].as_str().unwrap_or("").to_string();
-    println!("\x1b[1m{}:{}\x1b[0m {}", spec.eco, s("name"), if spec.eco == "hf" { String::new() } else { s("version") });
+    println!("\x1b[1m{}:{}\x1b[0m {}", spec.eco, s("name"), if spec.eco == "hf" || spec.eco == "dataset" { String::new() } else { s("version") });
     if !s("description").is_empty() {
         println!("{}", s("description"));
     }
@@ -535,11 +574,22 @@ fn cmd_info(spec: &Spec) -> Result<(), String> {
         row("函式庫", s("library"));
         row("參數量", p["params"].as_u64().map(human).unwrap_or_default());
         row("大小", p["size"].as_u64().map(|n| if n >= 1_000_000_000 { format!("{:.1} GB", n as f64 / 1e9) } else { format!("{:.1} MB", n as f64 / 1e6) }).unwrap_or_default());
-        if p["gated"].as_str().is_some() || p["gated"] == Value::Bool(true) {
-            row("需要申請", format!("是：先在 {} 申請，再 hf auth login", s("url")));
+        if let Some(files) = p["gguf_files"].as_array() {
+            let q: Vec<String> = files.iter().filter_map(|f| f["quant"].as_str().map(String::from)).collect();
+            row("GGUF", format!("{}（預設 {}；rupm serve / rupm run 用 llama.cpp 在本機執行）", q.join("、"), s("gguf_default")));
         }
     }
-    row(if spec.eco == "hf" { "按讚" } else { "星數" }, p["stars"].as_u64().map(human).unwrap_or_default());
+    if spec.eco == "dataset" {
+        let list = |k: &str| p[k].as_array().map(|a| a.iter().filter_map(Value::as_str).collect::<Vec<_>>().join("、")).unwrap_or_default();
+        row("任務", list("tasks"));
+        row("資料筆數", s("rows"));
+        row("格式", [list("modalities"), list("formats")].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join("、"));
+        row("大小", p["size"].as_u64().map(|n| if n >= 1_000_000_000 { format!("{:.1} GB", n as f64 / 1e9) } else { format!("{:.1} MB", n as f64 / 1e6) }).unwrap_or_default());
+    }
+    if (spec.eco == "hf" || spec.eco == "dataset") && (p["gated"].as_str().is_some() || p["gated"] == Value::Bool(true)) {
+        row("需要申請", format!("是：先在 {} 申請，再 hf auth login", s("url")));
+    }
+    row(if spec.eco == "hf" || spec.eco == "dataset" { "按讚" } else { "星數" }, p["stars"].as_u64().map(human).unwrap_or_default());
     row("下載數", p["downloads"].as_u64().map(human).unwrap_or_default());
     row("授權", s("license"));
     row("GitHub", if !s("source").is_empty() { s("source") } else if s("repo").is_empty() { String::new() } else { format!("https://github.com/{}", s("repo")) });
@@ -551,7 +601,7 @@ fn cmd_info(spec: &Spec) -> Result<(), String> {
         println!("  （Reservoir 沒有收錄，用 GitHub 的 git 位址）");
     }
     if !s("snippet").is_empty() {
-        let manual = if spec.eco == "app" { "或手動下載部署".to_string() } else if spec.eco == "hf" { "或直接用 hf 下載".to_string() } else { format!("或手動加到 {}", s("manifest")) };
+        let manual = if spec.eco == "app" { "或手動下載部署".to_string() } else if spec.eco == "hf" || spec.eco == "dataset" { "或直接用 hf 下載".to_string() } else { format!("或手動加到 {}", s("manifest")) };
         println!("\n安裝：rupm install {}:{}\n{manual}：\n{}", spec.eco, s("name"), indent(&s("snippet")));
     }
     Ok(())
@@ -603,7 +653,7 @@ pub(crate) fn cmd_install(spec: &Spec, opts: &app::AppOpts) -> Result<(), String
     let sync = opts.sync;
     match spec.eco.as_str() {
         "app" => app::install(&fetch_pkg(spec)?, opts, spec.version.as_deref(), None),
-        "hf" => hf::install(&spec.name, spec.version.as_deref(), opts.to.as_deref(), sync),
+        "hf" | "dataset" => hf::install(hf::Kind::of(&spec.eco), &spec.name, spec.version.as_deref(), opts.to.as_deref(), sync, opts.quant.as_deref()),
         "rust" => tool("cargo", &["add", &with_version(&spec.name, spec.version.as_deref(), "@")]),
         "npm" => tool("npm", &["install", &with_version(&spec.name, spec.version.as_deref(), "@")]),
         "pip" => {
@@ -644,8 +694,8 @@ fn with_version(name: &str, v: Option<&str>, sep: &str) -> String {
 }
 
 fn cmd_remove(spec: &Spec, opts: &app::AppOpts) -> Result<(), String> {
-    if spec.eco == "hf" {
-        return hf::remove(&spec.name);
+    if spec.eco == "hf" || spec.eco == "dataset" {
+        return hf::remove(hf::Kind::of(&spec.eco), &spec.name);
     }
     cmd_remove_manifest(spec, opts)?;
     if indexed_eco(&spec.eco) {
@@ -732,13 +782,17 @@ fn cmd_list() -> Result<(), String> {
         }
     }
     if let Some(l) = lock::Lock::load()? {
-        let models: Vec<_> = l.packages.iter().filter(|p| p.eco == "hf").collect();
-        if !models.is_empty() {
+        for (eco, noun) in [("hf", "Hugging Face 模型"), ("dataset", "Hugging Face 資料集")] {
+            let models: Vec<_> = l.packages.iter().filter(|p| p.eco == eco).collect();
+            if models.is_empty() {
+                continue;
+            }
             any = true;
-            println!("\x1b[1mhf\x1b[0m（rupm.lock，{} 個 Hugging Face 模型）", models.len());
+            println!("\x1b[1m{eco}\x1b[0m（rupm.lock，{} 個 {noun}）", models.len());
             for p in models {
                 let c = p.commit.as_deref().map(|c| &c[..12.min(c.len())]).unwrap_or("?");
-                println!("  {} @ {}（{c}）  {}", p.name, p.rev.as_deref().unwrap_or("main"), p.dir.as_deref().map(|d| format!("資料夾 {d}")).unwrap_or_else(|| "Hugging Face 快取".into()));
+                let file = p.file.as_deref().map(|f| format!("  {f}")).unwrap_or_default();
+                println!("  {} @ {}（{c}）{file}  {}", p.name, p.rev.as_deref().unwrap_or("main"), p.dir.as_deref().map(|d| format!("資料夾 {d}")).unwrap_or_else(|| "Hugging Face 快取".into()));
             }
         }
         let apps: Vec<_> = l.packages.iter().filter(|p| p.eco == "app").collect();

@@ -18,6 +18,8 @@ pub struct AppOpts {
     pub wrangler: bool,
     /// remove 時連資料一起刪（--purge）
     pub purge: bool,
+    /// GGUF 模型的量化版本（--quant，例如 Q8_0）
+    pub quant: Option<String>,
 }
 
 /// GitHub 上的位置：owner/repo、分支、子資料夾

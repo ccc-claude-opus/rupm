@@ -351,7 +351,7 @@ pub fn restore(opts: &crate::app::AppOpts) -> Result<(), String> {
                     }
                 }
             }
-            ("hf", _) => {
+            ("hf" | "dataset", _) => {
                 if crate::hf::restore(p, opts.sync)? {
                     added += 1;
                 }
@@ -411,7 +411,7 @@ pub fn find_outdated(lock: &Lock, names: &[String]) -> Vec<Newer> {
         if !names.is_empty() && !names.iter().any(|n| n.eq_ignore_ascii_case(&p.name) || n.eq_ignore_ascii_case(&format!("{}:{}", p.eco, p.name))) {
             continue;
         }
-        if p.eco == "hf" {
+        if p.eco == "hf" || p.eco == "dataset" {
             let cur = p.commit.as_deref().unwrap_or("").chars().take(12).collect::<String>();
             if let Some(t) = crate::hf::newer(p) {
                 out.push(Newer { pkg: p.clone(), current: cur, latest: format!("{}（{}）", t.label, &t.commit[..12.min(t.commit.len())]), target: Some(t), reference: None });
@@ -533,9 +533,8 @@ pub fn update(names: &[String], opts: &crate::app::AppOpts) -> Result<(), String
                 p.rev = Some(t.label.clone());
                 p.commit = Some(t.commit.clone());
             }
-            ("hf", Some(t), _) => {
-                crate::hf::download(&p.name, &t.commit, p.dir.as_deref(), sync)?;
-                p.commit = Some(t.commit.clone());
+            ("hf" | "dataset", Some(t), _) => {
+                crate::hf::upgrade(&mut p, &t.commit, sync)?;
             }
             ("app", Some(t), _) => {
                 crate::app::upgrade(&p, &t.commit, opts)?;

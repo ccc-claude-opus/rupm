@@ -209,6 +209,30 @@ rupm remove hf:Qwen/Qwen3-0.6B                   # Removes it from rupm.lock onl
 - Downloads use the official `hf` CLI (`pip install -U huggingface_hub`). For gated models (e.g. Llama), request access on the Hugging Face website, then run `hf auth login`; rupm never handles your token.
 - The website's AI models home page has a task menu (text generation, text to image, speech recognition…) that filters search and trending.
 
+#### Running models locally: llama.cpp (2.5)
+
+```bash
+rupm install hf:Qwen/Qwen3-0.6B-GGUF             # GGUF models: download one quantization only (Q4_K_M by default; --quant Q8_0), recorded in rupm.lock
+rupm serve hf:Qwen/Qwen3-0.6B-GGUF               # llama-server: an OpenAI-compatible API at http://127.0.0.1:8080/v1 (--port to change)
+rupm run hf:Qwen/Qwen3-0.6B-GGUF "Introduce Taiwan in one sentence"   # llama-cli: one answer with a prompt, a chat without one
+rupm serve hf:Qwen/Qwen3-0.6B                    # Models without GGUF files fall back to <name>-GGUF
+rupm serve -- -c 8192 -ngl 99                    # Arguments after -- go to llama.cpp; the model can be omitted when rupm.lock has exactly one GGUF model
+```
+
+- rupm passes `-c 4096` (context length) by default. llama.cpp's own default is the model's maximum (40960 for Qwen3), whose KV cache takes several GB and can bring down a machine with little memory; for more, add `-c 16384` after `--`.
+- Install llama.cpp first: `brew install llama.cpp`, or download it from the [llama.cpp releases](https://github.com/ggml-org/llama.cpp/releases).
+- Like Ollama, any OpenAI SDK can call it (`base_url="http://127.0.0.1:8080/v1"`, model name `Qwen/Qwen3-0.6B-GGUF`); the version and file are recorded in `rupm.lock`, so everyone on the team runs the same model file.
+- The website's task menu has "Runs locally (GGUF)"; model pages list the size of every quantization.
+- Downloads go through Hugging Face's `hf`. If a download sits at 0 bytes or cannot reach `cdn.hf.co` (Xet storage), set `HF_HUB_DISABLE_XET=1` and install again.
+
+#### Datasets (2.5)
+
+```bash
+rupm search squad -e dataset                     # Search Hugging Face datasets
+rupm install dataset:rajpurkar/squad             # hf download --repo-type dataset; rupm.lock records the commit (--to data/squad to keep it in the project)
+rupm install https://huggingface.co/datasets/rajpurkar/squad   # A URL works too
+```
+
 ### Cloudflare Applications (Cloudflare Workers / rucloud)
 
 ```bash

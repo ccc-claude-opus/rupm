@@ -258,7 +258,7 @@ flowchart LR
 | 2.2 ✓ | AI 模型 | Hugging Face：搜尋、任務過濾、模型頁（任務、函式庫、授權、大小、是否 gated）；`rupm install hf:…` 呼叫 `hf download`，預設放 Hugging Face 共用快取，`rupm.lock` 記 revision |
 | 2.3 ✓ | 硬體類 | Arduino（`arduino-cli lib install`）、PlatformIO（`pio pkg install`）；評估 VHDL、Chisel、FuseSoC |
 | 2.4 ✓ | 更多應用 | Flutter、React Native（行動）、Electron、Tauri（桌面） |
-| 2.5 | AI 資料集與本機模型服務 | Hugging Face 資料集；類似 Ollama：安裝模型後在本機提供呼叫服務（先確認做法） |
+| 2.5 ✓ | AI 資料集與本機模型服務 | Hugging Face 資料集；GGUF 模型只下載一個量化版本；`rupm serve` / `rupm run` 用 llama.cpp 在本機提供 OpenAI 相容的 API（類似 Ollama） |
 | 之後 | | 發現還沒發佈的套件；CLI 多國語言 |
 
 ### 相容性
@@ -308,10 +308,17 @@ flowchart LR
 - [x] 實際試過：spacex-go、flutter_ui_challenges（Flutter）、Rainbow、Mattermost、Bluesky（React Native）、FreeTube、electron-quick-start（Electron）、clash-verge-rev、cinny-desktop（Tauri）收錄；fl_chart、flutter/flutter、react-native-reanimated、electron-store、electron/electron、tauri-apps/tauri 不收。本機跑一輪監控加了 28 個（fluffychat、draw.io、洛雪音樂……）。
 - 相容性：`flutter` 原本是 Dart 的別名，現在是 Flutter 應用的代號；Dart 套件請用 `dart:` 或 `pub:`。
 
-## 2.5：AI 資料集與本機模型服務（規劃中）
+## 2.5：AI 資料集與本機模型服務
 
-- Hugging Face 資料集：搜尋、資料集頁、`rupm install` 下載並記在 `rupm.lock`。
-- 類似 Ollama：安裝模型後在本機提供呼叫服務（OpenAI 相容的 HTTP API）。做法先跟使用者確認。
+做法（使用者選的）：只用 llama.cpp，不轉接 Ollama、不自己寫推論引擎。
+
+- [x] 資料集：內建語言 `dataset`（`area = "ai"`）；網站代查 Hugging Face 的 `/api/datasets`（搜尋、熱門、資料集頁：任務、資料筆數、格式、大小、授權）；`rupm install dataset:owner/name` 用 `hf download --repo-type dataset`，`rupm.lock` 記 commit；還原、outdated / update、remove、list 都支援。
+- [x] GGUF：repo 裡有 `.gguf` 檔的模型，`rupm install` 只下載一個量化版本（預設照 Q4_K_M、Q4_K_S、Q4_0…Q8_0、BF16 的順序挑，`--quant` 指定；分割檔一起下載；不含視覺模型的 mmproj），檔名記在 `rupm.lock` 的 `file`。網站與 CLI 用同一套挑法。
+- [x] `rupm serve`：`llama-server -m <檔案> --alias <模型>`，OpenAI 相容的 API（`--host`、`--port`，`--` 之後的參數交給 llama.cpp）；`rupm run`：`llama-cli`，有提示詞就 `-st` 只回答一次。模型在 `rupm.lock` 裡就用 lock 的版本，不在就下載最新版（不寫 lock）；沒有 GGUF 檔的模型自動改用 `<名稱>-GGUF`，再沒有就列出 Hugging Face 上的 GGUF 版本。
+- [x] Hugging Face 的網址可以直接當套件名稱（`rupm install https://huggingface.co/...`）。
+- [x] 網站：任務選單加「可在本機執行（GGUF）」（`task=gguf`）；模型頁有「本機執行（llama.cpp）」，列出每個量化版本的大小。
+- [x] 實際試過：Qwen/Qwen3-0.6B-GGUF 用 llama.cpp（b13146）`rupm run` 與 `rupm serve`（8 GB 的 M3，`-c 4096`，記憶體最高約 1.8 GB）。llama.cpp 預設的 context 是模型上限 40960，曾把 8 GB 的電腦拖到當機，所以 rupm 預設帶 `-c 4096`。
+- 之後：多個模型同時服務（llama-server 的 router 模式）、背景執行（`rupm serve -d`）、mlx-lm（Mac）。
 
 ## 之後：發現還沒發佈的套件（npm、Rust、Python 等）
 
