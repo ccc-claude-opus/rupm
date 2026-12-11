@@ -1,6 +1,7 @@
 // rupm 的 Cloudflare Worker（同一份程式碼可 wrangler deploy 到 Cloudflare，也可 rucloud deploy）：
 //   GET /api/ecosystems             支援的語言與各自的安裝方式
 //   GET /api/search?q=&eco=&limit=  搜尋；eco = lean | cpp | rust | npm | pip | app | all（預設 all）
+//                                   src = all | published | unpublished：Rust、npm、Python 要不要加上 GitHub 上還沒發佈的（2.6）
 //   GET /api/top?eco=lean|cpp|app   rupm 自己的索引（依星數排序的前 100 名）
 //   GET /api/pkg/:eco/:name         單一套件的詳細資料與安裝方式
 //   POST /api/publish、DELETE /api/publish/:eco/:name、GET /api/whoami
@@ -24,6 +25,7 @@ import { webhook } from './webhook.js';
 import * as builds from './builds.js';
 import { LANGS, LANG } from './langs.js';
 import { searchAdapter } from './adapter.js';
+import * as unpub from './unpub.js';
 import { TASKS, validTask, searchHF, topHF, infoHF, searchHFData, topHFData, infoHFData } from './hf.js';
 
 // 領域（2.0）：lib 軟體套件、app 應用、hw 硬體專案、ai AI 模型
@@ -111,6 +113,10 @@ export default {
         if (!trust.SCOPES.includes(scope)) return json({ error: `in 只能是 ${trust.SCOPES.join('、')}` }, 400);
         const task = url.searchParams.get('task') || '';
         if (!validTask(task)) return json({ error: `不認得的任務 ${task}` }, 400);
+        // 2.6：Rust、npm、Python 的來源：published 官方 registry、unpublished GitHub 上還沒發佈的、all 兩者；
+        // 指定 eco 時預設 all，eco=all 時預設 published（避免每次都用到 GitHub 搜尋的額度）
+        const src = url.searchParams.get('src') || (eco === 'all' ? 'published' : 'all');
+        if (!unpub.SOURCES.includes(src)) return json({ error: `src 只能是 ${unpub.SOURCES.join('、')}` }, 400);
         // 全部：只搜 area 指定的領域（沒寫等於 all，跟 1.x 一樣搜全部領域；網站一律帶 area），
         // 而且不含轉接 GitHub 搜尋的語言（Go、Julia…），避免每次都用到 GitHub 搜尋的額度；要搜它們請指定 eco
         const area = url.searchParams.get('area') || 'all';
@@ -120,8 +126,8 @@ export default {
           ? ECOSYSTEMS.filter((e) => (area === 'all' || e.area === area) && (!(LANG[e.id] && LANG[e.id].search) || e.area !== 'lib')).map((e) => e.id)
           : [eco];
         if (ecos.some((e) => !ECOSYSTEMS.find((x) => x.id === e))) return json({ error: `不支援的 eco：${eco}` }, 400);
-        const parts = await Promise.all(ecos.map((e) => search(env, e, q, limit, scope, task).catch((err) => ({ eco: e, error: String(err.message || err), results: [] }))));
-        return json({ q, in: scope, ...(eco === 'all' ? { area } : {}), results: parts });
+        const parts = await Promise.all(ecos.map((e) => search(env, e, q, limit, scope, task, src).catch((err) => ({ eco: e, error: String(err.message || err), results: [] }))));
+        return json({ q, in: scope, src, ...(eco === 'all' ? { area } : {}), results: parts });
       }
       if (path === '/api/tasks') return json(TASKS);
       if (path === '/api/top') {
@@ -214,12 +220,23 @@ async function getJson(url) {
   return res.json();
 }
 
-async function search(env, eco, q, limit, scope = 'all', task = '') {
+async function search(env, eco, q, limit, scope = 'all', task = '', src = 'published') {
   if (INDEXED.includes(eco)) return { eco, results: await searchIndex(env, eco, q, limit, scope) };
-  // 轉接的語言：官方 registry 的搜尋；指定範圍時多拿一些，再過濾掉範圍外的
-  const r = await searchRegistry(env, eco, q, scope === 'all' ? limit : Math.min(limit * 3, 100), task);
   const ts = trust.terms(q);
-  return { eco, results: r.filter((p) => trust.inScope(p, ts, scope)).slice(0, limit) };
+  const n = scope === 'all' ? limit : Math.min(limit * 3, 100);
+  const inScope = (r) => r.filter((p) => trust.inScope(p, ts, scope)).slice(0, limit);
+  if (!unpub.ECOS.includes(eco) || src === 'published') {
+    // 轉接的語言：官方 registry 的搜尋；指定範圍時多拿一些，再過濾掉範圍外的
+    return { eco, results: inScope(await searchRegistry(env, eco, q, n, task)) };
+  }
+  // 2.6：加上 GitHub 上還沒發佈的（GitHub 失敗時只回官方 registry 的，並附上錯誤）
+  const [reg, gh] = await Promise.all([
+    src === 'all' ? searchRegistry(env, eco, q, n, task) : [],
+    unpub.searchUnpublished(env, eco, q, Math.min(n, 30), UA).then((r) => ({ r }), (err) => ({ r: [], error: String(err.message || err) })),
+  ]);
+  const out = { eco, results: [...inScope(reg), ...inScope(gh.r.map(withInstall))] };
+  if (gh.error) out.github_error = gh.error;
+  return out;
 }
 
 async function searchRegistry(env, eco, q, limit, task = '') {
@@ -289,6 +306,11 @@ async function info(env, eco, name) {
     const d = await infoHFData(name, UA);
     return d && withInstall(d);
   }
+  if (unpub.ECOS.includes(eco) && /^[\w.-]+\/[\w.-]+$/.test(name)) {
+    // 2.6：owner/repo 是 GitHub 上的套件（npm 的 scope 一定是 @ 開頭，不會混淆）
+    const p = await unpub.infoUnpublished(env, eco, name, UA);
+    return p && withInstall(p);
+  }
   if (eco === 'rust') {
     const d = await getJson(`https://crates.io/api/v1/crates/${encodeURIComponent(name)}`);
     return d && crate(d.crate);
@@ -334,7 +356,10 @@ function withInstall(p) {
   let cmd = `rupm install ${p.eco}:${p.name}`;
   let snippet = '';
   let file = '';
-  if (p.eco === 'lean') {
+  if (p.unpublished) {
+    // 2.6：GitHub 上還沒發佈的套件，直接從 GitHub 安裝
+    ({ file, snippet } = unpub.installSnippet(p.eco, p.repo || p.name, p.package));
+  } else if (p.eco === 'lean') {
     file = 'lakefile.toml';
     snippet = i.scope
       ? `[[require]]\nname = "${i.lake}"\nscope = "${i.scope}"`

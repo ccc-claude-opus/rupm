@@ -77,7 +77,7 @@ flowchart LR
 - [x] `rupm doctor`：檢查 git、elan、lake、cmake、conan、cargo、node、npm、python、rucloud、npx，以及能不能連到註冊網站。
 - [x] 發行：`.github/workflows/release.yml`（推 v* tag 時編譯 Linux musl、macOS、Windows 執行檔放到 GitHub Release）、`install.sh` 一行安裝；`ci.yml` 每次 push 跑測試。
 - [ ] 留到之後：Homebrew tap（要另外開 repo）；release workflow 要等第一次推 tag 才實際驗證。
-- [ ] 應用的升級移到 0.7（`rupm upgrade`，要保留資料）。
+- [x] 應用的升級移到 0.7（`rupm upgrade`，要保留資料）：0.7 已完成（`rupm update app:<名稱>`，`upgrade` 是別名）。
 
 **完成條件**：在乾淨的機器上，用 `rupm.lock` 重裝一個 Lean 專案和一個 C/C++ 專案，結果的 commit 完全相同；測試涵蓋 lock 的寫入、讀取與 `update`。
 
@@ -320,14 +320,17 @@ flowchart LR
 - [x] 實際試過：Qwen/Qwen3-0.6B-GGUF 用 llama.cpp（b13146）`rupm run` 與 `rupm serve`（8 GB 的 M3，`-c 4096`，記憶體最高約 1.8 GB）。llama.cpp 預設的 context 是模型上限 40960，曾把 8 GB 的電腦拖到當機，所以 rupm 預設帶 `-c 4096`。
 - 之後：多個模型同時服務（llama-server 的 router 模式）、背景執行（`rupm serve -d`）、mlx-lm（Mac）。
 
-## 之後：發現還沒發佈的套件（npm、Rust、Python 等）
+## 2.6：發現還沒發佈的套件（Rust、npm、Python）✓
 
 這些語言已經有很好的套件管理器，但 GitHub 上很多好用的專案從來沒有發佈到官方 registry。
 
-- 搜尋時同時搜 GitHub 上該語言的專案（`package.json`、`Cargo.toml`、`pyproject.toml`），依星數排序。
-- 每筆結果標示「已發佈」（在 npm / crates.io / PyPI 上，連到 registry 頁面）或「未發佈」（只在 GitHub）。
-- 網站與 `rupm search` 加上過濾選項：全部、已發佈、未發佈。
-- 未發佈的也能裝：npm 用 `npm install github:owner/repo`、cargo 用 `cargo add --git`、pip 用 `pip install git+https://...`，版本一樣記在 `rupm.lock`。
+- [x] 網站代查（`site/src/unpub.js`）：GitHub 搜尋該語言的 repo（npm 是 JavaScript 或 TypeScript，依星數，前 50 個），讀根目錄的 `Cargo.toml`、`package.json`、`pyproject.toml` / `setup.py` 取得套件名稱，再問 crates.io / npm / PyPI。同名套件存在而且 registry 記的 GitHub repo 是同一個（擁有者相同或 repo 名稱相同，因為 repo 常改名或轉移）就算已發佈；沒有同名套件，或同名的是別人的專案，就是未發佈。
+- [x] 不算套件的略過：manifest 不在根目錄、Cargo.toml 只有 `[workspace]` 或只有執行檔（沒有 `[lib]`、也沒有 `src/lib.rs`）、package.json 是 `private` 或 Electron 應用、或沒有 `exports`／`module`／`types`／`files`／`bin`，以及 pre-commit 的佔位套件。
+- [x] `/api/search` 加 `src=all|published|unpublished`：指定語言時預設 `all`，全部語言一起搜時預設 `published`（避免每次都用到 GitHub 搜尋的額度；沒有 `GITHUB_TOKEN` 時每分鐘 10 次，結果在記憶體快取 10 分鐘）。`/api/pkg/<eco>/owner/repo` 是 GitHub 上的套件。
+- [x] 網站：Rust、npm、Python 有「來源」選單（已發佈與未發佈、已發佈、未發佈）；未發佈的另外列一段（依星數），標「未發佈 · GitHub」，套件頁說明套件名稱與安裝方式。
+- [x] CLI：`rupm search -e npm` 也列出未發佈的（標 `[未發佈]`），`--published`、`--unpublished` 過濾；`rupm install npm:owner/repo`（rust:、pip: 一樣）直接從 GitHub 安裝，用 `git ls-remote` 釘在一個 commit（`@tag` 或 `@分支` 也行）。
+- 版本記在各語言自己的檔案，不另外寫 `rupm.lock`（跟「不取代 cargo、npm、pip」一致）：Cargo.toml 的 `rev`、package.json 的 `github:owner/repo#commit`、requirements.txt 的 `套件 @ git+https://github.com/owner/repo@commit`。
+- 實際試過：`rust:ammkrn/nanoda_lib`、`npm:sansolovyov/twinspark-js`、`pip:pallets/itsdangerous@2.2.0` 安裝與移除。
 
 ## 之後：CLI 多國語言
 

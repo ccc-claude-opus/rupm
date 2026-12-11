@@ -195,3 +195,16 @@ test('publish：收錄、名稱衝突、用 GitHub 位址、更新、移除', { 
   assert.equal((await send('DELETE', '/api/publish/app/rupm-site-test')).status, 200);
   assert.equal((await get('/api/pkg/app/rupm-site-test')).status, 404);
 });
+
+test('src：Rust、npm、Python 加上 GitHub 上還沒發佈的（2.6）', async () => {
+  assert.equal((await get('/api/search?q=json&eco=npm&src=nope')).status, 400);
+  assert.equal((await get('/api/search?q=json&area=lib')).body.src, 'published', '全部語言一起搜時只搜官方 registry');
+  assert.equal((await get('/api/search?q=json&eco=cpp')).body.src, 'all', '指定語言時預設 all');
+  if (!online) return;
+  const r = (await get('/api/search?q=lean&eco=rust&src=unpublished&limit=5')).body.results[0];
+  if (r.github_error) return; // GitHub 搜尋的次數用完
+  assert.ok(r.results.every((p) => p.unpublished && p.name.includes('/') && p.package && p.snippet.startsWith('cargo add --git')));
+  const p = (await get('/api/pkg/rust/ammkrn/nanoda_lib')).body;
+  assert.equal(p.package, 'nanoda_lib');
+  assert.equal(p.rupm, 'rupm install rust:ammkrn/nanoda_lib');
+});

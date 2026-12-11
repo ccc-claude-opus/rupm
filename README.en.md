@@ -74,6 +74,8 @@ rupm install mathlib             # In a Lean project (where a lakefile is visibl
 rupm install github:ccc-lean/leanai   # Install a GitHub package not in the index
 rupm install cpp:fmt cpp:stb     # fmt uses Conan; stb uses FetchContent
 rupm install rust:serde npm:react pip:requests
+rupm search markdown -e npm --unpublished   # Packages on GitHub never published to npm (--published: published only)
+rupm install npm:sansolovyov/twinspark-js   # Install straight from GitHub, pinned to the current commit (same for rust: and pip:)
 rupm remove leanai
 rupm list                        # List dependencies from each manifest in the current project
 ```
@@ -310,6 +312,7 @@ rupm logout
 |---|---|
 | `GET /api/ecosystems?area=` | Supported languages, each with its `area`; `area=lib\|app\|hw\|ai` lists one area only |
 | `GET /api/search?q=&eco=all\|lean\|cpp\|rust\|npm\|pip\|app&limit=20&in=all\|name\|desc&area=lib\|app\|hw\|ai\|all` | Search results grouped by language; `eco=all` searches only the given `area` (default `all`, as in 1.x); `in` limits where to match: `all` name and description (default), `name` name only (package and repo name), `desc` description and topics only; PyPI has no search API, so only exact-name matches are queried |
+| `GET /api/search?…&src=all\|published\|unpublished` | Sources for Rust, npm and Python (2.6): `published` is the official registry, `unpublished` lists packages on GitHub that were never published (`name` is `owner/repo`, with `unpublished: true` and `package`), `all` is both. Defaults to `all` when `eco` is given and to `published` for `eco=all`. A group carries `github_error` when the GitHub search fails |
 | `GET /api/top?eco=lean\|cpp\|app` | All packages in the rupm index, ordered by star count; `eco=hf&task=` returns trending Hugging Face models |
 | `GET /api/tasks` | AI model tasks (Hugging Face `pipeline_tag`); add `task=` to `/api/search` to search one task only |
 | `POST /api/publish` | Publish a package: body `{eco, repo, path?, branch?, name? \| github: true}`, `Authorization: Bearer <GitHub token>`; duplicate names return 409 with a `suggestion` |

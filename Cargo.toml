@@ -1,6 +1,6 @@
 [package]
 name = "rupm"
-version = "2.5.0"
+version = "2.6.0"
 edition = "2024"
 description = "Multi-language package manager: Lean (lake), C/C++ (conan / CMake FetchContent), Cloudflare Workers / rucloud apps, Veryl, Zig, Verilog IP; delegates Rust, npm, pip, Go and Julia; new languages via descriptor files"
 license = "MIT"

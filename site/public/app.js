@@ -35,6 +35,12 @@
   const taskSelect = document.getElementById('task-select');
   let currentTask = '';
   if (taskSelect) for (const [id, label] of [['gguf', TASK_LABEL.gguf], ...TASKS]) taskSelect.append(new Option(label, id));
+  // 2.6：Rust、npm、Python 的來源：官方 registry 上已發佈的、GitHub 上還沒發佈的
+  const SRC_ECOS = ['rust', 'npm', 'pip'];
+  const SRC_LABEL = { all: '已發佈與未發佈', published: '已發佈', unpublished: '未發佈（只在 GitHub）' };
+  const REGISTRY = { rust: 'crates.io', npm: 'npm', pip: 'PyPI' };
+  const srcSelect = document.getElementById('src-select');
+  let currentSrc = 'all';
   const AI_CODE = `rupm search qwen --area ai                 # 搜尋模型（--task text-generation 只看某個任務）
 rupm install hf:Qwen/Qwen3-0.6B            # hf download 到 Hugging Face 快取，rupm.lock 記下 commit
 rupm install hf:Qwen/Qwen3-0.6B --to models/qwen   # 改放進專案的資料夾
@@ -205,7 +211,7 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
       : numeric(pkg.downloads)
         ? `<span class="result-stat">↓ ${compact(pkg.downloads)} 下載</span>` : '';
     const command = pkg.rupm || `rupm install ${eco}:${pkg.name}`;
-    const by = userBadge(pkg);
+    const by = userBadge(pkg) + (pkg.unpublished ? `<span class="tag tag-user" title="還沒發佈到 ${esc(REGISTRY[eco] || '')}，直接從 GitHub 安裝">未發佈 · GitHub</span>` : '');
     return `<li class="result-card">
       <div class="result-main">
         <div class="result-title-row"><a class="result-name" href="${pkgHref(eco, pkg.name)}">${esc(pkg.name)}</a><span class="tag tag-${eco}">${esc(label)}</span>${by}${version}</div>
@@ -217,10 +223,14 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
   function resultGroup(group) {
     if (!isEco(group.eco)) return '';
     const results = Array.isArray(group.results) ? group.results : [];
-    const error = group.error ? `<p class="group-error" role="alert">${esc(group.error)}</p>` : '';
+    // 2.6：GitHub 上還沒發佈的另外列一段
+    const unpub = results.filter((p) => p.unpublished);
+    const error = (group.error ? `<p class="group-error" role="alert">${esc(group.error)}</p>` : '')
+      + (group.github_error ? `<p class="group-error" role="alert">GitHub 搜尋失敗，只列出已發佈的：${esc(group.github_error)}</p>` : '');
     return `<section class="result-group">
       <div class="result-group-header"><h2>${esc(ECO[group.eco].label)}（${results.length}）</h2></div>
-      ${error}<ul class="result-list">${results.map((pkg) => resultCard(pkg, group.eco)).join('')}</ul>
+      ${error}<ul class="result-list">${results.filter((p) => !p.unpublished).map((pkg) => resultCard(pkg, group.eco)).join('')}</ul>
+      ${unpub.length ? `<h3 class="result-subhead">未發佈（只在 GitHub，依星數）（${unpub.length}）</h3><ul class="result-list">${unpub.map((pkg) => resultCard(pkg, group.eco)).join('')}</ul>` : ''}
     </section>`;
   }
   function errorHtml(title, message, backHash = '') {
@@ -309,14 +319,14 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
   async function renderSearch(query, eco, scope, token) {
     app.innerHTML = '<div class="loading" role="status">搜尋中…</div>';
     try {
-      const data = await api(`/api/search?q=${encodeURIComponent(query)}&eco=${eco}&limit=20${scope === 'all' ? '' : `&in=${scope}`}${eco === 'all' ? `&area=${currentArea}` : ''}${currentArea === 'ai' && currentTask ? `&task=${currentTask}` : ''}`);
+      const data = await api(`/api/search?q=${encodeURIComponent(query)}&eco=${eco}&limit=20${scope === 'all' ? '' : `&in=${scope}`}${eco === 'all' ? `&area=${currentArea}` : ''}${currentArea === 'ai' && currentTask ? `&task=${currentTask}` : ''}${SRC_ECOS.includes(eco) ? `&src=${currentSrc}` : ''}`);
       if (token !== renderToken) return;
       const all = Array.isArray(data.results) ? data.results : [];
       // 全部語言一起搜時，只顯示有結果（或出錯）的語言
       const groups = all.length > 1 ? all.filter((g) => g.error || (g.results || []).length) : all;
       const total = groups.reduce((sum, group) => sum + (Array.isArray(group.results) ? group.results.length : 0), 0);
       const empty = total ? '' : '<div class="empty-state"><h2>找不到符合的套件</h2><p>請試著使用其他關鍵字或切換語言。</p></div>';
-      app.innerHTML = `<section class="search-page"><div class="results-heading"><h1>搜尋結果</h1><span>「${esc(query)}」${eco === 'all' ? ` · ${esc(AREA_LABEL[currentArea])}` : ''}${scope === 'all' ? '' : ` · ${esc(SCOPES[scope])}`}${currentArea === 'ai' && currentTask ? ` · ${esc(TASK_LABEL[currentTask])}` : ''}</span></div>${groups.map(resultGroup).join('')}${empty}</section>`;
+      app.innerHTML = `<section class="search-page"><div class="results-heading"><h1>搜尋結果</h1><span>「${esc(query)}」${eco === 'all' ? ` · ${esc(AREA_LABEL[currentArea])}` : ''}${scope === 'all' ? '' : ` · ${esc(SCOPES[scope])}`}${currentArea === 'ai' && currentTask ? ` · ${esc(TASK_LABEL[currentTask])}` : ''}${SRC_ECOS.includes(eco) && currentSrc !== 'all' ? ` · ${esc(SRC_LABEL[currentSrc])}` : ''}</span></div>${groups.map(resultGroup).join('')}${empty}</section>`;
     } catch (error) {
       if (token === renderToken) app.innerHTML = errorHtml('搜尋失敗', error.message, searchHash(query, eco, scope));
     }
@@ -400,6 +410,7 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
       if (pkg.origin === 'watch') notice += `<p class="detail-notice">rupm 監控 GitHub 時自動發現並加入（${esc((pkg.discovered || '').slice(0, 10))}）；專案維護者可以用 rupm publish 接手（改名稱、改說明），或 rupm unpublish 移除。</p>`;
       if (pkg.origin === 'user') notice += `<p class="detail-notice">由 GitHub 使用者 ${esc(pkg.publisher)} 用 rupm publish 收錄（${esc((pkg.published || '').slice(0, 10))}）；程式碼在 GitHub 上，rupm 只記錄位置。</p>`;
       if (pkg.hidden) notice = `<p class="detail-notice warn">這個套件被 ${esc(pkg.reports)} 個人回報有問題，暫時不出現在搜尋結果，等管理者確認。安裝前請先檢查原始碼。</p>` + notice;
+      if (pkg.unpublished) notice += `<p class="detail-notice">還沒發佈到 ${esc(REGISTRY[eco] || '')}，只在 GitHub 上（套件名稱 <code>${esc(pkg.package || '')}</code>）。rupm install 直接從 GitHub 安裝，記下目前的 commit。</p>`;
       if (eco === 'cpp' && pkg.conan === false) notice += '<p class="detail-notice">ConanCenter 沒有這個套件，rupm 用 CMake FetchContent 取得</p>';
       app.innerHTML = `<article class="detail-page">
         <header class="detail-header"><div class="detail-title-row"><h1>${esc(pkg.name)}</h1><span class="tag tag-${eco}">${esc(label)}</span>${userBadge(pkg)}</div><p class="detail-description">${esc(pkg.description || '暫無描述')}</p></header>
@@ -474,7 +485,8 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
     const scope = Object.prototype.hasOwnProperty.call(SCOPES, params.get('in')) ? params.get('in') : 'all';
     const area = eco !== 'all' ? areaOf(eco) : (AREA_LABEL[params.get('area')] ? params.get('area') : 'lib');
     const task = area === 'ai' && TASK_LABEL[params.get('task')] ? params.get('task') : '';
-    return { type: q ? 'search' : 'list', q, eco, scope, area, task };
+    const src = SRC_ECOS.includes(eco) && SRC_LABEL[params.get('src')] ? params.get('src') : 'all';
+    return { type: q ? 'search' : 'list', q, eco, scope, area, task, src };
   }
   function updateTabs() {
     if (areaSelect) areaSelect.value = currentArea;
@@ -494,7 +506,15 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
       currentArea = state.area;
       buildMoreMenu();
     }
-    if (state.type === 'search' || state.type === 'list') currentTask = state.task || '';
+    if (state.type === 'search' || state.type === 'list') {
+      currentTask = state.task || '';
+      currentSrc = state.src || 'all';
+    }
+    if (srcSelect) {
+      srcSelect.hidden = !(state.type === 'search' || state.type === 'list') || !SRC_ECOS.includes(state.eco);
+      srcSelect.value = currentSrc;
+      srcSelect.classList.toggle('active', currentSrc !== 'all');
+    }
     if (taskSelect) {
       taskSelect.hidden = currentArea !== 'ai';
       taskSelect.value = currentTask;
@@ -537,7 +557,8 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
     const area = eco === 'all' && currentArea !== 'lib' ? `&area=${currentArea}` : '';
     const task = currentArea === 'ai' && currentTask ? `&task=${currentTask}` : '';
     if (!query) return eco === 'all' && area ? `#${area.slice(1)}${task}` : `#eco=${eco}${task}`;
-    return `#q=${encodeURIComponent(query)}&eco=${eco}${area}${scope === 'all' ? '' : `&in=${scope}`}${task}`;
+    const src = SRC_ECOS.includes(eco) && currentSrc !== 'all' ? `&src=${currentSrc}` : '';
+    return `#q=${encodeURIComponent(query)}&eco=${eco}${area}${scope === 'all' ? '' : `&in=${scope}`}${task}${src}`;
   }
   async function copyText(text) {
     try {
@@ -583,6 +604,11 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
     clearTimeout(debounceTimer);
     currentTask = taskSelect.value;
     go(searchHash(input.value.trim(), currentEco, currentScope));
+  });
+  if (srcSelect) srcSelect.addEventListener('change', () => {
+    clearTimeout(debounceTimer);
+    currentSrc = srcSelect.value;
+    if (input.value.trim()) go(searchHash(input.value.trim(), currentEco, currentScope));
   });
   if (scopeSelect) scopeSelect.addEventListener('change', () => {
     currentScope = scopeSelect.value;

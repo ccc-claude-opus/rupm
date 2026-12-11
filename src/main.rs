@@ -5,6 +5,7 @@ mod audit;
 mod langs;
 mod sync;
 mod template;
+mod ghpkg;
 mod git;
 mod hf;
 mod lean;
@@ -28,7 +29,8 @@ const HELP: &str = "rupm — 軟體套件、應用、硬體專案與 AI 模型�
   rupm search <關鍵字> [-e 語言] [-n 筆數] [--in name|desc] [--area app|hw|ai|all] [--task 任務]
                                             搜尋（預設搜軟體套件的全部語言，每種 10 筆；--in name 只搜名稱、desc 只搜說明；
                                             --area app 應用、hw 硬體專案、ai AI 模型、all 全部領域；
-                                            --task 只看某個任務的 AI 模型，例如 text-generation、text-to-image）
+                                            --task 只看某個任務的 AI 模型，例如 text-generation、text-to-image；
+                                            -e rust / npm / pip 時也列出 GitHub 上還沒發佈的，--published 只看已發佈、--unpublished 只看未發佈）
   rupm info <套件>                          套件的詳細資料與安裝方式
   rupm install <套件>[@版本]... [--no-sync] 安裝（寫進專案的 manifest 與 rupm.lock，再呼叫 lake / conan / cargo / npm / pip）
   rupm install                              照 rupm.lock 安裝（clone 專案後用這個，版本跟 lock 一樣）
@@ -74,6 +76,7 @@ Cloudflare 應用（Cloudflare Workers / rucloud）：
   rupm install https://github.com/ccc-claude-opus/rucloud/tree/main/apps/friendbook
   rupm remove app:friendbook                rucloud delete（--purge 連資料一起刪）
   rupm update app:friendbook                下載新版、重新部署（D1、KV、R2 的資料保留）
+  rupm search markdown -e npm --unpublished  GitHub 上還沒發佈到 npm 的套件；rupm install npm:owner/repo 直接從 GitHub 安裝
   rupm search qwen --area ai                搜尋 Hugging Face 的模型（--task text-generation 只看文字生成）
   rupm install hf:Qwen/Qwen3-0.6B           hf download 到 Hugging Face 快取，rupm.lock 記下 commit
                                             （--to models/qwen 改放進專案的資料夾；@分支或 commit 指定版本）
@@ -198,7 +201,15 @@ fn run(args: &[String]) -> Result<(), String> {
                 println!("這個領域還沒有可以搜尋的來源");
                 return Ok(());
             }
-            cmd_search(&q, &ecos, limit, &scope, &task)
+            // 2.6：Rust、npm、Python 的來源。指定 -e 時預設 all（加上 GitHub 上還沒發佈的），全部語言一起搜時只搜官方 registry
+            let src = if flag("--unpublished") {
+                "unpublished"
+            } else if flag("--published") || opt("-e", "--eco").is_none_or(|e| e == "all") {
+                "published"
+            } else {
+                "all"
+            };
+            cmd_search(&q, &ecos, limit, &scope, &task, src)
         }
         "info" | "show" => {
             let p = positional.first().ok_or("用法：rupm info <套件>")?;
@@ -457,13 +468,13 @@ fn cut(s: &str, n: usize) -> String {
     if s.chars().count() > n { s.chars().take(n - 1).collect::<String>() + "…" } else { s.to_string() }
 }
 
-fn cmd_search(q: &str, ecos: &[String], limit: usize, scope: &str, task: &str) -> Result<(), String> {
+fn cmd_search(q: &str, ecos: &[String], limit: usize, scope: &str, task: &str, src: &str) -> Result<(), String> {
     // 各語言平行查
     let handles: Vec<_> = ecos
         .iter()
         .map(|e| {
-            let (e, q, scope, task) = (e.clone(), q.to_string(), scope.to_string(), task.to_string());
-            std::thread::spawn(move || (e.clone(), net::search(&e, &q, limit, &scope, &task)))
+            let (e, q, scope, task, src) = (e.clone(), q.to_string(), scope.to_string(), task.to_string(), src.to_string());
+            std::thread::spawn(move || (e.clone(), net::search(&e, &q, limit, &scope, &task, &src)))
         })
         .collect();
     let mut total = 0;
@@ -484,7 +495,9 @@ fn cmd_search(q: &str, ecos: &[String], limit: usize, scope: &str, task: &str) -
                         _ => String::new(),
                     };
                     let ver = if h.version.is_empty() || h.eco == "hf" || h.eco == "dataset" { String::new() } else { format!(" {}", h.version) };
-                    println!("  {:<32} {:>7}  {}", format!("{}:{}{ver}", h.eco, h.name), pop, cut(&h.description, 60));
+                    // 2.6：GitHub 上還沒發佈的
+                    let tag = if h.unpublished { "\x1b[33m[未發佈]\x1b[0m " } else { "" };
+                    println!("  {:<32} {:>7}  {tag}{}", format!("{}:{}{ver}", h.eco, h.name), pop, cut(&h.description, 60));
                 }
             }
         }
@@ -651,6 +664,10 @@ fn python() -> String {
 
 pub(crate) fn cmd_install(spec: &Spec, opts: &app::AppOpts) -> Result<(), String> {
     let sync = opts.sync;
+    // 2.6：rust:、npm:、pip: 後面是 owner/repo → GitHub 上還沒發佈的套件
+    if ghpkg::is_github_name(&spec.eco, &spec.name) {
+        return ghpkg::install(&spec.eco, &spec.name, spec.version.as_deref(), sync, &python());
+    }
     match spec.eco.as_str() {
         "app" => app::install(&fetch_pkg(spec)?, opts, spec.version.as_deref(), None),
         "hf" | "dataset" => hf::install(hf::Kind::of(&spec.eco), &spec.name, spec.version.as_deref(), opts.to.as_deref(), sync, opts.quant.as_deref()),
@@ -707,6 +724,11 @@ fn cmd_remove(spec: &Spec, opts: &app::AppOpts) -> Result<(), String> {
 
 fn cmd_remove_manifest(spec: &Spec, opts: &app::AppOpts) -> Result<(), String> {
     let sync = opts.sync;
+    // 2.6：從 GitHub 裝的（owner/repo）用套件名稱移除
+    if ghpkg::is_github_name(&spec.eco, &spec.name) {
+        let pkg = ghpkg::package_name(&spec.eco, &spec.name);
+        return cmd_remove_manifest(&Spec { eco: spec.eco.clone(), name: pkg, github: None, app: None, version: None }, opts);
+    }
     let name = spec.github.as_deref().or(spec.app.as_ref().map(|_| spec.name.as_str())).map(|f| f.trim_end_matches('/').rsplit('/').next().unwrap_or(f)).unwrap_or(&spec.name);
     match spec.eco.as_str() {
         "app" => app::remove(&name.to_lowercase(), opts),

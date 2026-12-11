@@ -74,6 +74,8 @@ rupm install mathlib             # 在 Lean 專案裡（看得到 lakefile）不
 rupm install github:ccc-lean/leanai   # 不在索引裡的 GitHub 套件
 rupm install cpp:fmt cpp:stb     # fmt 走 conan，stb 走 FetchContent
 rupm install rust:serde npm:react pip:requests
+rupm search markdown -e npm --unpublished   # GitHub 上還沒發佈到 npm 的套件（--published 只看已發佈的）
+rupm install npm:sansolovyov/twinspark-js   # 直接從 GitHub 安裝，釘在目前的 commit（rust:、pip: 一樣）
 rupm remove leanai
 rupm list                        # 列出目前專案各 manifest 的依賴
 ```
@@ -310,6 +312,7 @@ rupm logout
 |---|---|
 | `GET /api/ecosystems?area=` | 支援的語言，每個都帶 `area`（領域）；`area=lib\|app\|hw\|ai` 只列一個領域 |
 | `GET /api/search?q=&eco=all\|lean\|cpp\|rust\|npm\|pip\|app&limit=20&in=all\|name\|desc&area=lib\|app\|hw\|ai\|all` | 搜尋，每個語言一組結果；`eco=all` 只搜 `area` 指定的領域（沒寫等於 `all`，跟 1.x 一樣）；`in` 是範圍：`all` 名稱與說明（預設）、`name` 只搜名稱（套件名稱、repo 名稱）、`desc` 只搜說明（說明、topics）；PyPI 沒有搜尋 API，只查完全同名的套件 |
+| `GET /api/search?…&src=all\|published\|unpublished` | Rust、npm、Python 的來源（2.6）：`published` 官方 registry、`unpublished` GitHub 上還沒發佈的（`name` 是 `owner/repo`，帶 `unpublished: true` 和 `package`）、`all` 兩者；指定 `eco` 時預設 `all`，`eco=all` 時預設 `published`。GitHub 搜尋失敗時該組帶 `github_error` |
 | `GET /api/top?eco=lean\|cpp\|app` | rupm 索引的全部套件（依星數）；`eco=hf&task=` 是 Hugging Face 的熱門模型 |
 | `GET /api/tasks` | AI 模型的任務（Hugging Face 的 `pipeline_tag`）；`/api/search` 加 `task=` 只搜那個任務的模型 |
 | `POST /api/publish` | 收錄：body `{eco, repo, path?, branch?, name? \| github: true}`，`Authorization: Bearer <GitHub token>`；名稱重複回 409（帶 `suggestion`） |

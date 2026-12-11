@@ -54,6 +54,8 @@ pub struct Hit {
     pub description: String,
     pub stars: Option<u64>,
     pub downloads: Option<u64>,
+    /// 2.6：GitHub 上還沒發佈到官方 registry 的（name 是 owner/repo）
+    pub unpublished: bool,
 }
 
 fn s(v: &Value, k: &str) -> String {
@@ -68,11 +70,38 @@ fn hit(eco: &str, v: &Value) -> Hit {
         description: s(v, "description"),
         stars: v.get("stars").and_then(Value::as_u64),
         downloads: v.get("downloads").and_then(Value::as_u64),
+        unpublished: v.get("unpublished").and_then(Value::as_bool).unwrap_or(false),
     }
 }
 
-/// 搜尋。scope：all 名稱與說明、name 只搜名稱、desc 只搜說明（rupm 網站代查的由網站過濾；crates.io、npm、PyPI 在這裡過濾）
-pub fn search(eco: &str, q: &str, limit: usize, scope: &str, task: &str) -> Result<Vec<Hit>, String> {
+/// 搜尋。scope：all 名稱與說明、name 只搜名稱、desc 只搜說明（rupm 網站代查的由網站過濾；crates.io、npm、PyPI 在這裡過濾）。
+/// src（Rust、npm、Python）：published 官方 registry、unpublished GitHub 上還沒發佈的（rupm 網站代查）、all 兩者
+pub fn search(eco: &str, q: &str, limit: usize, scope: &str, task: &str, src: &str) -> Result<Vec<Hit>, String> {
+    if !matches!(eco, "rust" | "npm" | "pip") || src == "published" {
+        return search_registry(eco, q, limit, scope, task);
+    }
+    let mut hits = if src == "unpublished" { Vec::new() } else { search_registry(eco, q, limit, scope, task)? };
+    match search_unpublished(eco, q, limit, scope) {
+        Ok(mut v) => hits.append(&mut v),
+        Err(e) if hits.is_empty() => return Err(e),
+        Err(e) => eprintln!("[{eco}] GitHub 上未發佈的套件查不到：{e}"),
+    }
+    Ok(hits)
+}
+
+/// GitHub 上還沒發佈的套件（rupm 網站讀 repo 的 manifest、比對官方 registry）
+fn search_unpublished(eco: &str, q: &str, limit: usize, scope: &str) -> Result<Vec<Hit>, String> {
+    let scope_q = if scope == "all" { String::new() } else { format!("&in={scope}") };
+    let url = format!("{}/api/search?eco={eco}&q={}&limit={limit}&src=unpublished{scope_q}", registry(), enc(q));
+    let d = get_json(&url)?.unwrap_or(Value::Null);
+    let g = &d["results"][0];
+    if let Some(e) = g["github_error"].as_str() {
+        return Err(e.to_string());
+    }
+    Ok(g["results"].as_array().map(|a| a.iter().map(|v| Hit { unpublished: true, ..hit(eco, v) }).collect()).unwrap_or_default())
+}
+
+fn search_registry(eco: &str, q: &str, limit: usize, scope: &str, task: &str) -> Result<Vec<Hit>, String> {
     if scope == "all" || !matches!(eco, "rust" | "npm" | "pip") {
         return search_all(eco, q, limit, scope, task);
     }
@@ -116,6 +145,7 @@ fn search_all(eco: &str, q: &str, limit: usize, scope: &str, task: &str) -> Resu
                             description: s(c, "description"),
                             stars: None,
                             downloads: c.get("downloads").and_then(Value::as_u64),
+                            unpublished: false,
                         })
                         .collect()
                 })
@@ -143,6 +173,7 @@ fn search_all(eco: &str, q: &str, limit: usize, scope: &str, task: &str) -> Resu
                     description: s(&d["info"], "summary"),
                     stars: None,
                     downloads: None,
+                    unpublished: false,
                 }]
             })
             .unwrap_or_default())
@@ -231,7 +262,7 @@ mod tests {
 
     #[test]
     fn search_scope() {
-        let h = Hit { eco: "rust".into(), name: "serde_json".into(), version: String::new(), description: "A JSON serialization file format".into(), stars: None, downloads: None };
+        let h = Hit { eco: "rust".into(), name: "serde_json".into(), version: String::new(), description: "A JSON serialization file format".into(), stars: None, downloads: None, unpublished: false };
         let t = |s: &str| s.split(' ').map(String::from).collect::<Vec<_>>();
         assert!(in_scope(&h, &t("json"), "name"));
         assert!(!in_scope(&h, &t("serialization"), "name"));
