@@ -33,7 +33,7 @@ test('沒寫 fields 的（Go）用 GitHub 搜尋的欄位', () => {
 });
 
 test('每個語言都有類別', () => {
-  for (const l of Object.values(LANG)) assert.ok(['proof', 'systems', 'web', 'general', 'functional', 'science', 'hardware', 'mobile', 'embedded'].includes(l.category), l.id);
+  for (const l of Object.values(LANG)) assert.ok(['proof', 'systems', 'web', 'general', 'functional', 'science', 'hardware', 'mobile', 'embedded', 'desktop'].includes(l.category), l.id);
 });
 
 test('PlatformIO / Arduino：PlatformIO Registry 的結果（名稱、版本、星數、網址）', () => {

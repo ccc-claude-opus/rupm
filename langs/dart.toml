@@ -1,7 +1,7 @@
 # Dart / Flutter：轉接 pub.dev 的搜尋；安裝用 dart pub add（Flutter 專案也適用）
 id = "dart"
 label = "Dart / Flutter"
-aliases = ["flutter", "pub"]
+aliases = ["pub"]
 kind = "adapter"
 category = "general"
 manifest = "pubspec.yaml"

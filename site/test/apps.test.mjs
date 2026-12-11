@@ -50,3 +50,18 @@ test('iOS 與 Android 的內容判斷', () => {
   assert.ok(markerOk(LANG.android, 'defaultConfig { applicationId = "io.element.android.x" }'));
   assert.ok(!markerOk(LANG.android, 'plugins { id("com.android.library") }'), '函式庫模組');
 });
+
+test('Flutter、React Native、Electron、Tauri 的判斷（2.4）', () => {
+  assert.ok(markerOk(LANG.flutter, "void main() {\n  runApp(const MyApp());\n}"));
+  assert.ok(!markerOk(LANG.flutter, 'library fl_chart;'), '套件');
+  assert.ok(markerOk(LANG.reactnative, '{"expo":{"name":"My App","slug":"my-app"}}'));
+  assert.ok(markerOk(LANG.reactnative, '{"name":"Rainbow","displayName":"Rainbow"}'));
+  assert.ok(markerOk(LANG.reactnative, 'module.exports = () => ({ expo: { name: "Bluesky" } })'), 'app.config.js');
+  assert.ok(!markerOk(LANG.reactnative, '{"name":"something"}'));
+  assert.ok(markerOk(LANG.electron, '{"main":"main.js","devDependencies":{"electron":"33"}}'));
+  assert.ok(markerOk(LANG.electron, '{"devDependencies":{"electron":"33","electron-vite":"3"}}'), '沒有 main 但有打包工具');
+  assert.ok(!markerOk(LANG.electron, '{"main":"index.js","types":"index.d.ts","devDependencies":{"electron":"33"}}'), '函式庫');
+  assert.ok(!markerOk(LANG.electron, '{"dependencies":{"electron":"33"}}'), '只有 electron');
+  assert.ok(LANG.tauri.markers.includes('src-tauri/tauri.conf.json'));
+  for (const id of ['react', 'vue']) assert.ok(LANG[id].exclude_markers.includes('src-tauri/tauri.conf.json'), `${id} 不收 Tauri 應用`);
+});

@@ -257,7 +257,9 @@ flowchart LR
 | 2.1 ✓ | 應用類 | iOS（`*.xcodeproj`）、Android（`com.android.application`）、React、Vue（`package.json`）、純前端 HTML（`index.html`）：判斷規則、GitHub 收錄、`rupm install` 用 git clone 並提示怎麼跑 |
 | 2.2 ✓ | AI 模型 | Hugging Face：搜尋、任務過濾、模型頁（任務、函式庫、授權、大小、是否 gated）；`rupm install hf:…` 呼叫 `hf download`，預設放 Hugging Face 共用快取，`rupm.lock` 記 revision |
 | 2.3 ✓ | 硬體類 | Arduino（`arduino-cli lib install`）、PlatformIO（`pio pkg install`）；評估 VHDL、Chisel、FuseSoC |
-| 之後 | | Flutter、Electron、Tauri 等更多應用；資料集、Ollama；發現還沒發佈的套件；CLI 多國語言 |
+| 2.4 ✓ | 更多應用 | Flutter、React Native（行動）、Electron、Tauri（桌面） |
+| 2.5 | AI 資料集與本機模型服務 | Hugging Face 資料集；類似 Ollama：安裝模型後在本機提供呼叫服務（先確認做法） |
+| 之後 | | 發現還沒發佈的套件；CLI 多國語言 |
 
 ### 相容性
 
@@ -298,6 +300,18 @@ flowchart LR
 - [x] 全領域搜尋：軟體套件的轉接語言（Go、Ruby…）仍要用 `-e` 指定，硬體類的轉接語言跟 Verilog、Veryl 一起搜（`rupm search dht --area hw`、網站的硬體專案區）。
 - [x] 網站：硬體專案區的語言列是 Arduino、PlatformIO、Verilog、Veryl；首頁有 Arduino、PlatformIO 的熱門函式庫（`/api/v1/top?eco=arduino`，registry 依熱門度的前 50 個）。
 - 評估過但先不做：VHDL（沒有共通的套件格式，可以先用 `verilog` 的 vendor 方式下載）、Chisel（Scala 的 Maven 套件）、FuseSoC（core 檔案；之後可以把 `.core` 當成 Verilog 收錄的判斷）。
+
+## 2.4：更多應用（Flutter、React Native、Electron、Tauri）
+
+- [x] 四個描述檔，都是 `style = "app"`：`flutter`（最上層的 `lib/main.dart` 呼叫 `runApp`；`flutter pub get`）、`reactnative`（`app.json` / `app.config.*` 有 `expo` 或 `displayName`；`npm install`）、`electron`（`package.json` 依賴 electron，有 `main` 或打包工具；`npm install`）、`tauri`（`src-tauri/tauri.conf.json`；`npm install`，提示 `npm run tauri dev`）。
+- [x] React、Vue 加 `exclude_markers`：有 `src-tauri/` 的算 Tauri。
+- [x] 實際試過：spacex-go、flutter_ui_challenges（Flutter）、Rainbow、Mattermost、Bluesky（React Native）、FreeTube、electron-quick-start（Electron）、clash-verge-rev、cinny-desktop（Tauri）收錄；fl_chart、flutter/flutter、react-native-reanimated、electron-store、electron/electron、tauri-apps/tauri 不收。本機跑一輪監控加了 28 個（fluffychat、draw.io、洛雪音樂……）。
+- 相容性：`flutter` 原本是 Dart 的別名，現在是 Flutter 應用的代號；Dart 套件請用 `dart:` 或 `pub:`。
+
+## 2.5：AI 資料集與本機模型服務（規劃中）
+
+- Hugging Face 資料集：搜尋、資料集頁、`rupm install` 下載並記在 `rupm.lock`。
+- 類似 Ollama：安裝模型後在本機提供呼叫服務（OpenAI 相容的 HTTP API）。做法先跟使用者確認。
 
 ## 之後：發現還沒發佈的套件（npm、Rust、Python 等）
 

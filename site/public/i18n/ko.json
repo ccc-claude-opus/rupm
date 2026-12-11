@@ -1,6 +1,6 @@
 {
- "你的專案（Lean、C/C++、Cloudflare、React、Vue、HTML、iOS、Android、Verilog……）已經放在 GitHub 上？在 repo（或它的子資料夾）裡執行下面的指令就能收錄進 rupm。rupm 用你的 GitHub 身分確認你對那個 repo 有 push 權限；名稱重複時可以換名稱，或用 GitHub 位址當名稱（": "프로젝트(Lean, C/C++, Cloudflare, React, Vue, HTML, iOS, Android, Verilog…)가 이미 GitHub에 있나요? repo (또는 그 하위 폴더)에서 아래 명령을 실행하면 rupm에 추가됩니다. rupm은 사용자의 GitHub 신원을 사용해 해당 repo에 push 권한이 있는지 확인합니다; 이름이 이미 사용 중이면 다른 이름을 선택하거나 GitHub URL을 이름으로 사용하세요 (",
- "可以直接跑、部署或改寫的完整專案：Cloudflare Workers / rucloud 應用（rupm install 直接部署）、React 與 Vue 網頁應用、純前端（HTML + CSS + JavaScript）應用、iOS 與 Android 應用（rupm install 下載並告訴你怎麼跑起來）。": "바로 실행하거나 배포하거나 고쳐 쓸 수 있는 완성된 프로젝트: Cloudflare Workers / rucloud 앱(rupm install로 바로 배포), React·Vue 웹 앱, 순수 프런트엔드 앱(HTML + CSS + JavaScript), iOS·Android 앱(rupm install로 내려받고 실행 방법을 안내).",
+ "可以直接跑、部署或改寫的完整專案：Cloudflare Workers / rucloud 應用（rupm install 直接部署）、React 與 Vue 網頁應用、純前端（HTML + CSS + JavaScript）應用、iOS、Android、Flutter 與 React Native 行動應用、Electron 與 Tauri 桌面應用（rupm install 下載並告訴你怎麼跑起來）。": "바로 실행하거나 배포하거나 고쳐 쓸 수 있는 완성된 프로젝트: Cloudflare Workers / rucloud 앱(rupm install로 바로 배포), React·Vue 웹 앱, 순수 프런트엔드 앱(HTML + CSS + JavaScript), iOS·Android·Flutter·React Native 모바일 앱, Electron·Tauri 데스크톱 앱(rupm install로 내려받고 실행 방법을 안내).",
+ "你的專案（Lean、C/C++、Cloudflare、React、Vue、Flutter、iOS、Android、Electron、Tauri、Verilog……）已經放在 GitHub 上？在 repo（或它的子資料夾）裡執行下面的指令就能收錄進 rupm。rupm 用你的 GitHub 身分確認你對那個 repo 有 push 權限；名稱重複時可以換名稱，或用 GitHub 位址當名稱（": "프로젝트(Lean, C/C++, Cloudflare, React, Vue, Flutter, iOS, Android, Electron, Tauri, Verilog…)가 이미 GitHub에 있나요? repo (또는 그 하위 폴더)에서 아래 명령을 실행하면 rupm에 추가됩니다. rupm은 사용자의 GitHub 신원을 사용해 해당 repo에 push 권한이 있는지 확인합니다; 이름이 이미 사용 중이면 다른 이름을 선택하거나 GitHub URL을 이름으로 사용하세요 (",
  "嵌入式、晶片設計與 FPGA：Arduino 與 PlatformIO 的函式庫（rupm install 呼叫 arduino-cli、pio），以及 Verilog / SystemVerilog、Veryl 的 IP 與套件。": "임베디드·칩 설계·FPGA: Arduino와 PlatformIO 라이브러리(rupm install이 arduino-cli 또는 pio 실행), Verilog / SystemVerilog와 Veryl의 IP와 패키지.",
  "搜尋 Hugging Face 上的模型：依任務過濾，模型頁顯示參數量、大小、授權與是否需要申請；rupm install 用 hf download 下載，並在 rupm.lock 記下版本，讓整個團隊用同一個模型。": "Hugging Face의 모델 검색: 작업별로 거르고, 모델 페이지에서 파라미터 수·크기·라이선스·접근 신청 필요 여부를 보여 줍니다. rupm install은 hf download로 내려받고 rupm.lock에 버전을 기록해 팀 전체가 같은 모델을 쓰게 합니다.",
  "rupm 替 Lean（lake）與 C/C++（conan / CMake）整理 GitHub 上最重要的前 100 個套件；Rust、npm、pip、Go、Ruby 等直接轉接官方 registry。": "rupm은 Lean(lake)과 C/C++(conan / CMake)의 GitHub 주요 패키지 상위 100개를 정리합니다. Rust, npm, pip, Go, Ruby 등은 공식 레지스트리로 바로 연결됩니다.",
@@ -182,6 +182,7 @@
  "暫無描述": "설명 없음",
  "更多語言": "더 많은 언어",
  "最後更新": "마지막 업데이트",
+ "桌面應用": "데스크톱 앱",
  "機器學習": "머신러닝",
  "深度估計": "깊이 추정",
  "熱門套件": "인기 패키지",

@@ -14,9 +14,9 @@ const get = async (path) => {
 test('ecosystems：內建的七種語言加上描述檔的語言', async () => {
   const { status, body } = await get('/api/ecosystems');
   assert.equal(status, 200);
-  assert.deepEqual(body.map((e) => e.id), ['lean', 'cpp', 'rust', 'npm', 'pip', 'app', 'hf', 'android', 'arduino', 'csharp', 'dart', 'deno', 'gleam', 'go', 'html', 'ios', 'julia', 'php', 'platformio', 'r', 'react', 'ruby', 'verilog', 'veryl', 'vue', 'zig']);
+  assert.deepEqual(body.map((e) => e.id), ['lean', 'cpp', 'rust', 'npm', 'pip', 'app', 'hf', 'android', 'arduino', 'csharp', 'dart', 'deno', 'electron', 'flutter', 'gleam', 'go', 'html', 'ios', 'julia', 'php', 'platformio', 'r', 'react', 'reactnative', 'ruby', 'tauri', 'verilog', 'veryl', 'vue', 'zig']);
   assert.ok(body.every((e) => e.category), '每個語言都有類別');
-  assert.deepEqual(body.filter((e) => e.indexed).map((e) => e.id), ['lean', 'cpp', 'app', 'android', 'html', 'ios', 'react', 'verilog', 'veryl', 'vue', 'zig']);
+  assert.deepEqual(body.filter((e) => e.indexed).map((e) => e.id), ['lean', 'cpp', 'app', 'android', 'electron', 'flutter', 'html', 'ios', 'react', 'reactnative', 'tauri', 'verilog', 'veryl', 'vue', 'zig']);
 });
 
 test('領域 area：ecosystems 帶 area、可過濾；search 的 eco=all 只搜一個領域（沒寫等於全部）', async () => {
@@ -32,7 +32,7 @@ test('領域 area：ecosystems 帶 area、可過濾；search 的 eco=all 只搜�
   const lib = await ecos('&area=lib');
   assert.ok(lib.includes('cpp') && !lib.includes('app') && !lib.includes('verilog'), 'lib 只搜軟體套件');
   assert.deepEqual(await ecos(''), await ecos('&area=all'), '沒寫 area 跟 1.x 一樣搜全部領域');
-  assert.deepEqual(await ecos('&area=app'), ['app', 'android', 'html', 'ios', 'react', 'vue']);
+  assert.deepEqual(await ecos('&area=app'), ['app', 'android', 'electron', 'flutter', 'html', 'ios', 'react', 'reactnative', 'tauri', 'vue']);
   assert.deepEqual(await ecos('&area=hw'), ['arduino', 'platformio', 'verilog', 'veryl'], '硬體類的轉接語言一起搜');
   assert.ok((await ecos('&area=all')).includes('app'));
   assert.equal((await get('/api/search?q=json&area=x')).status, 400);

@@ -127,6 +127,10 @@ queries = ["language:Veryl pushed:>={since}", "topic:veryl pushed:>={since}"]
 | `android` | indexed（應用） | `./<名稱>/` | 下載 Gradle 專案，提示 `./gradlew assembleDebug` |
 | `react` | indexed（應用） | `./<名稱>/` | 下載後 `npm install`，提示 `npm run dev` |
 | `vue` | indexed（應用） | `./<名稱>/` | 下載後 `npm install`，提示 `npm run dev`（Vue CLI 是 `npm run serve`） |
+| `flutter` | indexed（應用） | `./<名稱>/` | 下載後 `flutter pub get`，提示 `flutter run` |
+| `reactnative` | indexed（應用） | `./<名稱>/` | 下載後 `npm install`，提示 `npx expo start` 或 `npx react-native run-android`（有 `ios/Podfile` 時提示 `pod install`） |
+| `electron` | indexed（應用） | `./<名稱>/` | 下載後 `npm install`，提示 `npm start` |
+| `tauri` | indexed（應用） | `./<名稱>/` | 下載後 `npm install`，提示 `npm run tauri dev` |
 | `html` | indexed（應用） | `./<名稱>/` | 純前端，不必建置：提示用瀏覽器開 `index.html` 或 `python3 -m http.server` |
 
 Lean、C/C++、Cloudflare 應用、Rust、npm、pip 還是寫在程式裡：它們有描述檔表達不了的邏輯（Lean toolchain 相容、ConanCenter、應用部署）。

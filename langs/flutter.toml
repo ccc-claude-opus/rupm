@@ -1,0 +1,24 @@
+# Flutter 應用：最上層有 lib/main.dart 而且呼叫 runApp（套件、外掛只有 example/lib/main.dart）
+# rupm install 下載到 ./<名稱>，執行 flutter pub get，再告訴你怎麼跑起來
+id = "flutter"
+label = "Flutter"
+aliases = ["dart-app"]
+kind = "indexed"
+area = "app"
+category = "mobile"
+manifest = ""
+tool = "flutter"
+source = "rupm 索引（GitHub）"
+markers = ["lib/main.dart"]
+marker_match = ['runApp\s*\(']
+
+[install]
+style = "app"
+dir = "{name}"
+setup = ["flutter", "pub", "get"]
+hints = ["執行：cd {dir} && flutter run（-d chrome 用瀏覽器、-d macos 桌面版；先用 flutter devices 看有哪些裝置）"]
+versions = "tag"
+
+[watch]
+stars = 50
+queries = ["topic:flutter-app pushed:>={since}", "topic:flutter topic:app language:Dart pushed:>={since}", "topic:flutter-apps pushed:>={since}"]

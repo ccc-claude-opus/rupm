@@ -1,0 +1,23 @@
+# Tauri 桌面應用：src-tauri/tauri.conf.json（前端可以是 React、Vue、Svelte…，後端是 Rust）
+# rupm install 下載到 ./<名稱>，執行 npm install，再告訴你怎麼啟動（需要 Rust）
+id = "tauri"
+label = "Tauri"
+aliases = []
+kind = "indexed"
+area = "app"
+category = "desktop"
+manifest = ""
+tool = "npm"
+source = "rupm 索引（GitHub）"
+markers = ["src-tauri/tauri.conf.json", "src-tauri/tauri.conf.json5", "src-tauri/Tauri.toml"]
+
+[install]
+style = "app"
+dir = "{name}"
+setup = ["npm", "install"]
+hints = ["啟動：cd {dir} && npm run tauri dev（需要 Rust：https://rustup.rs；用 pnpm、yarn 的專案改用對應的指令）"]
+versions = "tag"
+
+[watch]
+stars = 50
+queries = ["topic:tauri-app pushed:>={since}", "topic:tauri topic:desktop-app pushed:>={since}", "topic:tauri topic:app pushed:>={since}"]

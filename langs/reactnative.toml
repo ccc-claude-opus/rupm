@@ -1,0 +1,28 @@
+# React Native 應用：app.json（或 Expo 的 app.config.js / ts）有 expo 或 displayName（react-native init）
+# rupm install 下載到 ./<名稱>，執行 npm install，再告訴你怎麼跑起來
+id = "reactnative"
+label = "React Native"
+aliases = ["rn", "expo", "react-native"]
+kind = "indexed"
+area = "app"
+category = "mobile"
+manifest = ""
+tool = "npm"
+source = "rupm 索引（GitHub）"
+markers = ["app.json", "app.config.ts", "app.config.js"]
+marker_match = ['"?(expo|displayName)"?\s*:']
+
+[name]
+pattern = '"(?:name|slug)"\s*:\s*"([A-Za-z0-9][\w.-]*)"'
+
+[install]
+style = "app"
+dir = "{name}"
+setup = ["npm", "install"]
+hints = ["啟動：cd {dir} && npx expo start（Expo）或 npx react-native run-android / run-ios（原生專案）"]
+hints_if = { "ios/Podfile" = "iOS 先安裝 CocoaPods 依賴：cd {dir}/ios && pod install" }
+versions = "tag"
+
+[watch]
+stars = 50
+queries = ["topic:react-native-app pushed:>={since}", "topic:expo topic:app pushed:>={since}", "topic:react-native topic:app language:TypeScript pushed:>={since}"]

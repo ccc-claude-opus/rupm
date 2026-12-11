@@ -151,7 +151,6 @@ export const LANGS = [
     "label": "Dart / Flutter",
     "kind": "adapter",
     "aliases": [
-      "flutter",
       "pub"
     ],
     "manifest": "pubspec.yaml",
@@ -237,6 +236,94 @@ export const LANGS = [
       }
     },
     "watch": null
+  },
+  {
+    "id": "electron",
+    "label": "Electron",
+    "kind": "indexed",
+    "aliases": [],
+    "manifest": "",
+    "tool": "npm",
+    "category": "desktop",
+    "area": "app",
+    "source": "rupm 索引（GitHub）",
+    "languages": [],
+    "markers": [
+      "package.json"
+    ],
+    "exclude_markers": [],
+    "marker_match": [
+      "\"electron\"\\s*:",
+      "\"(main|electron-builder|@electron-forge/cli|electron-vite|electron-packager)\"\\s*:"
+    ],
+    "marker_reject": [
+      "\"(peerDependencies|types|typings)\"\\s*:"
+    ],
+    "name": "^\\s*\"name\"\\s*:\\s*\"([A-Za-z0-9][\\w.-]*)\"",
+    "install": {
+      "style": "app",
+      "dir": "{name}",
+      "setup": [
+        "npm",
+        "install"
+      ],
+      "hints": [
+        "啟動：cd {dir} && npm start（有的專案是 npm run dev）"
+      ]
+    },
+    "search": null,
+    "watch": {
+      "stars": 50,
+      "queries": [
+        "topic:electron-app pushed:>={since}",
+        "topic:electron topic:desktop-app pushed:>={since}",
+        "topic:electron topic:app pushed:>={since}"
+      ]
+    }
+  },
+  {
+    "id": "flutter",
+    "label": "Flutter",
+    "kind": "indexed",
+    "aliases": [
+      "dart-app"
+    ],
+    "manifest": "",
+    "tool": "flutter",
+    "category": "mobile",
+    "area": "app",
+    "source": "rupm 索引（GitHub）",
+    "languages": [],
+    "markers": [
+      "lib/main.dart"
+    ],
+    "exclude_markers": [],
+    "marker_match": [
+      "runApp\\s*\\("
+    ],
+    "marker_reject": [],
+    "name": "",
+    "install": {
+      "style": "app",
+      "dir": "{name}",
+      "setup": [
+        "flutter",
+        "pub",
+        "get"
+      ],
+      "hints": [
+        "執行：cd {dir} && flutter run（-d chrome 用瀏覽器、-d macos 桌面版；先用 flutter devices 看有哪些裝置）"
+      ]
+    },
+    "search": null,
+    "watch": {
+      "stars": 50,
+      "queries": [
+        "topic:flutter-app pushed:>={since}",
+        "topic:flutter topic:app language:Dart pushed:>={since}",
+        "topic:flutter-apps pushed:>={since}"
+      ]
+    }
   },
   {
     "id": "gleam",
@@ -629,7 +716,11 @@ export const LANGS = [
     "markers": [
       "package.json"
     ],
-    "exclude_markers": [],
+    "exclude_markers": [
+      "src-tauri/tauri.conf.json",
+      "src-tauri/tauri.conf.json5",
+      "src-tauri/Tauri.toml"
+    ],
     "marker_match": [
       "\"react-dom\"\\s*:",
       "\"(vite|next|react-scripts|@remix-run/dev|@react-router/dev|parcel|webpack|@rsbuild/core|gatsby)\"\\s*:"
@@ -656,6 +747,56 @@ export const LANGS = [
         "topic:react-app pushed:>={since}",
         "topic:react topic:webapp pushed:>={since}",
         "topic:react topic:vite topic:app pushed:>={since}"
+      ]
+    }
+  },
+  {
+    "id": "reactnative",
+    "label": "React Native",
+    "kind": "indexed",
+    "aliases": [
+      "rn",
+      "expo",
+      "react-native"
+    ],
+    "manifest": "",
+    "tool": "npm",
+    "category": "mobile",
+    "area": "app",
+    "source": "rupm 索引（GitHub）",
+    "languages": [],
+    "markers": [
+      "app.json",
+      "app.config.ts",
+      "app.config.js"
+    ],
+    "exclude_markers": [],
+    "marker_match": [
+      "\"?(expo|displayName)\"?\\s*:"
+    ],
+    "marker_reject": [],
+    "name": "\"(?:name|slug)\"\\s*:\\s*\"([A-Za-z0-9][\\w.-]*)\"",
+    "install": {
+      "style": "app",
+      "dir": "{name}",
+      "setup": [
+        "npm",
+        "install"
+      ],
+      "hints": [
+        "啟動：cd {dir} && npx expo start（Expo）或 npx react-native run-android / run-ios（原生專案）"
+      ],
+      "hints_if": {
+        "ios/Podfile": "iOS 先安裝 CocoaPods 依賴：cd {dir}/ios && pod install"
+      }
+    },
+    "search": null,
+    "watch": {
+      "stars": 50,
+      "queries": [
+        "topic:react-native-app pushed:>={since}",
+        "topic:expo topic:app pushed:>={since}",
+        "topic:react-native topic:app language:TypeScript pushed:>={since}"
       ]
     }
   },
@@ -708,6 +849,47 @@ export const LANGS = [
       }
     },
     "watch": null
+  },
+  {
+    "id": "tauri",
+    "label": "Tauri",
+    "kind": "indexed",
+    "aliases": [],
+    "manifest": "",
+    "tool": "npm",
+    "category": "desktop",
+    "area": "app",
+    "source": "rupm 索引（GitHub）",
+    "languages": [],
+    "markers": [
+      "src-tauri/tauri.conf.json",
+      "src-tauri/tauri.conf.json5",
+      "src-tauri/Tauri.toml"
+    ],
+    "exclude_markers": [],
+    "marker_match": [],
+    "marker_reject": [],
+    "name": "",
+    "install": {
+      "style": "app",
+      "dir": "{name}",
+      "setup": [
+        "npm",
+        "install"
+      ],
+      "hints": [
+        "啟動：cd {dir} && npm run tauri dev（需要 Rust：https://rustup.rs；用 pnpm、yarn 的專案改用對應的指令）"
+      ]
+    },
+    "search": null,
+    "watch": {
+      "stars": 50,
+      "queries": [
+        "topic:tauri-app pushed:>={since}",
+        "topic:tauri topic:desktop-app pushed:>={since}",
+        "topic:tauri topic:app pushed:>={since}"
+      ]
+    }
   },
   {
     "id": "verilog",
@@ -805,7 +987,11 @@ export const LANGS = [
     "markers": [
       "package.json"
     ],
-    "exclude_markers": [],
+    "exclude_markers": [
+      "src-tauri/tauri.conf.json",
+      "src-tauri/tauri.conf.json5",
+      "src-tauri/Tauri.toml"
+    ],
     "marker_match": [
       "\"vue\"\\s*:",
       "\"(vite|@vue/cli-service|nuxt|@quasar/app-vite|@quasar/app-webpack|@rsbuild/core|webpack)\"\\s*:"

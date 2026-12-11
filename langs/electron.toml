@@ -1,0 +1,28 @@
+# Electron 桌面應用：package.json 依賴 electron，有 main（主行程）或打包工具（electron-builder、Electron Forge、electron-vite…）；有 types、peerDependencies 的是函式庫
+# rupm install 下載到 ./<名稱>，執行 npm install，再告訴你怎麼啟動
+id = "electron"
+label = "Electron"
+aliases = []
+kind = "indexed"
+area = "app"
+category = "desktop"
+manifest = ""
+tool = "npm"
+source = "rupm 索引（GitHub）"
+markers = ["package.json"]
+marker_match = ['"electron"\s*:', '"(main|electron-builder|@electron-forge/cli|electron-vite|electron-packager)"\s*:']
+marker_reject = ['"(peerDependencies|types|typings)"\s*:']
+
+[name]
+pattern = '^\s*"name"\s*:\s*"([A-Za-z0-9][\w.-]*)"'
+
+[install]
+style = "app"
+dir = "{name}"
+setup = ["npm", "install"]
+hints = ["啟動：cd {dir} && npm start（有的專案是 npm run dev）"]
+versions = "tag"
+
+[watch]
+stars = 50
+queries = ["topic:electron-app pushed:>={since}", "topic:electron topic:desktop-app pushed:>={since}", "topic:electron topic:app pushed:>={since}"]

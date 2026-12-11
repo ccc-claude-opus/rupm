@@ -160,7 +160,7 @@ rupm install "pio:adafruit/DHT sensor library@^1.4.7"   # pio pkg install --libr
 
 Arduino 沒有搜尋 API（只有一個很大的 `library_index.json`），所以 Arduino 的函式庫用 PlatformIO Registry 裡 `framework:arduino` 的函式庫來搜尋，名稱跟 Arduino Library Manager 一樣。
 
-### iOS、Android、React、Vue、純前端應用（2.1）
+### iOS、Android、React、Vue、純前端、Flutter、React Native、Electron、Tauri 應用（2.1、2.4）
 
 ```bash
 rupm search tools --area app                     # 搜尋全部應用（Cloudflare、React、Vue、HTML、iOS、Android）
@@ -169,6 +169,10 @@ rupm install ios:bark                            # 下載到 ./bark，告訴你�
 rupm install android:nowinandroid                # 下載到 ./nowinandroid，提示 ./gradlew assembleDebug 或用 Android Studio 開啟
 rupm install vue:vue-element-admin               # 下載、npm install，提示 npm run dev
 rupm install html:2048                           # 純前端：下載後直接用瀏覽器開 index.html（或 python3 -m http.server）
+rupm install flutter:fluffychat                  # Flutter：flutter pub get，提示 flutter run
+rupm install reactnative:lx-music-mobile         # React Native：npm install，提示 npx expo start 或 npx react-native run-android
+rupm install electron:picgo                      # Electron 桌面應用：npm install，提示 npm start
+rupm install tauri:clash-verge-rev               # Tauri 桌面應用：npm install，提示 npm run tauri dev（需要 Rust）
 rupm list                                        # 已下載的應用、版本、資料夾
 rupm remove ios:bark                             # 只從 rupm.lock 移除；資料夾保留（裡面可能有你的修改）
 ```
@@ -182,6 +186,10 @@ rupm remove ios:bark                             # 只從 rupm.lock 移除；資
 | React | `package.json` | 依賴 `react-dom` 與建置工具（Vite、Next.js、react-scripts…）；有 `main`、`exports`、`peerDependencies` 的是函式庫，不算 |
 | Vue | `package.json` | 依賴 `vue` 與建置工具（Vite、Vue CLI、Nuxt、Quasar）；函式庫不算 |
 | 純前端（`html`） | `index.html` | 有 `<script>`；有 `package.json`（要建置）或 wrangler 設定的不算 |
+| Flutter | `lib/main.dart` | 呼叫 `runApp`（套件只有 `example/lib/main.dart`，不算） |
+| React Native | `app.json`、`app.config.ts` 或 `app.config.js` | 有 `expo` 或 `displayName` |
+| Electron | `package.json` | 依賴 `electron`，有 `main` 或打包工具（electron-builder、Electron Forge、electron-vite）；有 `types`、`peerDependencies` 的是函式庫 |
+| Tauri | `src-tauri/tauri.conf.json`（或 `.json5`、`Tauri.toml`） | 有就算；這種專案不會再算成 React 或 Vue |
 
 ### AI 模型：Hugging Face（2.2）
 

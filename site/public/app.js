@@ -14,7 +14,7 @@
   const AREAS = [['lib', '軟體套件'], ['app', '應用'], ['hw', '硬體專案'], ['ai', 'AI 模型']];
   const AREA_LABEL = Object.fromEntries(AREAS);
   const HOT = { lib: '熱門套件', app: '熱門應用', hw: '熱門套件', ai: '熱門模型' };
-  const PRIMARY = { lib: ['lean', 'cpp'], app: ['app', 'react', 'vue', 'html', 'ios', 'android'], hw: ['arduino', 'platformio', 'verilog', 'veryl'], ai: ['hf'] };
+  const PRIMARY = { lib: ['lean', 'cpp'], app: ['app', 'react', 'vue', 'html', 'flutter', 'ios', 'android'], hw: ['arduino', 'platformio', 'verilog', 'veryl'], ai: ['hf'] };
   // 不在 rupm 索引、但有熱門清單（/api/top）的來源
   const TOP_EXTRA = ['hf', 'arduino', 'platformio'];
   // AI 模型的任務（Hugging Face 的 pipeline_tag；跟 site/src/hf.js 的 TASKS 一致）
@@ -38,7 +38,7 @@ rupm install                               # 別人 clone 專案後，照 rupm.l
   const POPULAR = { lib: ['rust', 'npm', 'pip'] };
   const HERO = {
     lib: ['rupm 多語言套件搜尋', 'rupm 替 Lean（lake）與 C/C++（conan / CMake）整理 GitHub 上最重要的前 100 個套件；Rust、npm、pip、Go、Ruby 等直接轉接官方 registry。'],
-    app: ['應用', '可以直接跑、部署或改寫的完整專案：Cloudflare Workers / rucloud 應用（rupm install 直接部署）、React 與 Vue 網頁應用、純前端（HTML + CSS + JavaScript）應用、iOS 與 Android 應用（rupm install 下載並告訴你怎麼跑起來）。'],
+    app: ['應用', '可以直接跑、部署或改寫的完整專案：Cloudflare Workers / rucloud 應用（rupm install 直接部署）、React 與 Vue 網頁應用、純前端（HTML + CSS + JavaScript）應用、iOS、Android、Flutter 與 React Native 行動應用、Electron 與 Tauri 桌面應用（rupm install 下載並告訴你怎麼跑起來）。'],
     hw: ['硬體專案', '嵌入式、晶片設計與 FPGA：Arduino 與 PlatformIO 的函式庫（rupm install 呼叫 arduino-cli、pio），以及 Verilog / SystemVerilog、Veryl 的 IP 與套件。'],
     ai: ['AI 模型', '搜尋 Hugging Face 上的模型：依任務過濾，模型頁顯示參數量、大小、授權與是否需要申請；rupm install 用 hf download 下載，並在 rupm.lock 記下版本，讓整個團隊用同一個模型。'],
   };
@@ -49,7 +49,7 @@ rupm install                               # 別人 clone 專案後，照 rupm.l
   const primary = () => PRIMARY[currentArea] || [];
   const CATEGORIES = [
     ['proof', '證明與數學'], ['systems', '系統程式'], ['web', '網頁與伺服器'], ['general', '應用程式'],
-    ['functional', '函數式'], ['science', '科學計算'], ['hardware', '硬體描述'], ['mobile', '行動應用'], ['ml', '機器學習'], ['embedded', '嵌入式'],
+    ['functional', '函數式'], ['science', '科學計算'], ['hardware', '硬體描述'], ['mobile', '行動應用'], ['desktop', '桌面應用'], ['ml', '機器學習'], ['embedded', '嵌入式'],
   ];
   const moreLangs = document.getElementById('more-langs');
   const INSTALL_CODE = `cargo install rupm
@@ -275,7 +275,7 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
       : '';
     app.innerHTML = `<section class="hero"><h1>${esc(title)}</h1><p>${esc(intro)}</p></section>${publish}${area === 'ai' ? '' : `
       <section class="section"><h2 class="section-title">收錄你的專案</h2><div class="install-panel">
-        <p>你的專案（Lean、C/C++、Cloudflare、React、Vue、HTML、iOS、Android、Verilog……）已經放在 GitHub 上？在 repo（或它的子資料夾）裡執行下面的指令就能收錄進 rupm。rupm 用你的 GitHub 身分確認你對那個 repo 有 push 權限；名稱重複時可以換名稱，或用 GitHub 位址當名稱（<code>--github</code>）。</p>
+        <p>你的專案（Lean、C/C++、Cloudflare、React、Vue、Flutter、iOS、Android、Electron、Tauri、Verilog……）已經放在 GitHub 上？在 repo（或它的子資料夾）裡執行下面的指令就能收錄進 rupm。rupm 用你的 GitHub 身分確認你對那個 repo 有 push 權限；名稱重複時可以換名稱，或用 GitHub 位址當名稱（<code>--github</code>）。</p>
         <div class="code-block"><div class="code-heading"><span>Terminal</span>${copyButton(PUBLISH_CODE)}</div><pre>${esc(PUBLISH_CODE)}</pre></div>
         <p>或是安裝 <a href="https://github.com/apps/rupm-index" target="_blank" rel="noopener">rupm 的 GitHub App</a>：安裝到 repo 就自動收錄，之後 push、release、tag 時索引即時更新。</p>
       </div></section>

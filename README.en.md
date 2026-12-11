@@ -160,7 +160,7 @@ rupm install "pio:adafruit/DHT sensor library@^1.4.7"   # pio pkg install --libr
 
 Arduino has no search API (only one large `library_index.json`), so Arduino libraries are searched through the `framework:arduino` libraries in the PlatformIO Registry; the names are the same as in the Arduino Library Manager.
 
-### iOS, Android, React, Vue and Pure Front-end Apps (2.1)
+### iOS, Android, React, Vue, Pure Front-end, Flutter, React Native, Electron and Tauri Apps (2.1, 2.4)
 
 ```bash
 rupm search tools --area app                     # Search all apps (Cloudflare, React, Vue, HTML, iOS, Android)
@@ -169,6 +169,10 @@ rupm install ios:bark                            # Download to ./bark and tell y
 rupm install android:nowinandroid                # Download to ./nowinandroid; build with ./gradlew assembleDebug or open it in Android Studio
 rupm install vue:vue-element-admin               # Download, run npm install, print npm run dev
 rupm install html:2048                           # Pure front-end: open index.html in a browser (or python3 -m http.server)
+rupm install flutter:fluffychat                  # Flutter: flutter pub get, then flutter run
+rupm install reactnative:lx-music-mobile         # React Native: npm install, then npx expo start or npx react-native run-android
+rupm install electron:picgo                      # Electron desktop app: npm install, then npm start
+rupm install tauri:clash-verge-rev               # Tauri desktop app: npm install, then npm run tauri dev (needs Rust)
 rupm list                                        # Downloaded apps, versions and folders
 rupm remove ios:bark                             # Remove from rupm.lock only; the folder is kept (it may contain your changes)
 ```
@@ -182,6 +186,10 @@ What counts as an app (the same checks are used by `rupm publish` and the hourly
 | React | `package.json` | Depends on `react-dom` and a build tool (Vite, Next.js, react-scripts…); packages with `main`, `exports` or `peerDependencies` are libraries and do not count |
 | Vue | `package.json` | Depends on `vue` and a build tool (Vite, Vue CLI, Nuxt, Quasar); libraries do not count |
 | Pure front-end (`html`) | `index.html` | Contains a `<script>`; projects with a `package.json` (they need a build) or a wrangler config do not count |
+| Flutter | `lib/main.dart` | Calls `runApp` (packages only have `example/lib/main.dart`, so they do not count) |
+| React Native | `app.json`, `app.config.ts` or `app.config.js` | Contains `expo` or `displayName` |
+| Electron | `package.json` | Depends on `electron` and has `main` or a packager (electron-builder, Electron Forge, electron-vite); packages with `types` or `peerDependencies` are libraries |
+| Tauri | `src-tauri/tauri.conf.json` (or `.json5`, `Tauri.toml`) | Counts as soon as it exists; such projects no longer count as React or Vue |
 
 ### AI Models: Hugging Face (2.2)
 

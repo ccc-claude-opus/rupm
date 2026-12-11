@@ -740,7 +740,7 @@ mod tests {
             assert!(ids.contains(&id), "{id}");
         }
         assert_eq!(get("dotnet").unwrap().id, "csharp");
-        assert_eq!(get("flutter").unwrap().id, "dart");
+        assert_eq!(get("pub").unwrap().id, "dart");
         for l in all() {
             assert!(l.category.is_some(), "{} 沒有 category", l.id);
             assert!(["lib", "app", "hw", "ai"].contains(&l.area()), "{} 的 area 不對", l.id);
@@ -753,12 +753,14 @@ mod tests {
         for id in ["arduino", "platformio"] {
             assert_eq!(get(id).unwrap().area(), "hw", "{id}");
         }
-        for id in ["ios", "android", "react", "vue", "html"] {
+        for id in ["ios", "android", "react", "vue", "html", "flutter", "reactnative", "electron", "tauri"] {
             let l = get(id).unwrap();
             assert_eq!((l.area(), l.install.style.as_str(), l.manifest.as_str()), ("app", "app", ""), "{id}");
-            assert!(!l.markers.is_empty() && !l.marker_match.is_empty(), "{id}");
+            assert!(!l.markers.is_empty() && (id == "tauri" || !l.marker_match.is_empty()), "{id}");
         }
         assert_eq!(get("xcode").unwrap().id, "ios");
+        assert_eq!(get("flutter").unwrap().id, "flutter", "flutter 不再是 Dart 的別名");
+        assert_eq!(get("rn").unwrap().id, "reactnative");
     }
 
     #[test]

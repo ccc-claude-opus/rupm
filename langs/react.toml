@@ -11,6 +11,7 @@ tool = "npm"
 source = "rupm 索引（GitHub）"
 markers = ["package.json"]
 marker_match = ['"react-dom"\s*:', '"(vite|next|react-scripts|@remix-run/dev|@react-router/dev|parcel|webpack|@rsbuild/core|gatsby)"\s*:']
+exclude_markers = ["src-tauri/tauri.conf.json", "src-tauri/tauri.conf.json5", "src-tauri/Tauri.toml"]   # Tauri 應用另外收
 marker_reject = ['"(main|module|exports|peerDependencies)"\s*:']   # 有這些欄位的是函式庫
 
 [name]
