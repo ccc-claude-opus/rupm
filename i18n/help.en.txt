@@ -1,0 +1,90 @@
+rupm — a manager for libraries, apps, hardware projects and AI models (Lean, C/C++, Zig; Cloudflare, React, iOS and other apps; Verilog, Veryl; Hugging Face models; Rust, npm, pip, Go, Ruby and more through their own tools)
+
+Usage:
+  rupm search <keyword> [-e language] [-n count] [--in name|desc] [--area app|hw|ai|all] [--task task]
+                                            Search (default: every library language, 10 results each; --in name searches names only, desc descriptions only;
+                                            --area app apps, hw hardware projects, ai AI models, all every area;
+                                            --task shows AI models for one task only, e.g. text-generation, text-to-image;
+                                            -e rust / npm / pip also lists packages on GitHub that were never published; --published or --unpublished filters them)
+  rupm info <package>                       Package details and how to install it
+  rupm install <package>[@version]... [--no-sync]
+                                            Install (writes the project manifest and rupm.lock, then runs lake / conan / cargo / npm / pip)
+  rupm install                              Install from rupm.lock (use this after cloning a project; same versions as the lock)
+  rupm remove <package>... [--no-sync]      Remove
+  rupm list                                 List the project's dependencies and installed apps
+  rupm outdated                             List dependencies with newer versions
+  rupm serve [hf:model] [--port 8080] [--quant Q4_K_M] [-- llama-server arguments]
+                                            Serve an OpenAI-compatible API locally with llama.cpp (http://127.0.0.1:8080/v1)
+  rupm run [hf:model] [prompt] [-- llama-cli arguments]   Chat with a model in the terminal; with a prompt it answers once
+  rupm update [package...]                  Upgrade (everything or the given packages) and update rupm.lock
+  rupm tree                                 Dependency tree (rupm.lock and lake's indirect dependencies)
+  rupm doctor                               Check that the needed tools (lake, cmake, conan, npm, rucloud…) are installed
+  rupm new lean <name> [--toolchain v4.x.0] Create a project with the latest stable Lean
+  rupm new lean-c <name>                    Template: Lean calling C (FFI), with C libraries installed by rupm (see rupm.toml)
+  rupm new <language> <name>                New project for a descriptor language (veryl new, zig init, go mod init…)
+  rupm sync                                 Install every language's dependencies from rupm.toml (using rupm.lock versions if present)
+  rupm langs                                List supported languages (Veryl, Zig, Verilog, Go, Julia… added by descriptors)
+  rupm audit                                Check dependencies for known vulnerabilities with OSV.dev (Cargo.lock, package-lock.json,
+                                            requirements.txt, rupm.lock); exits non-zero when any are found
+
+Lean version compatibility: when the project has a lean-toolchain, only versions with the same toolchain are installed (otherwise
+      the latest version older than the project, with a warning; if all are newer, rupm says which toolchain to switch to);
+      it also warns when shared dependencies such as mathlib or batteries disagree on versions.
+Versions: Lean and C/C++ install the latest stable tag by default (the default branch if there are no tags), written to the manifest
+      with the commit recorded in rupm.lock; C/C++ FetchContent uses the commit directly (GIT_TAG <SHA>), so upstream changes don't matter.
+      lean:batteries@v4.15.0, cpp:fmt@11.0.2, app:friendbook@main, rust:serde@1.0, pip:requests@2.32.3
+
+Publish your own project (the project stays on GitHub; rupm only records where it is):
+  rupm login [--token <GitHub token>]       Log in (uses gh auth token by default; without gh, paste a personal access token)
+  rupm logout / rupm whoami
+  rupm publish [lean|cpp|app] [--name name | --github] [--path subfolder] [--branch branch] [--repo owner/repo]
+                                            Run inside the repo (or a subfolder): publishes the current project;
+                                            if the name is taken, use --name, or --github to use owner/repo[/path] as the name
+  rupm unpublish <language:name>            Remove a package you published
+
+Cloudflare apps (Cloudflare Workers / rucloud) and more:
+  rupm search blog --area app               Search apps (-e app searches Cloudflare apps only)
+  rupm install veryl:<package>              Add to [dependencies] in Veryl.toml, then veryl update
+  rupm install zig:<package>                zig fetch --save (written to build.zig.zon)
+  rupm install verilog:<IP>                 Download to ip/<name>; HDL files are listed in ip/rupm.f (use -f ip/rupm.f to simulate or synthesize)
+  rupm install arduino:ArduinoJson          arduino-cli lib install; pio:owner/name uses pio pkg install (platformio.ini)
+  rupm install go:github.com/gin-gonic/gin  go get; julia:<package> uses Pkg.add
+  rupm install app:friendbook               Download the app folder, npm install / build, then rucloud deploy
+  rupm install https://github.com/ccc-claude-opus/rucloud/tree/main/apps/friendbook
+  rupm remove app:friendbook                rucloud delete (--purge also deletes the data)
+  rupm update app:friendbook                Download the new version and redeploy (D1, KV and R2 data are kept)
+  rupm search markdown -e npm --unpublished Packages on GitHub never published to npm; rupm install npm:owner/repo installs straight from GitHub
+  rupm search qwen --area ai                Search Hugging Face models (--task text-generation shows text generation only)
+  rupm install hf:Qwen/Qwen3-0.6B           hf download into the Hugging Face cache; rupm.lock records the commit
+                                            (--to models/qwen puts it in a project folder; @branch or commit picks a version)
+  rupm update hf:Qwen/Qwen3-0.6B            Download again when the branch has a new commit
+  rupm install hf:Qwen/Qwen3-0.6B-GGUF      GGUF models download one quantization only (default Q4_K_M; --quant Q8_0 picks one)
+  rupm serve hf:Qwen/Qwen3-0.6B-GGUF        llama-server (needs llama.cpp: brew install llama.cpp); models without GGUF fall back to <name>-GGUF
+  rupm run hf:Qwen/Qwen3-0.6B-GGUF hello    llama-cli
+  rupm install dataset:rajpurkar/squad      Hugging Face dataset (hf download --repo-type dataset)
+  rupm install https://huggingface.co/Qwen/Qwen3-0.6B-GGUF   Hugging Face URLs work too
+    Resources are prepared on install: schema.sql becomes D1 migrations; secrets listed in .dev.vars.example are asked for one by one
+    (or set the environment variable RUPM_SECRET_<name>)
+    --to <folder>      Where to download (default ./<name>)
+    --app <name>       App name for deployment (default: the package name)
+    --admin <url>      rucloud admin port (default http://127.0.0.1:8799; or the environment variable RUCLOUD_ADMIN,
+                       with the token in RUCLOUD_ADMIN_TOKEN)
+    --wrangler         Deploy to Cloudflare with npx wrangler deploy instead
+    --no-sync          Only download; no build or deploy
+
+How to write <package>:
+  lean:mathlib  cpp:fmt  rust:serde  npm:react  pip:requests   with a language
+  mathlib                                                      language taken from the project in the current folder
+  github:owner/repo or https://github.com/owner/repo           a GitHub package not in the index (Lean / C/C++)
+  app:owner/repo/subfolder or https://github.com/o/r/tree/branch/subfolder   a Cloudflare app not in the index
+  hf:owner/model                                               a Hugging Face model
+
+Languages: lean (lakefile.toml / lakefile.lean), cpp (conanfile.txt or cmake/rupm-deps.cmake),
+      rust (cargo add), npm (npm install), pip (pip install; also written to requirements.txt if present),
+      app (Cloudflare Workers / rucloud apps), hf (Hugging Face models; needs hf: pip install -U huggingface_hub)
+
+--no-sync    Only change the manifest; don't run lake update / conan install
+Environment variable RUPM_REGISTRY: the rupm index site (default https://rupm.rucloud.cc)
+Environment variable RUPM_LANG: message language (zh-TW, zh-CN, en; if unset, LC_ALL and LANG decide; non-Chinese locales get English)
+After installing a Lean, C/C++ or app package, rupm tells the index site "this package was installed once" (only the language and name,
+used to count installs); set RUPM_NO_TELEMETRY=1 or DO_NOT_TRACK=1 to turn this off

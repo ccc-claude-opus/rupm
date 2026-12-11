@@ -1,0 +1,88 @@
+rupm — 软件包、应用、硬件项目与 AI 模型的管理器（Lean、C/C++、Zig；Cloudflare、React、iOS 等应用；Verilog、Veryl；Hugging Face 模型；Rust、npm、pip、Go、Ruby 等转接各自的工具）
+
+用法：
+  rupm search <关键字> [-e 语言] [-n 笔数] [--in name|desc] [--area app|hw|ai|all] [--task 任务]
+                                            搜索（默认搜软件包的全部语言，每种 10 笔；--in name 只搜名称、desc 只搜说明；
+                                            --area app 应用、hw 硬件项目、ai AI 模型、all 全部领域；
+                                            --task 只看某个任务的 AI 模型，例如 text-generation、text-to-image；
+                                            -e rust / npm / pip 时也列出 GitHub 上还没发布的，--published 只看已发布、--unpublished 只看未发布）
+  rupm info <软件包>                          软件包的详细数据与安装方式
+  rupm install <软件包>[@版本]... [--no-sync] 安装（写进项目的 manifest 与 rupm.lock，再调用 lake / conan / cargo / npm / pip）
+  rupm install                              照 rupm.lock 安装（clone 项目后用这个，版本跟 lock 一样）
+  rupm remove <软件包>... [--no-sync]         移除
+  rupm list                                 列出目前项目的依赖与已安装的应用
+  rupm outdated                             列出有新版的依赖
+  rupm serve [hf:模型] [--port 8080] [--quant Q4_K_M] [-- llama-server 的参数]
+                                            用 llama.cpp 在本机提供 OpenAI 兼容的 API（http://127.0.0.1:8080/v1）
+  rupm run [hf:模型] [提示词] [-- llama-cli 的参数]   在终端机和模型对话；有提示词就只回答一次
+  rupm update [软件包...]                     升级（全部或指定的软件包），并更新 rupm.lock
+  rupm tree                                 依赖树（rupm.lock 与 lake 的间接依赖）
+  rupm doctor                               检查需要的工具（lake、cmake、conan、npm、rucloud…）有没有装
+  rupm new lean <名称> [--toolchain v4.x.0]  用最新的 Lean 正式版创建项目
+  rupm new lean-c <名称>                    范本：Lean 调用 C（FFI），C 函数库用 rupm 装（见 rupm.toml）
+  rupm new <语言> <名称>                    描述档语言的新项目（veryl new、zig init、go mod init…）
+  rupm sync                                 依 rupm.toml 安装各语言的依赖（有 rupm.lock 就照 lock 的版本）
+  rupm langs                                列出支持的语言（描述档加的 Veryl、Zig、Verilog、Go、Julia…）
+  rupm audit                                用 OSV.dev 检查依赖的已知漏洞（Cargo.lock、package-lock.json、
+                                            requirements.txt、rupm.lock）；有漏洞时结束码不是 0
+
+Lean 版本兼容：项目有 lean-toolchain 时，只装 toolchain 相同的版本（没有就用比项目旧的最新版并提醒，
+      全都比项目新就说明要换哪个 toolchain）；也会提醒 mathlib、batteries 等共同依赖的版本不一致。
+版本：Lean、C/C++ 默认装最新的稳定版 tag（没有 tag 就用默认分支），写进 manifest 的同时把 commit 记在 rupm.lock；
+      C/C++ 的 FetchContent 直接用 commit（GIT_TAG <SHA>），之后上游改了也不影响。
+      lean:batteries@v4.15.0、cpp:fmt@11.0.2、app:friendbook@main、rust:serde@1.0、pip:requests@2.32.3
+
+收录自己的项目（项目留在 GitHub，rupm 只登记位置）：
+  rupm login [--token <GitHub token>]       登录（默认用 gh auth token，没有 gh 就贴 personal access token）
+  rupm logout / rupm whoami
+  rupm publish [lean|cpp|app] [--name 名称 | --github] [--path 子文件夹] [--branch 分支] [--repo owner/repo]
+                                            在 repo（或它的子文件夹）里运行：收录目前的项目；
+                                            名称重复时换 --name，或 --github 用 owner/repo[/路径] 当名称
+  rupm unpublish <语言:名称>                 移除自己收录的软件包
+
+Cloudflare 应用（Cloudflare Workers / rucloud）：
+  rupm search blog --area app               搜索应用（-e app 只搜 Cloudflare 应用）
+  rupm install veryl:<软件包>                 加到 Veryl.toml 的 [dependencies]，再 veryl update
+  rupm install zig:<软件包>                   zig fetch --save（写进 build.zig.zon）
+  rupm install verilog:<IP>                 下载到 ip/<名称>，HDL 文件列进 ip/rupm.f（仿真、合成用 -f ip/rupm.f）
+  rupm install arduino:ArduinoJson         arduino-cli lib install；pio:owner/名称 用 pio pkg install（platformio.ini）
+  rupm install go:github.com/gin-gonic/gin  go get；julia:<软件包> 用 Pkg.add
+  rupm install app:friendbook               下载应用文件夹，npm install / build，再 rucloud deploy
+  rupm install https://github.com/ccc-claude-opus/rucloud/tree/main/apps/friendbook
+  rupm remove app:friendbook                rucloud delete（--purge 连数据一起删）
+  rupm update app:friendbook                下载新版、重新部署（D1、KV、R2 的数据保留）
+  rupm search markdown -e npm --unpublished  GitHub 上还没发布到 npm 的软件包；rupm install npm:owner/repo 直接从 GitHub 安装
+  rupm search qwen --area ai                搜索 Hugging Face 的模型（--task text-generation 只看文本生成）
+  rupm install hf:Qwen/Qwen3-0.6B           hf download 到 Hugging Face 缓存，rupm.lock 记下 commit
+                                            （--to models/qwen 改放进项目的文件夹；@分支或 commit 指定版本）
+  rupm update hf:Qwen/Qwen3-0.6B            分支有新的 commit 就重新下载
+  rupm install hf:Qwen/Qwen3-0.6B-GGUF      GGUF 模型只下载一个量化版本（默认 Q4_K_M，--quant Q8_0 指定）
+  rupm serve hf:Qwen/Qwen3-0.6B-GGUF        llama-server（需要 llama.cpp：brew install llama.cpp）；没有 GGUF 的模型自动找 <名称>-GGUF
+  rupm run hf:Qwen/Qwen3-0.6B-GGUF 你好     llama-cli
+  rupm install dataset:rajpurkar/squad      Hugging Face 数据集（hf download --repo-type dataset）
+  rupm install https://huggingface.co/Qwen/Qwen3-0.6B-GGUF   也可以直接贴 Hugging Face 的网址
+    安装时自动准备资源：schema.sql 转成 D1 migrations；.dev.vars.example 列出的 secrets 逐一询问
+    （或用环境变量 RUPM_SECRET_<名称>）
+    --to <文件夹>      下载到哪里（默认 ./<名称>）
+    --app <名称>       部署用的应用名称（默认用软件包名称）
+    --admin <网址>     rucloud 管理端口（默认 http://127.0.0.1:8799；也可用环境变量 RUCLOUD_ADMIN，
+                       token 用 RUCLOUD_ADMIN_TOKEN）
+    --wrangler         改用 npx wrangler deploy 部署到 Cloudflare
+    --no-sync          只下载，不建置也不部署
+
+<软件包> 的写法：
+  lean:mathlib  cpp:fmt  rust:serde  npm:react  pip:requests   指定语言
+  mathlib                                                      依目前目录的项目判断语言
+  github:owner/repo 或 https://github.com/owner/repo            不在索引里的 GitHub 软件包（Lean / C/C++）
+  app:owner/repo/子文件夹 或 https://github.com/o/r/tree/分支/子文件夹   不在索引里的 Cloudflare 应用
+  hf:owner/模型                                                Hugging Face 的模型
+
+语言：lean（lakefile.toml / lakefile.lean）、cpp（conanfile.txt 或 cmake/rupm-deps.cmake）、
+      rust（cargo add）、npm（npm install）、pip（pip install，有 requirements.txt 会一并写入）、
+      app（Cloudflare Workers / rucloud 应用）、hf（Hugging Face 模型，需要 hf：pip install -U huggingface_hub）
+
+--no-sync    只改 manifest，不运行 lake update / conan install
+环境变量 RUPM_REGISTRY：rupm 索引网站（默认 https://rupm.rucloud.cc）
+环境变量 RUPM_LANG：消息的语言（zh-TW、zh-CN、en；没设就看 LC_ALL、LANG，中文以外的用英文）
+安装 Lean / C/C++ / 应用成功后，rupm 会告诉索引网站「哪个软件包被安装了一次」（只有语言与名称，用来算安装次数）；
+设 RUPM_NO_TELEMETRY=1 或 DO_NOT_TRACK=1 就不送

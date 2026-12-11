@@ -104,7 +104,7 @@ pub fn audit() -> Result<(), String> {
     if files.is_empty() {
         return Err("目前目錄沒有可以檢查的檔案（Cargo.lock、package-lock.json、requirements.txt、rupm.lock）".into());
     }
-    println!("檢查 {} 個依賴（{}）…", deps.len(), files.join("、"));
+    say!("檢查 {} 個依賴（{}）…", deps.len(), files.join("、"));
     let mut found: Vec<(String, Vec<String>)> = vec![];
     for chunk in deps.chunks(500) {
         let body = json!({ "queries": chunk.iter().map(|d| d.query.clone()).collect::<Vec<_>>() });
@@ -120,13 +120,13 @@ pub fn audit() -> Result<(), String> {
         }
     }
     if found.is_empty() {
-        println!("沒有已知的漏洞（資料來源：OSV.dev）");
+        say!("沒有已知的漏洞（資料來源：OSV.dev）");
         return Ok(());
     }
     let total: usize = found.iter().map(|(_, v)| v.len()).sum();
     let mut details = 0;
     for (label, ids) in &found {
-        println!("\n\x1b[1m{label}\x1b[0m");
+        say!("\n\x1b[1m{label}\x1b[0m");
         for id in ids {
             // 前 30 個漏洞讀摘要與修正版本
             let info = if details < 30 {
@@ -147,7 +147,7 @@ pub fn audit() -> Result<(), String> {
                 .filter(|f| f.len() < 40)
                 .collect();
             let fixed = if fixed.is_empty() { String::new() } else { format!("（修正於 {}）", fixed.join("、")) };
-            println!("  {id}  {summary}{fixed}\n    https://osv.dev/vulnerability/{id}");
+            say!("  {id}  {summary}{fixed}\n    https://osv.dev/vulnerability/{id}");
         }
     }
     Err(format!("{} 個依賴有 {total} 個已知漏洞", found.len()))

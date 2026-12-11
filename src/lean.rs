@@ -144,7 +144,7 @@ pub fn warn_shared(url: &str, rev: &str, subdir: Option<&str>) {
     let path = subdir.filter(|s| !s.is_empty()).map(|s| format!("{s}/lake-manifest.json")).unwrap_or_else(|| "lake-manifest.json".into());
     let Some(dep) = file_at(url, rev, &path) else { return };
     for (n, have, want) in shared_conflicts(&dep, &project) {
-        eprintln!(
+        esay!(
             "注意：{n} 版本不一致：專案用 {}，這個套件是用 {} 開發的；lake 會用專案的版本，編不過時請把兩邊對齊",
             &have[..12.min(have.len())],
             &want[..12.min(want.len())]

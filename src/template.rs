@@ -54,6 +54,6 @@ pub fn create(t: &Template, name: &str, toolchain: Option<String>) -> Result<(),
         }
         std::fs::write(&p, text).map_err(|e| format!("寫入 {} 失敗：{e}", p.display()))?;
     }
-    println!("已用範本 {} 建立 {name}：{}\n  cd {name}\n  {}", t.id, t.about, t.next.replace("{{name}}", name));
+    say!("已用範本 {} 建立 {name}：{}\n  cd {name}\n  {}", t.id, t.about, t.next.replace("{{name}}", name));
     Ok(())
 }

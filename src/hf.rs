@@ -178,11 +178,11 @@ fn download(kind: Kind, id: &str, commit: &str, gguf: Option<&Gguf>, dir: Option
         args.extend(["--local-dir".into(), d.into()]);
     }
     if !sync {
-        println!("--no-sync：請自己執行 hf {}", args.join(" "));
+        say!("--no-sync：請自己執行 hf {}", args.join(" "));
         return Ok(None);
     }
     // hf 把進度印在 stderr、最後在 stdout 印出下載到的路徑
-    println!("\x1b[2m→ hf {}\x1b[0m", args.join(" "));
+    say!("\x1b[2m→ hf {}\x1b[0m", args.join(" "));
     let out = Command::new("hf").args(&args).stderr(Stdio::inherit()).output().map_err(|e| {
         if e.kind() == std::io::ErrorKind::NotFound {
             "找不到 hf（Hugging Face 的 CLI），請先安裝：pip install -U huggingface_hub（或加 --no-sync 只記到 rupm.lock）".to_string()
@@ -216,7 +216,7 @@ pub fn install(kind: Kind, id: &str, version: Option<&str>, to: Option<&str>, sy
     let rev = version.unwrap_or("main");
     let (sha, m) = resolve(kind, id, rev)?;
     if gated(&m) {
-        println!("注意：{id} 要先在 {} 申請使用權限，並用 hf auth login 登入", kind.web(id));
+        say!("注意：{id} 要先在 {} 申請使用權限，並用 hf auth login 登入", kind.web(id));
     }
     let files = if kind == Kind::Model { gguf_files(m["siblings"].as_array().map(|a| a.as_slice()).unwrap_or(&[])) } else { vec![] };
     let gguf = if files.is_empty() {
@@ -227,7 +227,7 @@ pub fn install(kind: Kind, id: &str, version: Option<&str>, to: Option<&str>, sy
     } else {
         let g = pick_gguf(&files, quant)?;
         if files.len() > 1 {
-            println!("GGUF：下載 {}（{}，{}）；其他版本用 --quant 指定：{}", g.file, g.quant, gb(g.size), files.iter().map(|f| f.quant.as_str()).collect::<Vec<_>>().join("、"));
+            say!("GGUF：下載 {}（{}，{}）；其他版本用 --quant 指定：{}", g.file, g.quant, gb(g.size), files.iter().map(|f| f.quant.as_str()).collect::<Vec<_>>().join("、"));
         }
         Some(g)
     };
@@ -246,19 +246,19 @@ pub fn install(kind: Kind, id: &str, version: Option<&str>, to: Option<&str>, sy
     let short = &sha[..12.min(sha.len())];
     let spec = format!("{}:{id}", kind.eco());
     if sync {
-        println!("已下載 {spec} @ {rev}（{short}）到 {at}，記到 rupm.lock");
+        say!("已下載 {spec} @ {rev}（{short}）到 {at}，記到 rupm.lock");
         if let Some(p) = &path {
-            println!("  路徑：{}", p.display());
+            say!("  路徑：{}", p.display());
         }
     } else {
-        println!("已把 {spec} @ {rev}（{short}）記到 rupm.lock（還沒下載）");
+        say!("已把 {spec} @ {rev}（{short}）記到 rupm.lock（還沒下載）");
     }
     if gguf.is_some() {
-        println!("  本機執行：rupm serve {spec}（OpenAI 相容的 API）或 rupm run {spec}（直接對話），需要 llama.cpp");
+        say!("  本機執行：rupm serve {spec}（OpenAI 相容的 API）或 rupm run {spec}（直接對話），需要 llama.cpp");
     } else if kind == Kind::Dataset {
-        println!("  Python：from datasets import load_dataset; load_dataset(\"{id}\", revision=\"{sha}\")");
+        say!("  Python：from datasets import load_dataset; load_dataset(\"{id}\", revision=\"{sha}\")");
     } else if to.is_none() {
-        println!("  Python：from huggingface_hub import snapshot_download; snapshot_download(\"{id}\", revision=\"{sha}\")");
+        say!("  Python：from huggingface_hub import snapshot_download; snapshot_download(\"{id}\", revision=\"{sha}\")");
     }
     Ok(())
 }
@@ -302,8 +302,8 @@ pub fn remove(kind: Kind, id: &str) -> Result<(), String> {
     lock::forget(kind.eco(), id)?;
     let spec = format!("{}:{id}", kind.eco());
     match dir {
-        Some(d) => println!("已從 rupm.lock 移除 {spec}；檔案還在 {d}，不要的話自己刪掉"),
-        None => println!("已從 rupm.lock 移除 {spec}；檔案還在 Hugging Face 快取，要清掉用 hf cache delete"),
+        Some(d) => say!("已從 rupm.lock 移除 {spec}；檔案還在 {d}，不要的話自己刪掉"),
+        None => say!("已從 rupm.lock 移除 {spec}；檔案還在 Hugging Face 快取，要清掉用 hf cache delete"),
     }
     Ok(())
 }
@@ -318,7 +318,7 @@ pub fn newer(p: &Locked) -> Option<crate::git::Resolved> {
         Ok((sha, _)) if Some(sha.as_str()) != p.commit.as_deref() => Some(crate::git::Resolved { label: rev.to_string(), commit: sha }),
         Ok(_) => None,
         Err(e) => {
-            eprintln!("{}:{}：{e}", p.eco, p.name);
+            esay!("{}:{}：{e}", p.eco, p.name);
             None
         }
     }
@@ -353,7 +353,7 @@ fn local_model(id: Option<&str>, quant: Option<&str>) -> Result<(String, PathBuf
         let alt = format!("{id}-GGUF");
         match resolve(Kind::Model, &alt, "main") {
             Ok((s, mm)) if !gguf_files(mm["siblings"].as_array().map(|a| a.as_slice()).unwrap_or(&[])).is_empty() => {
-                println!("{id} 沒有 GGUF 檔，改用 {alt}");
+                say!("{id} 沒有 GGUF 檔，改用 {alt}");
                 files = gguf_files(mm["siblings"].as_array().map(|a| a.as_slice()).unwrap_or(&[]));
                 (id, sha) = (alt, s);
             }
@@ -370,7 +370,7 @@ fn local_model(id: Option<&str>, quant: Option<&str>) -> Result<(String, PathBuf
         }
     }
     let g = pick_gguf(&files, quant)?;
-    println!("用 {id} 的 {}（{}，{}）；沒有記到 rupm.lock，要固定版本：rupm install hf:{id}", g.file, g.quant, gb(g.size));
+    say!("用 {id} 的 {}（{}，{}）；沒有記到 rupm.lock，要固定版本：rupm install hf:{id}", g.file, g.quant, gb(g.size));
     let path = download(Kind::Model, &id, &sha, Some(&g), None, true)?.ok_or("下載失敗")?;
     Ok((id, path))
 }
@@ -388,7 +388,7 @@ fn with_ctx(args: &mut Vec<String>, extra: &[String]) {
 }
 
 fn llama(prog: &str, args: &[String]) -> Result<(), String> {
-    println!("\x1b[2m→ {prog} {}\x1b[0m", args.join(" "));
+    say!("\x1b[2m→ {prog} {}\x1b[0m", args.join(" "));
     let status = Command::new(prog).args(args).status().map_err(|e| {
         if e.kind() == std::io::ErrorKind::NotFound {
             format!("找不到 {prog}，請先安裝 llama.cpp：brew install llama.cpp（macOS、Linux），或從 https://github.com/ggml-org/llama.cpp/releases 下載")
@@ -403,7 +403,7 @@ fn llama(prog: &str, args: &[String]) -> Result<(), String> {
 pub fn serve(id: Option<&str>, quant: Option<&str>, host: &str, port: &str, extra: &[String]) -> Result<(), String> {
     let (id, path) = local_model(id, quant)?;
     let base = format!("http://{host}:{port}/v1");
-    println!("\n模型 {id}\nOpenAI 相容的 API：{base}（模型名稱 {id}）\n試試看：curl {base}/chat/completions -H 'Content-Type: application/json' -d '{{\"model\":\"{id}\",\"messages\":[{{\"role\":\"user\",\"content\":\"你好\"}}]}}'\n網頁介面：http://{host}:{port}/    Ctrl-C 停止\n");
+    say!("\n模型 {id}\nOpenAI 相容的 API：{base}（模型名稱 {id}）\n試試看：curl {base}/chat/completions -H 'Content-Type: application/json' -d '{{\"model\":\"{id}\",\"messages\":[{{\"role\":\"user\",\"content\":\"你好\"}}]}}'\n網頁介面：http://{host}:{port}/    Ctrl-C 停止\n");
     let mut args: Vec<String> = vec!["-m".into(), path.to_string_lossy().into(), "--host".into(), host.into(), "--port".into(), port.into(), "--alias".into(), id];
     with_ctx(&mut args, extra);
     llama("llama-server", &args)

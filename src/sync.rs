@@ -46,7 +46,7 @@ pub fn parse(text: &str) -> Result<Vec<Entry>, String> {
                     for k in t.keys() {
                         // 1.x 相容：較新的 rupm 可能加了欄位，舊版只警告、不中斷
                         if !["version", "github", "source"].contains(&k.as_str()) {
-                            eprintln!("警告：{FILE} 的 [{eco}] {name} 有這版 rupm 不認得的欄位 {k}，略過（可用 version、github、source；或更新 rupm）");
+                            esay!("警告：{FILE} 的 [{eco}] {name} 有這版 rupm 不認得的欄位 {k}，略過（可用 version、github、source；或更新 rupm）");
                         }
                     }
                     (get("version"), get("github"), get("source"))
@@ -104,7 +104,7 @@ pub fn sync(opts: &app::AppOpts) -> Result<(), String> {
     let text = read(FILE).ok_or_else(|| format!("目前目錄沒有 {FILE}（用 rupm new 的範本建立，或自己寫一份：見 rupm --help）"))?;
     let entries = parse(&text)?;
     if Lock::load()?.is_some() {
-        println!("照 rupm.lock 補齊…");
+        say!("照 rupm.lock 補齊…");
         crate::project::restore(opts)?;
     }
     let lock = Lock::load()?;
@@ -113,7 +113,7 @@ pub fn sync(opts: &app::AppOpts) -> Result<(), String> {
         if installed(e, lock.as_ref()) {
             continue;
         }
-        println!("\x1b[1m安裝 {}:{}{}\x1b[0m", e.eco, e.name, e.version.as_deref().map(|v| format!(" {v}")).unwrap_or_default());
+        say!("\x1b[1m安裝 {}:{}{}\x1b[0m", e.eco, e.name, e.version.as_deref().map(|v| format!(" {v}")).unwrap_or_default());
         crate::cmd_install(&spec_of(e)?, opts)?;
         added += 1;
     }
@@ -126,10 +126,10 @@ pub fn sync(opts: &app::AppOpts) -> Result<(), String> {
             .map(|p| format!("{}:{}", p.eco, p.name))
             .collect();
         if !extra.is_empty() {
-            println!("rupm.lock 裡有、{FILE} 沒有的依賴（要移除請用 rupm remove）：{}", extra.join("、"));
+            say!("rupm.lock 裡有、{FILE} 沒有的依賴（要移除請用 rupm remove）：{}", extra.join("、"));
         }
     }
-    println!("{FILE} 有 {} 個依賴：新裝 {added} 個，其餘已經裝好", entries.len());
+    say!("{FILE} 有 {} 個依賴：新裝 {added} 個，其餘已經裝好", entries.len());
     Ok(())
 }
 

@@ -407,6 +407,8 @@ cargo test                                         # CLI 測試（假的索引�
 
 網站有八種介面語言（頁首的選單切換）：繁中、简中、English、Français、Deutsch、Español、日本語、한국어。字典在 `site/public/i18n/`，改了 `app.js` 的文字後執行 `python3 scripts/i18n.py` 看哪些要補翻譯；加新語言只要加一個字典檔，並加進 `public/i18n.js` 的 `LANGS`。
 
+CLI 的訊息有繁中、简中、English（2.7）：`RUPM_LANG=en`，沒設就看 `LC_ALL`、`LANG`（`zh_TW` 繁中、`zh_CN` 简中，其他語言用英文；都沒設維持繁中）。字典在 `i18n/`：程式裡含中文的字串整句當樣板（`{…}` 格式參數原樣保留），印出前比對樣板再換成譯文，比對不到的（例如套件說明）原樣印出。改了訊息後執行 `python3 scripts/cli_i18n.py --missing en` 看哪些要補翻譯，簡中用 `python3 scripts/cli_i18n.py --zh-cn` 產生；說明文字（`rupm --help`）的英文版在 `i18n/help.en.txt`。
+
 ## 文件
 
 - [doc/guide.md](doc/guide.md)：使用指南（入門、各語言、維護者、FAQ）

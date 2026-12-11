@@ -17,13 +17,13 @@ pub fn resolve(url: &str, want: Option<&str>, prefer_tag: bool, strict: bool) ->
             Some(x) => Ok(Some(x)),
             None if strict => Err(format!("{url} 沒有版本 {}（可用 tag：{}）", want.unwrap_or(""), recent_tags(&r))),
             None => {
-                eprintln!("注意：{url} 找不到 {}，沿用索引的設定", want.unwrap_or("預設分支"));
+                esay!("注意：{url} 找不到 {}，沿用索引的設定", want.unwrap_or("預設分支"));
                 Ok(None)
             }
         },
         Err(e) if strict => Err(e),
         Err(e) => {
-            eprintln!("注意：無法查詢版本（{e}）；沿用索引的設定，rupm.lock 不記錄 commit");
+            esay!("注意：無法查詢版本（{e}）；沿用索引的設定，rupm.lock 不記錄 commit");
             Ok(None)
         }
     }
@@ -84,10 +84,10 @@ fn apply_cmake(name: &str, git: &str, tag: &str, label: &str, subdir: &str, repl
     if let Some(c) = read("CMakeLists.txt") {
         if let Some(c) = cmakelists_include(&c) {
             write("CMakeLists.txt", &c)?;
-            println!("已在 CMakeLists.txt 加上 include(cmake/rupm-deps.cmake)");
+            say!("已在 CMakeLists.txt 加上 include(cmake/rupm-deps.cmake)");
         }
     } else {
-        println!("在 CMakeLists.txt 的 project(...) 後面加上 include(cmake/rupm-deps.cmake)");
+        say!("在 CMakeLists.txt 的 project(...) 後面加上 include(cmake/rupm-deps.cmake)");
     }
     Ok(true)
 }
@@ -123,7 +123,7 @@ fn lean_version(url: &str, want: Option<&str>, index_rev: Option<&str>, subdir: 
         let r = resolve(url, Some(w), false, true)?.expect("strict");
         if let Some(tc) = crate::lean::toolchain_at(url, &r.commit, subdir) {
             if crate::lean::tc_cmp(&tc, &project) != Some(std::cmp::Ordering::Equal) {
-                eprintln!("注意：{w} 用的是 {}，你的專案是 {pt}；可能編不過", crate::lean::tc_short(&tc));
+                esay!("注意：{w} 用的是 {}，你的專案是 {pt}；可能編不過", crate::lean::tc_short(&tc));
             }
         }
         return Ok(Some(r));
@@ -131,18 +131,18 @@ fn lean_version(url: &str, want: Option<&str>, index_rev: Option<&str>, subdir: 
     let remote = match git::ls_remote(url) {
         Ok(r) => r,
         Err(e) => {
-            eprintln!("注意：無法查詢版本（{e}）；沿用索引的設定");
+            esay!("注意：無法查詢版本（{e}）；沿用索引的設定");
             return Ok(None);
         }
     };
     use crate::lean::Pick;
     match crate::lean::pick(url, &remote, subdir, &project) {
         Pick::Exact(c) => {
-            println!("跟專案的 {pt} 相容的最新版：{}", c.version.label);
+            say!("跟專案的 {pt} 相容的最新版：{}", c.version.label);
             Ok(Some(c.version))
         }
         Pick::Older(c) => {
-            eprintln!(
+            esay!(
                 "注意：沒有用 {pt} 的版本；改用 {}（{}，比專案舊，多半能用但不保證）",
                 c.version.label,
                 c.toolchain.as_deref().map(crate::lean::tc_short).unwrap_or("?")
@@ -205,9 +205,9 @@ pub fn install_lean(p: &Value, sync: bool, want: Option<&str>) -> Result<(), Str
     let file = lakefile().map(|(f, _)| f).unwrap_or("lakefile");
     let at = rec.rev.as_ref().map(|r| format!(" @ {r}")).unwrap_or_default();
     if apply_lean(&dep, false)? {
-        println!("已加到 {file}：{name}{at}");
+        say!("已加到 {file}：{name}{at}");
     } else {
-        println!("{file} 已經有 {name}");
+        say!("{file} 已經有 {name}");
         if Lock::load()?.is_some_and(|l| l.get("lean", &name).is_some()) {
             return Ok(());
         }
@@ -234,17 +234,17 @@ pub fn install_cpp(p: &Value, sync: bool, want: Option<&str>) -> Result<(), Stri
             None => index_ref.to_string(),
         };
         if Path::new("conanfile.py").exists() && !Path::new("conanfile.txt").exists() {
-            println!("這個專案用 conanfile.py，請在 requirements() 裡加上：\n    self.requires(\"{reference}\")");
+            say!("這個專案用 conanfile.py，請在 requirements() 裡加上：\n    self.requires(\"{reference}\")");
             return Ok(());
         }
         if apply_conan(&reference, false)? {
-            println!("已加到 conanfile.txt：{reference}");
+            say!("已加到 conanfile.txt：{reference}");
         } else {
-            println!("conanfile.txt 已經有 {name}");
+            say!("conanfile.txt 已經有 {name}");
         }
         lock::record(Locked { eco: "cpp".into(), name: name.clone(), source: "conan".into(), reference: Some(reference), ..Default::default() })?;
         if Path::new("CMakeLists.txt").exists() {
-            println!("在 CMakeLists.txt 用 find_package({name}) 與 target_link_libraries 連結（名稱見 conan 的輸出）");
+            say!("在 CMakeLists.txt 用 find_package({name}) 與 target_link_libraries 連結（名稱見 conan 的輸出）");
         }
         return if sync { tool("conan", &["install", ".", "--build=missing"]) } else { Ok(()) };
     }
@@ -257,15 +257,15 @@ pub fn install_cpp(p: &Value, sync: bool, want: Option<&str>) -> Result<(), Stri
         None => (index_tag.to_string(), index_tag.to_string()),
     };
     if apply_cmake(&name, git_url, &tag, &label, subdir, false)? {
-        println!("已加到 {DEPS_CMAKE}：{name}（{git_url} @ {label}{}）", r.as_ref().map(|r| format!("，{}", short(&r.commit))).unwrap_or_default());
+        say!("已加到 {DEPS_CMAKE}：{name}（{git_url} @ {label}{}）", r.as_ref().map(|r| format!("，{}", short(&r.commit))).unwrap_or_default());
     } else {
-        println!("{DEPS_CMAKE} 已經有 {name}");
+        say!("{DEPS_CMAKE} 已經有 {name}");
         if Lock::load()?.is_some_and(|l| l.get("cpp", &name).is_some()) {
             return Ok(());
         }
     }
     if i["cmake"] == Value::Bool(false) {
-        println!("注意：{name} 沒有 CMakeLists.txt，FetchContent 只會下載原始碼（變數 {}_SOURCE_DIR）", cmake_id(&name));
+        say!("注意：{name} 沒有 CMakeLists.txt，FetchContent 只會下載原始碼（變數 {}_SOURCE_DIR）", cmake_id(&name));
     }
     lock::record(Locked {
         eco: "cpp".into(),
@@ -297,7 +297,7 @@ fn lean_dep_of(p: &Locked) -> Result<LeanDep, String> {
 pub fn restore(opts: &crate::app::AppOpts) -> Result<(), String> {
     let lock = Lock::load()?.ok_or("目前目錄沒有 rupm.lock；要安裝套件請寫 rupm install <套件>")?;
     if lock.packages.is_empty() {
-        println!("rupm.lock 沒有任何套件");
+        say!("rupm.lock 沒有任何套件");
         return Ok(());
     }
     let (mut added, mut drift) = (0, 0);
@@ -308,18 +308,18 @@ pub fn restore(opts: &crate::app::AppOpts) -> Result<(), String> {
             ("lean", _) => {
                 let dep = lean_dep_of(p)?;
                 if apply_lean(&dep, false)? {
-                    println!("已加到 lakefile：{id}");
+                    say!("已加到 lakefile：{id}");
                     added += 1;
                 } else if let (Some(want), Some((f, t))) = (&p.rev, lakefile()) {
                     let have = if f == "lakefile.toml" { lakefile_toml_rev(&t, &p.name) } else { lakefile_lean_rev(&t, &p.name) };
                     if have.as_deref().is_some_and(|h| h != want) {
-                        println!("注意：{f} 的 {id} 是 {}，rupm.lock 是 {want}（要照 lock：rupm remove {id} && rupm install）", have.unwrap_or_default());
+                        say!("注意：{f} 的 {id} 是 {}，rupm.lock 是 {want}（要照 lock：rupm remove {id} && rupm install）", have.unwrap_or_default());
                         drift += 1;
                     }
                 }
                 if let (Some(c), Some(m)) = (&p.commit, lake_manifest_rev(&p.name)) {
                     if *c != m {
-                        println!("注意：lake-manifest.json 的 {id} 是 {}，rupm.lock 是 {}（lake update {} 後再 rupm install {id} 更新 lock）", short(&m), short(c), p.name);
+                        say!("注意：lake-manifest.json 的 {id} 是 {}，rupm.lock 是 {}（lake update {} 後再 rupm install {id} 更新 lock）", short(&m), short(c), p.name);
                         drift += 1;
                     }
                 }
@@ -328,11 +328,11 @@ pub fn restore(opts: &crate::app::AppOpts) -> Result<(), String> {
                 let r = p.reference.clone().ok_or_else(|| format!("rupm.lock 的 {id} 缺少 reference"))?;
                 conan = true;
                 if apply_conan(&r, false)? {
-                    println!("已加到 conanfile.txt：{r}");
+                    say!("已加到 conanfile.txt：{r}");
                     added += 1;
                 } else if let Some(have) = read("conanfile.txt").and_then(|t| conanfile_ref(&t, &p.name)) {
                     if have != r {
-                        println!("注意：conanfile.txt 是 {have}，rupm.lock 是 {r}");
+                        say!("注意：conanfile.txt 是 {have}，rupm.lock 是 {r}");
                         drift += 1;
                     }
                 }
@@ -342,11 +342,11 @@ pub fn restore(opts: &crate::app::AppOpts) -> Result<(), String> {
                 let tag = p.commit.clone().or(p.rev.clone()).unwrap_or_else(|| "main".into());
                 let label = p.rev.clone().unwrap_or_default();
                 if apply_cmake(&p.name, &git, &tag, &label, p.subdir.as_deref().unwrap_or(""), false)? {
-                    println!("已加到 {DEPS_CMAKE}：{id} @ {label}");
+                    say!("已加到 {DEPS_CMAKE}：{id} @ {label}");
                     added += 1;
                 } else if let Some(have) = read(DEPS_CMAKE).and_then(|t| deps_cmake_tag(&t, &p.name)) {
                     if have != tag {
-                        println!("注意：{DEPS_CMAKE} 的 {id} 是 {have}，rupm.lock 是 {tag}");
+                        say!("注意：{DEPS_CMAKE} 的 {id} 是 {have}，rupm.lock 是 {tag}");
                         drift += 1;
                     }
                 }
@@ -377,10 +377,10 @@ pub fn restore(opts: &crate::app::AppOpts) -> Result<(), String> {
                 crate::langs::install(l, &p.name, Some(&pkg), None, opts.sync, Some((&rev, &commit)), false)?;
                 added += 1;
             }
-            _ => println!("略過不認得的項目 {id}（來源 {}）", p.source),
+            _ => say!("略過不認得的項目 {id}（來源 {}）", p.source),
         }
     }
-    println!("rupm.lock 有 {} 個套件：補上 {added} 個{}", lock.packages.len(), if drift > 0 { format!("，{drift} 個跟 lock 不一致") } else { "，其餘都跟 lock 一致".into() });
+    say!("rupm.lock 有 {} 個套件：補上 {added} 個{}", lock.packages.len(), if drift > 0 { format!("，{drift} 個跟 lock 不一致") } else { "，其餘都跟 lock 一致".into() });
     if opts.sync && conan && added > 0 {
         tool("conan", &["install", ".", "--build=missing"])?;
     }
@@ -435,7 +435,7 @@ pub fn find_outdated(lock: &Lock, names: &[String]) -> Vec<Newer> {
         let remote = match git::ls_remote(url) {
             Ok(r) => r,
             Err(e) => {
-                eprintln!("{}:{}：{e}", p.eco, p.name);
+                esay!("{}:{}：{e}", p.eco, p.name);
                 continue;
             }
         };
@@ -456,7 +456,7 @@ pub fn find_outdated(lock: &Lock, names: &[String]) -> Vec<Newer> {
                     None => {
                         if let Some(l) = latest {
                             let tc = crate::lean::toolchain_at(url, &l.commit, p.subdir.as_deref()).map(|t| crate::lean::tc_short(&t).to_string()).unwrap_or_else(|| "?".into());
-                            println!("{}:{}：最新版 {} 用 {tc}，跟專案的 {} 不相容（換 toolchain 後再 rupm update）", p.eco, p.name, l.label, crate::lean::tc_short(&project));
+                            say!("{}:{}：最新版 {} 用 {tc}，跟專案的 {} 不相容（換 toolchain 後再 rupm update）", p.eco, p.name, l.label, crate::lean::tc_short(&project));
                         }
                     }
                 }
@@ -485,17 +485,17 @@ pub fn outdated() -> Result<(), String> {
     let lock = Lock::load()?.ok_or("目前目錄沒有 rupm.lock（用 rupm install <套件> 安裝後才會有）")?;
     let list = find_outdated(&lock, &[]);
     if list.is_empty() {
-        println!("rupm.lock 的 {} 個套件都是最新的", lock.packages.len());
+        say!("rupm.lock 的 {} 個套件都是最新的", lock.packages.len());
     } else {
         let w = list.iter().map(|n| n.pkg.eco.len() + n.pkg.name.len() + 1).max().unwrap_or(0);
         let wc = list.iter().map(|n| n.current.chars().count()).max().unwrap_or(0);
         for n in &list {
-            println!("{:<w$}  {:<wc$}  →  {}", format!("{}:{}", n.pkg.eco, n.pkg.name), n.current, n.latest);
+            say!("{:<w$}  {:<wc$}  →  {}", format!("{}:{}", n.pkg.eco, n.pkg.name), n.current, n.latest);
         }
-        println!("\n升級：rupm update（全部）或 rupm update <套件>");
+        say!("\n升級：rupm update（全部）或 rupm update <套件>");
     }
     if lock.packages.iter().any(|p| p.source == "reservoir") {
-        println!("Reservoir 的 Lean 套件由 lake 決定版本：lake update");
+        say!("Reservoir 的 Lean 套件由 lake 決定版本：lake update");
     }
     Ok(())
 }
@@ -510,7 +510,7 @@ pub fn update(names: &[String], opts: &crate::app::AppOpts) -> Result<(), String
     }
     let list = find_outdated(&lock, names);
     if list.is_empty() {
-        println!("沒有要升級的套件");
+        say!("沒有要升級的套件");
         return Ok(());
     }
     let mut lean_updated = vec![];
@@ -551,7 +551,7 @@ pub fn update(names: &[String], opts: &crate::app::AppOpts) -> Result<(), String
             }
             _ => continue,
         }
-        println!("已升級 {id}：{} → {}", n.current, n.latest);
+        say!("已升級 {id}：{} → {}", n.current, n.latest);
         lock.upsert(p);
     }
     lock.save()?;
@@ -578,12 +578,12 @@ pub fn tree() -> Result<(), String> {
                 continue;
             }
             any = true;
-            println!("\x1b[1m{eco}\x1b[0m（rupm.lock）");
+            say!("\x1b[1m{eco}\x1b[0m（rupm.lock）");
             for p in ps {
                 let ver = p.reference.clone().or(p.rev.clone()).unwrap_or_else(|| p.source.clone());
                 let c = p.commit.as_deref().map(|c| format!(" {}", short(c))).unwrap_or_default();
                 let src = p.git.clone().or(p.scope.as_ref().map(|s| format!("Reservoir {s}"))).unwrap_or_else(|| "ConanCenter".into());
-                println!("├── {} {ver}{c}  \x1b[2m{src}{}\x1b[0m", p.name, p.subdir.as_ref().map(|s| format!(" /{s}")).unwrap_or_default());
+                say!("├── {} {ver}{c}  \x1b[2m{src}{}\x1b[0m", p.name, p.subdir.as_ref().map(|s| format!(" /{s}")).unwrap_or_default());
             }
         }
     }
@@ -593,20 +593,20 @@ pub fn tree() -> Result<(), String> {
         let inherited: Vec<&Value> = pkgs.iter().filter(|p| p["inherited"] == Value::Bool(true)).collect();
         if !inherited.is_empty() {
             any = true;
-            println!("\x1b[1mlean 間接依賴\x1b[0m（lake-manifest.json）");
+            say!("\x1b[1mlean 間接依賴\x1b[0m（lake-manifest.json）");
             for p in inherited {
-                println!("│   ├── {} {}", p["name"].as_str().unwrap_or("?"), short(p["rev"].as_str().unwrap_or("")));
+                say!("│   ├── {} {}", p["name"].as_str().unwrap_or("?"), short(p["rev"].as_str().unwrap_or("")));
             }
         }
     }
     for (file, cmd) in [("Cargo.toml", "cargo tree"), ("package.json", "npm ls"), ("requirements.txt", "pip list")] {
         if Path::new(file).exists() {
             any = true;
-            println!("{file}：用 {cmd} 看完整的依賴樹");
+            say!("{file}：用 {cmd} 看完整的依賴樹");
         }
     }
     if !any {
-        println!("目前目錄沒有 rupm.lock，也沒有認得的 manifest");
+        say!("目前目錄沒有 rupm.lock，也沒有認得的 manifest");
     }
     Ok(())
 }
@@ -639,31 +639,31 @@ pub fn version_of(prog: &str, args: &[&str]) -> Option<String> {
 pub fn doctor() -> Result<(), String> {
     let used: Vec<&str> = crate::detect_ecos(Path::new("."));
     let has_app = Lock::load().ok().flatten().is_some_and(|l| l.packages.iter().any(|p| p.eco == "app"));
-    println!("rupm {}；註冊網站 {}", env!("CARGO_PKG_VERSION"), crate::net::registry());
+    say!("rupm {}；註冊網站 {}", env!("CARGO_PKG_VERSION"), crate::net::registry());
     match crate::net::get_json(&format!("{}/api/ecosystems", crate::net::registry())) {
-        Ok(_) => println!("  ✓ 連得到註冊網站"),
-        Err(e) => println!("  ✗ 連不到註冊網站：{e}"),
+        Ok(_) => say!("  ✓ 連得到註冊網站"),
+        Err(e) => say!("  ✗ 連不到註冊網站：{e}"),
     }
     if !used.is_empty() {
-        println!("目前的專案：{}", used.join("、"));
+        say!("目前的專案：{}", used.join("、"));
     }
     let mut missing_needed = 0;
     for (prog, args, eco, hint) in TOOLS {
         let needed = eco == "all" || used.contains(&eco) || (eco == "app" && has_app);
         match version_of(prog, args) {
-            Some(v) => println!("  ✓ {prog:<8} {v}"),
+            Some(v) => say!("  ✓ {prog:<8} {v}"),
             None if needed => {
                 missing_needed += 1;
-                println!("  ✗ {prog:<8} 找不到（這個專案需要）→ {hint}");
+                say!("  ✗ {prog:<8} 找不到（這個專案需要）→ {hint}");
             }
-            None => println!("  · {prog:<8} 沒有安裝（{eco} 用）→ {hint}"),
+            None => say!("  · {prog:<8} 沒有安裝（{eco} 用）→ {hint}"),
         }
     }
     if Path::new("rupm.lock").exists() {
         match Lock::load() {
-            Ok(Some(l)) => println!("  ✓ rupm.lock：{} 個套件", l.packages.len()),
+            Ok(Some(l)) => say!("  ✓ rupm.lock：{} 個套件", l.packages.len()),
             Ok(None) => {}
-            Err(e) => println!("  ✗ {e}"),
+            Err(e) => say!("  ✗ {e}"),
         }
     }
     if missing_needed > 0 { Err(format!("缺少 {missing_needed} 個這個專案需要的工具")) } else { Ok(()) }
@@ -699,6 +699,6 @@ pub fn new_project(eco: &str, name: &str, toolchain: Option<String>) -> Result<(
     for (f, text) in &files {
         std::fs::write(dir.join(f), text).map_err(|e| format!("寫入 {f} 失敗：{e}"))?;
     }
-    println!("已建立 {name}（{}）\n  cd {name}\n  rupm install lean:batteries    # 會挑跟 {} 相容的版本\n  lake build", crate::lean::tc_short(&tc), crate::lean::tc_short(&tc));
+    say!("已建立 {name}（{}）\n  cd {name}\n  rupm install lean:batteries    # 會挑跟 {} 相容的版本\n  lake build", crate::lean::tc_short(&tc), crate::lean::tc_short(&tc));
     Ok(())
 }

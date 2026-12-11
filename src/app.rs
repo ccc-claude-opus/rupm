@@ -75,7 +75,7 @@ fn git_out(dir: &Path, args: &[&str]) -> Result<String, String> {
 pub fn download(git_url: &str, rev: &str, path: &str, dest: &Path) -> Result<Option<String>, String> {
     if dest.exists() {
         if has_wrangler(dest) {
-            println!("{} 已經存在，直接使用", dest.display());
+            say!("{} 已經存在，直接使用", dest.display());
             return Ok(None);
         }
         return Err(format!("{} 已經存在，而且不是 Cloudflare 應用（用 --to 換一個資料夾）", dest.display()));
@@ -93,7 +93,7 @@ pub fn fetch_dir(git_url: &str, rev: &str, path: &str, dest: &Path) -> Result<St
     // 指定了 commit SHA（例如照 rupm.lock 還原）：先找快取，同一個 commit 不重複下載
     let cache = cache_path(git_url, rev, path);
     if let Some(c) = cache.as_ref().filter(|c| c.is_dir()) {
-        println!("\x1b[2m→ 用快取 {}\x1b[0m", c.display());
+        say!("\x1b[2m→ 用快取 {}\x1b[0m", c.display());
         copy_dir(c, dest)?;
         return Ok(rev.to_string());
     }
@@ -158,7 +158,7 @@ fn fetch_dir_git(git_url: &str, rev: &str, path: &str, dest: &Path) -> Result<St
         if !path.is_empty() {
             git_out(&tmp, &["sparse-checkout", "set", path])?;
         }
-        println!("\x1b[2m→ git fetch {git_url} {rev}\x1b[0m");
+        say!("\x1b[2m→ git fetch {git_url} {rev}\x1b[0m");
         git_out(&tmp, &["fetch", "-q", "--depth", "1", "origin", rev]).map_err(|e| format!("{git_url} 抓不到 {rev}：{e}"))?;
         git_out(&tmp, &["checkout", "-q", "FETCH_HEAD"])?;
         let commit = git_out(&tmp, &["rev-parse", "HEAD"])?;
@@ -189,7 +189,7 @@ pub fn install(p: &Value, o: &AppOpts, want: Option<&str>, commit: Option<&str>)
     let dir = o.to.clone().unwrap_or_else(|| name.to_string());
     let dest = PathBuf::from(&dir);
     let from = if path.is_empty() { git_url.to_string() } else { format!("{git_url}/tree/{branch}/{path}") };
-    println!("下載 {from} → {}", dest.display());
+    say!("下載 {from} → {}", dest.display());
     if let Some(got) = download(git_url, commit.unwrap_or(branch), path, &dest)? {
         crate::lock::record(crate::lock::Locked {
             eco: "app".into(),
@@ -203,10 +203,10 @@ pub fn install(p: &Value, o: &AppOpts, want: Option<&str>, commit: Option<&str>)
             app: Some(o.app.clone().unwrap_or_else(|| i["app"].as_str().unwrap_or(name).to_string())),
             ..Default::default()
         })?;
-        println!("已記錄到 rupm.lock：app:{name} @ {branch}（{}）", &got[..12.min(got.len())]);
+        say!("已記錄到 rupm.lock：app:{name} @ {branch}（{}）", &got[..12.min(got.len())]);
     }
     if !o.sync {
-        println!("已下載到 {}（--no-sync：沒有建置與部署）\n本機試跑：cd {} && rucloud dev .", dest.display(), dest.display());
+        say!("已下載到 {}（--no-sync：沒有建置與部署）\n本機試跑：cd {} && rucloud dev .", dest.display(), dest.display());
         return Ok(());
     }
     deploy(&dest, &o.app.clone().unwrap_or_else(|| name.to_string()), o, &format!("rupm install {from}"))
@@ -230,7 +230,7 @@ pub fn deploy(dest: &Path, app_name: &str, o: &AppOpts, msg: &str) -> Result<(),
         crate::tool_in(Some(dest), "npx", &["wrangler", "deploy", "--name", app_name])?;
         ensure_secrets(app_name, &secrets, o, dest)?;
         if uses_d1(dest) && dest.join("migrations").is_dir() {
-            println!("D1 的 migrations 請套用到 Cloudflare：cd {} && npx wrangler d1 migrations apply <資料庫> --remote", dest.display());
+            say!("D1 的 migrations 請套用到 Cloudflare：cd {} && npx wrangler d1 migrations apply <資料庫> --remote", dest.display());
         }
         return Ok(());
     }
@@ -242,7 +242,7 @@ pub fn deploy(dest: &Path, app_name: &str, o: &AppOpts, msg: &str) -> Result<(),
     }
     crate::tool_in(None, "rucloud", &args)?;
     ensure_secrets(app_name, &secrets, o, dest)?; // rucloud secret put 會自己重新載入應用
-    println!("已部署 {app_name}（之後要更新：rupm update app:{app_name}）");
+    say!("已部署 {app_name}（之後要更新：rupm update app:{app_name}）");
     Ok(())
 }
 
@@ -264,7 +264,7 @@ pub fn prepare(dir: &Path) -> Vec<String> {
         if let Some(schema) = ["schema.sql", "db/schema.sql", "sql/schema.sql"].iter().map(|f| dir.join(f)).find(|f| f.is_file()) {
             let m = dir.join("migrations");
             if fs::create_dir_all(&m).is_ok() && fs::copy(&schema, m.join("0001_schema.sql")).is_ok() {
-                println!("D1：{} 轉成 migrations/0001_schema.sql，部署時自動建立資料表", schema.strip_prefix(dir).unwrap_or(&schema).display());
+                say!("D1：{} 轉成 migrations/0001_schema.sql，部署時自動建立資料表", schema.strip_prefix(dir).unwrap_or(&schema).display());
             }
         }
     }
@@ -312,7 +312,7 @@ fn ensure_secrets(app: &str, keys: &[String], o: &AppOpts, dir: &Path) -> Result
         let value = match std::env::var(format!("RUPM_SECRET_{k}")) {
             Ok(v) if !v.is_empty() => Some(v),
             _ if std::io::stdin().is_terminal() => {
-                print!("{app} 需要 secret {k}（直接按 Enter 略過）：");
+                sayp!("{app} 需要 secret {k}（直接按 Enter 略過）：");
                 let _ = std::io::stdout().flush();
                 let mut line = String::new();
                 std::io::stdin().read_line(&mut line).map_err(|e| e.to_string())?;
@@ -329,7 +329,7 @@ fn ensure_secrets(app: &str, keys: &[String], o: &AppOpts, dir: &Path) -> Result
         } else {
             with_admin(vec!["secret".into(), "put".into(), app.into(), k.clone()])
         };
-        println!("\x1b[2m→ {prog} {}\x1b[0m", args.join(" "));
+        say!("\x1b[2m→ {prog} {}\x1b[0m", args.join(" "));
         let mut child = Command::new(prog).args(&args).current_dir(dir).stdin(Stdio::piped()).spawn().map_err(|e| format!("執行 {prog} 失敗：{e}"))?;
         child.stdin.take().unwrap().write_all(v.as_bytes()).map_err(|e| e.to_string())?;
         if !child.wait().map_err(|e| e.to_string())?.success() {
@@ -337,15 +337,15 @@ fn ensure_secrets(app: &str, keys: &[String], o: &AppOpts, dir: &Path) -> Result
         }
     }
     if !later.is_empty() {
-        println!("還沒設定的 secrets（應用可能無法正常運作）：");
+        say!("還沒設定的 secrets（應用可能無法正常運作）：");
         for k in &later {
             if o.wrangler {
-                println!("  npx wrangler secret put {k} --name {app}");
+                say!("  npx wrangler secret put {k} --name {app}");
             } else {
-                println!("  echo -n 值 | rucloud secret put {app} {k}{}", admin.as_ref().map(|a| format!(" --admin {a}")).unwrap_or_default());
+                say!("  echo -n 值 | rucloud secret put {app} {k}{}", admin.as_ref().map(|a| format!(" --admin {a}")).unwrap_or_default());
             }
         }
-        println!("（也可以設環境變數 RUPM_SECRET_<名稱> 再執行 rupm install / update）");
+        say!("（也可以設環境變數 RUPM_SECRET_<名稱> 再執行 rupm install / update）");
     }
     Ok(())
 }
@@ -379,12 +379,12 @@ pub fn upgrade(p: &crate::lock::Locked, commit: &str, o: &AppOpts) -> Result<(),
                 }
             }
         }
-        println!("舊版備份在 {}", backup.display());
+        say!("舊版備份在 {}", backup.display());
     } else {
         fs::rename(&new, &dest).map_err(|e| format!("搬到 {} 失敗：{e}", dest.display()))?;
     }
     if !o.sync {
-        println!("已下載新版到 {}（--no-sync：沒有建置與部署）", dest.display());
+        say!("已下載新版到 {}（--no-sync：沒有建置與部署）", dest.display());
         return Ok(());
     }
     let app_name = o.app.clone().or(p.app.clone()).unwrap_or_else(|| p.name.clone());
@@ -409,7 +409,7 @@ pub fn remove(name: &str, o: &AppOpts) -> Result<(), String> {
         args.extend(["--admin", a.as_str()]);
     }
     crate::tool_in(None, "rucloud", &args)?;
-    println!("已從 rucloud 刪除 {app_name}（下載的資料夾沒有動）");
+    say!("已從 rucloud 刪除 {app_name}（下載的資料夾沒有動）");
     Ok(())
 }
 

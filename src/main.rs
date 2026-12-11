@@ -1,5 +1,7 @@
 //! rupm：Lean（lake）與 C/C++（conan / CMake FetchContent）的套件管理器；
 //! Rust、npm、pip 已有完整的套件管理器，rupm 直接轉接 cargo / npm / pip。
+#[macro_use]
+mod i18n;
 mod app;
 mod audit;
 mod langs;
@@ -108,6 +110,7 @@ Cloudflare 應用（Cloudflare Workers / rucloud）：
 
 --no-sync    只改 manifest，不執行 lake update / conan install
 環境變數 RUPM_REGISTRY：rupm 索引網站（預設 https://rupm.rucloud.cc）
+環境變數 RUPM_LANG：訊息的語言（zh-TW、zh-CN、en；沒設就看 LC_ALL、LANG，中文以外的用英文）
 安裝 Lean / C/C++ / 應用成功後，rupm 會告訴索引網站「哪個套件被安裝了一次」（只有語言與名稱，用來算安裝次數）；
 設 RUPM_NO_TELEMETRY=1 或 DO_NOT_TRACK=1 就不送
 ";
@@ -117,7 +120,8 @@ fn main() -> ExitCode {
     match run(&args) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
-            eprintln!("rupm：{e}");
+            // 錯誤訊息翻譯過再印（中文用全形冒號）
+            eprintln!("rupm{}{}", i18n::colon(), i18n::tr(&e));
             ExitCode::FAILURE
         }
     }
@@ -125,7 +129,7 @@ fn main() -> ExitCode {
 
 fn run(args: &[String]) -> Result<(), String> {
     let Some(cmd) = args.first() else {
-        print!("{HELP}");
+        print!("{}", i18n::help(HELP));
         return Ok(());
     };
     // `--` 之後的參數原樣交給 llama.cpp（rupm serve / rupm run）
@@ -163,11 +167,11 @@ fn run(args: &[String]) -> Result<(), String> {
     };
     match cmd.as_str() {
         "-h" | "--help" | "help" => {
-            print!("{HELP}");
+            print!("{}", i18n::help(HELP));
             Ok(())
         }
         "-V" | "--version" | "version" => {
-            println!("rupm {}", env!("CARGO_PKG_VERSION"));
+            say!("rupm {}", env!("CARGO_PKG_VERSION"));
             Ok(())
         }
         "search" | "s" => {
@@ -198,7 +202,7 @@ fn run(args: &[String]) -> Result<(), String> {
                     .collect(),
             };
             if ecos.is_empty() {
-                println!("這個領域還沒有可以搜尋的來源");
+                say!("這個領域還沒有可以搜尋的來源");
                 return Ok(());
             }
             // 2.6：Rust、npm、Python 的來源。指定 -e 時預設 all（加上 GitHub 上還沒發佈的），全部語言一起搜時只搜官方 registry
@@ -260,21 +264,21 @@ fn run(args: &[String]) -> Result<(), String> {
             // 依領域分組：內建的語言在前，描述檔（langs/*.toml，也讀 ~/.rupm/langs/）在後
             let all = langs::all();
             for (area, label) in AREAS {
-                println!("\x1b[1m{label}\x1b[0m（{area}）");
+                say!("\x1b[1m{}\x1b[0m（{area}）", i18n::tr(label));
                 let builtin: Vec<&str> = ECOS.iter().copied().filter(|e| eco_area(e) == area).collect();
                 if !builtin.is_empty() {
-                    println!("  內建：{}", builtin.join("、"));
+                    say!("  內建：{}", builtin.join("、"));
                 }
                 let mut n = builtin.len();
                 for l in all.iter().filter(|l| l.area() == area) {
                     n += 1;
-                    let kind = if l.kind == "indexed" { "rupm 索引" } else { "轉接" };
-                    let alias = if l.aliases.is_empty() { String::new() } else { format!("（別名 {}）", l.aliases.join("、")) };
+                    let kind = i18n::tr(if l.kind == "indexed" { "rupm 索引" } else { "轉接" });
+                    let alias = if l.aliases.is_empty() { String::new() } else { i18n::tr(&format!("（別名 {}）", l.aliases.join("、"))) };
                     let cat = l.category.as_deref().unwrap_or("-");
-                    println!("  {:<8} {:<24} {cat:<10} {kind:<8} {:<16} {}{alias}", l.id, l.label, l.manifest, l.tool.as_deref().unwrap_or("-"));
+                    say!("  {:<8} {:<24} {cat:<10} {kind:<8} {:<16} {}{alias}", l.id, l.label, l.manifest, l.tool.as_deref().unwrap_or("-"));
                 }
                 if n == 0 {
-                    println!("  （即將推出）");
+                    say!("  （即將推出）");
                 }
             }
             Ok(())
@@ -481,10 +485,10 @@ fn cmd_search(q: &str, ecos: &[String], limit: usize, scope: &str, task: &str, s
     for h in handles {
         let (eco, res) = h.join().map_err(|_| "搜尋執行緒失敗")?;
         match res {
-            Err(e) => eprintln!("[{eco}] 錯誤：{e}"),
+            Err(e) => esay!("[{eco}] 錯誤：{e}"),
             Ok(hits) if hits.is_empty() => {}
             Ok(hits) => {
-                println!("\x1b[1m{eco}\x1b[0m（{} 筆）", hits.len());
+                say!("\x1b[1m{eco}\x1b[0m（{} 筆）", hits.len());
                 for h in hits {
                     total += 1;
                     let pop = match (h.stars, h.downloads) {
@@ -496,14 +500,14 @@ fn cmd_search(q: &str, ecos: &[String], limit: usize, scope: &str, task: &str, s
                     };
                     let ver = if h.version.is_empty() || h.eco == "hf" || h.eco == "dataset" { String::new() } else { format!(" {}", h.version) };
                     // 2.6：GitHub 上還沒發佈的
-                    let tag = if h.unpublished { "\x1b[33m[未發佈]\x1b[0m " } else { "" };
-                    println!("  {:<32} {:>7}  {tag}{}", format!("{}:{}{ver}", h.eco, h.name), pop, cut(&h.description, 60));
+                    let tag = if h.unpublished { i18n::tr("\x1b[33m[未發佈]\x1b[0m ") } else { String::new() };
+                    say!("  {:<32} {:>7}  {tag}{}", format!("{}:{}{ver}", h.eco, h.name), pop, cut(&h.description, 60));
                 }
             }
         }
     }
     if total == 0 {
-        println!("找不到符合「{q}」的套件");
+        say!("找不到符合「{q}」的套件");
     }
     Ok(())
 }
@@ -573,13 +577,14 @@ fn github_pkg(eco: &str, full: &str) -> Result<Value, String> {
 fn cmd_info(spec: &Spec) -> Result<(), String> {
     let p = fetch_pkg(spec)?;
     let s = |k: &str| p[k].as_str().unwrap_or("").to_string();
-    println!("\x1b[1m{}:{}\x1b[0m {}", spec.eco, s("name"), if spec.eco == "hf" || spec.eco == "dataset" { String::new() } else { s("version") });
+    say!("\x1b[1m{}:{}\x1b[0m {}", spec.eco, s("name"), if spec.eco == "hf" || spec.eco == "dataset" { String::new() } else { s("version") });
     if !s("description").is_empty() {
-        println!("{}", s("description"));
+        say!("{}", s("description"));
     }
     let row = |k: &str, v: String| {
         if !v.is_empty() {
-            println!("  {k}：{v}");
+            // 欄位名稱與值分開翻（整行對不到樣板）
+            println!("  {}{}{}", i18n::tr(k), i18n::colon(), i18n::tr(&v));
         }
     };
     if spec.eco == "hf" {
@@ -611,11 +616,11 @@ fn cmd_info(spec: &Spec) -> Result<(), String> {
     row("首頁", s("homepage"));
     row("網址", s("url"));
     if spec.eco == "lean" && p["reservoir"] == Value::Bool(false) {
-        println!("  （Reservoir 沒有收錄，用 GitHub 的 git 位址）");
+        say!("  （Reservoir 沒有收錄，用 GitHub 的 git 位址）");
     }
     if !s("snippet").is_empty() {
         let manual = if spec.eco == "app" { "或手動下載部署".to_string() } else if spec.eco == "hf" || spec.eco == "dataset" { "或直接用 hf 下載".to_string() } else { format!("或手動加到 {}", s("manifest")) };
-        println!("\n安裝：rupm install {}:{}\n{manual}：\n{}", spec.eco, s("name"), indent(&s("snippet")));
+        say!("\n安裝：rupm install {}:{}\n{manual}：\n{}", spec.eco, s("name"), indent(&s("snippet")));
     }
     Ok(())
 }
@@ -643,7 +648,7 @@ pub(crate) fn tool(prog: &str, args: &[&str]) -> Result<(), String> {
 /// 在指定資料夾執行外部工具
 pub(crate) fn tool_in(dir: Option<&Path>, prog: &str, args: &[&str]) -> Result<(), String> {
     let at = dir.map(|d| format!("（在 {}）", d.display())).unwrap_or_default();
-    println!("\x1b[2m→ {prog} {}{at}\x1b[0m", args.join(" "));
+    say!("\x1b[2m→ {prog} {}{at}\x1b[0m", args.join(" "));
     let mut cmd = Command::new(prog);
     if let Some(d) = dir {
         cmd.current_dir(d);
@@ -680,7 +685,7 @@ pub(crate) fn cmd_install(spec: &Spec, opts: &app::AppOpts) -> Result<(), String
             if let Some(t) = read("requirements.txt") {
                 if let Some(t) = requirements_add(&t, &spec.name) {
                     write("requirements.txt", &t)?;
-                    println!("已加到 requirements.txt：{}", spec.name);
+                    say!("已加到 requirements.txt：{}", spec.name);
                 }
             }
             Ok(())
@@ -740,7 +745,7 @@ fn cmd_remove_manifest(spec: &Spec, opts: &app::AppOpts) -> Result<(), String> {
             }
             if let Some(t) = read("requirements.txt").and_then(|t| requirements_remove(&t, name)) {
                 write("requirements.txt", &t)?;
-                println!("已從 requirements.txt 移除 {name}");
+                say!("已從 requirements.txt 移除 {name}");
             }
             Ok(())
         }
@@ -752,18 +757,18 @@ fn cmd_remove_manifest(spec: &Spec, opts: &app::AppOpts) -> Result<(), String> {
             };
             let (file, t) = edited.ok_or_else(|| format!("lakefile 裡沒有 {name}"))?;
             write(file, &t)?;
-            println!("已從 {file} 移除 {name}");
+            say!("已從 {file} 移除 {name}");
             if sync { tool("lake", &["update"]) } else { Ok(()) }
         }
         "cpp" => {
             if let Some(t) = read("conanfile.txt").and_then(|t| conanfile_remove(&t, name)) {
                 write("conanfile.txt", &t)?;
-                println!("已從 conanfile.txt 移除 {name}");
+                say!("已從 conanfile.txt 移除 {name}");
                 return Ok(());
             }
             if let Some(t) = read(DEPS_CMAKE).and_then(|t| deps_cmake_remove(&t, name)) {
                 write(DEPS_CMAKE, &t)?;
-                println!("已從 {DEPS_CMAKE} 移除 {name}");
+                say!("已從 {DEPS_CMAKE} 移除 {name}");
                 return Ok(());
             }
             Err(format!("conanfile.txt 與 {DEPS_CMAKE} 裡都沒有 {name}"))
@@ -787,9 +792,9 @@ fn cmd_list() -> Result<(), String> {
         if let Some(t) = read(file) {
             any = true;
             let deps = f(&t);
-            println!("\x1b[1m{eco}\x1b[0m（{file}，{} 個）", deps.len());
+            say!("\x1b[1m{eco}\x1b[0m（{file}，{} 個）", deps.len());
             for d in deps {
-                println!("  {d}");
+                say!("  {d}");
             }
         }
     }
@@ -797,9 +802,9 @@ fn cmd_list() -> Result<(), String> {
         if let Some(file) = l.manifest_file(std::path::Path::new(".")) {
             any = true;
             let deps = langs::list(l);
-            println!("\x1b[1m{}\x1b[0m（{}，{} 個）", l.id, file.file_name().unwrap_or_default().to_string_lossy(), deps.len());
+            say!("\x1b[1m{}\x1b[0m（{}，{} 個）", l.id, file.file_name().unwrap_or_default().to_string_lossy(), deps.len());
             for d in deps {
-                println!("  {d}");
+                say!("  {d}");
             }
         }
     }
@@ -810,20 +815,20 @@ fn cmd_list() -> Result<(), String> {
                 continue;
             }
             any = true;
-            println!("\x1b[1m{eco}\x1b[0m（rupm.lock，{} 個 {noun}）", models.len());
+            say!("\x1b[1m{eco}\x1b[0m（rupm.lock，{} 個 {noun}）", models.len());
             for p in models {
                 let c = p.commit.as_deref().map(|c| &c[..12.min(c.len())]).unwrap_or("?");
                 let file = p.file.as_deref().map(|f| format!("  {f}")).unwrap_or_default();
-                println!("  {} @ {}（{c}）{file}  {}", p.name, p.rev.as_deref().unwrap_or("main"), p.dir.as_deref().map(|d| format!("資料夾 {d}")).unwrap_or_else(|| "Hugging Face 快取".into()));
+                say!("  {} @ {}（{c}）{file}  {}", p.name, p.rev.as_deref().unwrap_or("main"), p.dir.as_deref().map(|d| format!("資料夾 {d}")).unwrap_or_else(|| "Hugging Face 快取".into()));
             }
         }
         let apps: Vec<_> = l.packages.iter().filter(|p| p.eco == "app").collect();
         if !apps.is_empty() {
             any = true;
-            println!("\x1b[1mapp\x1b[0m（rupm.lock，{} 個；有沒有新版：rupm outdated）", apps.len());
+            say!("\x1b[1mapp\x1b[0m（rupm.lock，{} 個；有沒有新版：rupm outdated）", apps.len());
             for p in apps {
                 let c = p.commit.as_deref().map(|c| &c[..12.min(c.len())]).unwrap_or("?");
-                println!("  {} @ {}（{c}）  資料夾 {}  部署名稱 {}", p.name, p.rev.as_deref().unwrap_or("?"), p.dir.as_deref().unwrap_or(&p.name), p.app.as_deref().unwrap_or(&p.name));
+                say!("  {} @ {}（{c}）  資料夾 {}  部署名稱 {}", p.name, p.rev.as_deref().unwrap_or("?"), p.dir.as_deref().unwrap_or(&p.name), p.app.as_deref().unwrap_or(&p.name));
             }
         }
         // 描述檔的應用（iOS、Android、React…）：下載到資料夾，記在 rupm.lock
@@ -833,18 +838,18 @@ fn cmd_list() -> Result<(), String> {
                 continue;
             }
             any = true;
-            println!("\x1b[1m{}\x1b[0m（rupm.lock，{} 個）", lang.id, apps.len());
+            say!("\x1b[1m{}\x1b[0m（rupm.lock，{} 個）", lang.id, apps.len());
             for p in apps {
                 let c = p.commit.as_deref().map(|c| &c[..12.min(c.len())]).unwrap_or("?");
                 let short = p.name.rsplit('/').next().unwrap_or(&p.name);
                 let dir = langs::fill(lang.install.dir.as_deref().unwrap_or("{name}"), &[("name", short)]);
                 let gone = if std::path::Path::new(&dir).exists() { "" } else { "（資料夾不在了）" };
-                println!("  {} @ {}（{c}）  資料夾 {dir}{gone}", p.name, p.rev.as_deref().unwrap_or("?"));
+                say!("  {} @ {}（{c}）  資料夾 {dir}{gone}", p.name, p.rev.as_deref().unwrap_or("?"));
             }
         }
     }
     if !any {
-        println!("目前目錄沒有認得的 manifest（lakefile、conanfile.txt、Cargo.toml、package.json、requirements.txt）");
+        say!("目前目錄沒有認得的 manifest（lakefile、conanfile.txt、Cargo.toml、package.json、requirements.txt）");
     }
     Ok(())
 }

@@ -84,7 +84,7 @@ pub fn search(eco: &str, q: &str, limit: usize, scope: &str, task: &str, src: &s
     match search_unpublished(eco, q, limit, scope) {
         Ok(mut v) => hits.append(&mut v),
         Err(e) if hits.is_empty() => return Err(e),
-        Err(e) => eprintln!("[{eco}] GitHub 上未發佈的套件查不到：{e}"),
+        Err(e) => esay!("[{eco}] GitHub 上未發佈的套件查不到：{e}"),
     }
     Ok(hits)
 }

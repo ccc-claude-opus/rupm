@@ -155,7 +155,7 @@ pub fn all() -> &'static [Lang] {
                 v.retain(|x| x.id != l.id);
                 v.push(l);
             }
-            Err(e) => eprintln!("rupm：語言描述檔 {file} 有錯：{e}"),
+            Err(e) => esay!("rupm：語言描述檔 {file} 有錯：{e}"),
         };
         for (f, t) in embedded::EMBEDDED {
             add(f, t);
@@ -452,7 +452,7 @@ pub fn install(l: &Lang, name: &str, pkg: Option<&Value>, want: Option<&str>, sy
         let version = want.map(String::from).or(i.latest.clone()).unwrap_or_default();
         let cmd: Vec<String> = cmd.iter().map(|c| fill(c, &[("name", name), ("version", &version)])).collect();
         if !sync {
-            println!("--no-sync：請自己執行 {}", cmd.join(" "));
+            say!("--no-sync：請自己執行 {}", cmd.join(" "));
             return Ok(());
         }
         return run(&cmd, None);
@@ -483,9 +483,9 @@ pub fn install(l: &Lang, name: &str, pkg: Option<&Value>, want: Option<&str>, sy
             match toml_set(&text, table, &dep, &fill(entry, &vars), replace) {
                 Some(t) => {
                     write(&l.manifest, &t)?;
-                    println!("已加到 {}：{dep} @ {label}（{short}）", l.manifest);
+                    say!("已加到 {}：{dep} @ {label}（{short}）", l.manifest);
                 }
-                None => println!("{} 已經有 {dep}", l.manifest),
+                None => say!("{} 已經有 {dep}", l.manifest),
             }
             if sync && !i.after.is_empty() {
                 run(&i.after, None)?;
@@ -495,13 +495,13 @@ pub fn install(l: &Lang, name: &str, pkg: Option<&Value>, want: Option<&str>, sy
             if replace {
                 remove_manifest(l, &dep, false)?;
             } else if list(l).contains(&dep) {
-                println!("{} 已經有 {dep}", l.manifest);
+                say!("{} 已經有 {dep}", l.manifest);
                 lock_it(l, &name, &git_url, &label, &commit, &subdir)?;
                 return Ok(());
             }
             let cmd: Vec<String> = i.command.iter().map(|c| fill(c, &vars)).collect();
             if !sync {
-                println!("--no-sync：請自己執行 {}", cmd.join(" "));
+                say!("--no-sync：請自己執行 {}", cmd.join(" "));
                 return Ok(());
             }
             run(&cmd, None)?;
@@ -512,27 +512,27 @@ pub fn install(l: &Lang, name: &str, pkg: Option<&Value>, want: Option<&str>, sy
             let dir = fill(i.dir.as_deref().unwrap_or("{name}"), &[("name", short.as_str())]);
             let dest = Path::new(&dir);
             if dest.exists() && !replace {
-                println!("{dir} 已經存在，沒有重新下載");
+                say!("{dir} 已經存在，沒有重新下載");
             } else {
                 if dest.exists() {
                     std::fs::remove_dir_all(dest).map_err(|e| format!("刪除 {dir} 失敗：{e}"))?;
                 }
                 crate::app::fetch_dir(&git_url, &commit, &subdir, dest)?;
                 let _ = std::fs::remove_dir_all(dest.join(".git"));
-                println!("已下載 {} {name} @ {label}（{short_commit}）到 {dir}", l.label, short_commit = &commit[..12.min(commit.len())]);
+                say!("已下載 {} {name} @ {label}（{short_commit}）到 {dir}", l.label, short_commit = &commit[..12.min(commit.len())]);
                 if !i.setup.is_empty() {
                     let cmd: Vec<String> = i.setup.iter().map(|c| fill(c, &[("dir", dir.as_str())])).collect();
                     if sync {
                         run(&cmd, Some(dest))?;
                     } else {
-                        println!("--no-sync：請自己執行 cd {dir} && {}", cmd.join(" "));
+                        say!("--no-sync：請自己執行 cd {dir} && {}", cmd.join(" "));
                     }
                 }
             }
             let open = find_open(dest, &i.open).unwrap_or_else(|| dir.clone());
             let conditional = i.hints_if.iter().filter(|(f, _)| dest.join(f).exists()).map(|(_, h)| h);
             for h in i.hints.iter().chain(conditional) {
-                println!("  {}", fill(h, &[("dir", dir.as_str()), ("open", open.as_str())]));
+                say!("  {}", fill(h, &[("dir", dir.as_str()), ("open", open.as_str())]));
             }
         }
         "vendor" => {
@@ -540,7 +540,7 @@ pub fn install(l: &Lang, name: &str, pkg: Option<&Value>, want: Option<&str>, sy
             let dest = Path::new(&dir);
             if dest.exists() {
                 if !replace {
-                    println!("{dir} 已經存在");
+                    say!("{dir} 已經存在");
                     lock_it(l, &name, &git_url, &label, &commit, &subdir)?;
                     return Ok(());
                 }
@@ -562,9 +562,9 @@ pub fn install(l: &Lang, name: &str, pkg: Option<&Value>, want: Option<&str>, sy
                 let old = read(fl).unwrap_or_default();
                 let old = filelist_remove(&old, &dep).unwrap_or(old);
                 write(fl, &format!("{old}{block}"))?;
-                println!("已下載 {dep} @ {label}（{short}）到 {dir}：{} 個 HDL 檔、{} 個 include 資料夾，列在 {fl}", files.len(), incdirs.len());
+                say!("已下載 {dep} @ {label}（{short}）到 {dir}：{} 個 HDL 檔、{} 個 include 資料夾，列在 {fl}", files.len(), incdirs.len());
             } else {
-                println!("已下載 {dep} @ {label}（{short}）到 {dir}");
+                say!("已下載 {dep} @ {label}（{short}）到 {dir}");
             }
         }
         s => return Err(format!("不認得的 install.style {s}")),
@@ -610,14 +610,14 @@ pub fn remove_manifest(l: &Lang, name: &str, sync: bool) -> Result<(), String> {
         let short = name.rsplit('/').next().unwrap_or(name);
         let dir = fill(i.dir.as_deref().unwrap_or("{name}"), &[("name", short)]);
         if Path::new(&dir).exists() {
-            println!("{dir} 資料夾保留（裡面可能有你的修改）；不需要的話請自己刪除");
+            say!("{dir} 資料夾保留（裡面可能有你的修改）；不需要的話請自己刪除");
         }
         return Ok(());
     }
     let dep = &dep_name(l, name);
     if !i.remove_command.is_empty() {
         let cmd: Vec<String> = i.remove_command.iter().map(|c| fill(c, &[("name", name)])).collect();
-        return if sync { run(&cmd, None) } else { Ok(println!("--no-sync：請自己執行 {}", cmd.join(" "))) };
+        return if sync { run(&cmd, None) } else { Ok(say!("--no-sync：請自己執行 {}", cmd.join(" "))) };
     }
     match (i.style.as_str(), i.remove.as_deref()) {
         (_, Some("zon")) => {
@@ -625,16 +625,16 @@ pub fn remove_manifest(l: &Lang, name: &str, sync: bool) -> Result<(), String> {
             match zon_remove(&t, dep) {
                 Some(t) => {
                     write(&l.manifest, &t)?;
-                    println!("已從 {} 移除 {dep}", l.manifest);
+                    say!("已從 {} 移除 {dep}", l.manifest);
                 }
-                None => println!("{} 裡沒有 {dep}", l.manifest),
+                None => say!("{} 裡沒有 {dep}", l.manifest),
             }
         }
         ("toml", _) => {
             let t = read(&l.manifest).ok_or_else(|| format!("目前目錄沒有 {}", l.manifest))?;
             let t = toml_remove(&t, i.table.as_deref().unwrap_or("dependencies"), dep).ok_or_else(|| format!("{} 裡沒有 {dep}", l.manifest))?;
             write(&l.manifest, &t)?;
-            println!("已從 {} 移除 {dep}", l.manifest);
+            say!("已從 {} 移除 {dep}", l.manifest);
             if sync && !i.after.is_empty() {
                 run(&i.after, None)?;
             }
@@ -653,7 +653,7 @@ pub fn remove_manifest(l: &Lang, name: &str, sync: bool) -> Result<(), String> {
             if !had {
                 return Err(format!("沒有 {dir}"));
             }
-            println!("已刪除 {dir}");
+            say!("已刪除 {dir}");
         }
         _ => return Err(format!("{} 的描述檔沒有說怎麼移除套件", l.id)),
     }

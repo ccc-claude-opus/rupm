@@ -1,6 +1,6 @@
 [package]
 name = "rupm"
-version = "2.6.0"
+version = "2.7.0"
 edition = "2024"
 description = "Multi-language package manager: Lean (lake), C/C++ (conan / CMake FetchContent), Cloudflare Workers / rucloud apps, Veryl, Zig, Verilog IP; delegates Rust, npm, pip, Go and Julia; new languages via descriptor files"
 license = "MIT"
@@ -9,7 +9,7 @@ homepage = "https://rupm.rucloud.cc"
 readme = "README.md"
 keywords = ["package-manager", "lean", "conan", "cloudflare-workers", "cli"]
 categories = ["command-line-utilities", "development-tools"]
-include = ["/src/**/*", "/langs/*.toml", "/build.rs", "/templates/**/*", "/tests/**/*", "/Cargo.toml", "/Cargo.lock", "/README.md", "/LICENSE"]
+include = ["/src/**/*", "/langs/*.toml", "/i18n/*", "/build.rs", "/templates/**/*", "/tests/**/*", "/Cargo.toml", "/Cargo.lock", "/README.md", "/LICENSE"]
 
 [[bin]]
 name = "rupm"

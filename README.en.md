@@ -407,6 +407,8 @@ cargo test                                         # CLI tests (fake registry we
 
 The website has eight interface languages (menu in the header): 繁體中文, 简体中文, English, Français, Deutsch, Español, 日本語, 한국어. Dictionaries live in `site/public/i18n/`; after changing UI text in `app.js`, run `python3 scripts/i18n.py` to see what needs translating. To add a language, add one dictionary file and list it in `LANGS` in `public/i18n.js`.
 
+CLI messages come in Traditional Chinese, Simplified Chinese and English (2.7): set `RUPM_LANG=en`; otherwise `LC_ALL` and `LANG` decide (`zh_TW` Traditional, `zh_CN` Simplified, any other language English; with none set it stays Traditional Chinese). Dictionaries live in `i18n/`: every Chinese string in the code is a template (format placeholders `{…}` kept as they are); messages are matched against the templates before printing and replaced by the translation, and anything that matches nothing (such as package descriptions) prints unchanged. After changing messages, run `python3 scripts/cli_i18n.py --missing en` to see what needs translating, and `python3 scripts/cli_i18n.py --zh-cn` to generate Simplified Chinese; the English help text (`rupm --help`) is `i18n/help.en.txt`.
+
 ## Documentation
 
 - [doc/guide.md](doc/guide.md): user guide (Chinese)

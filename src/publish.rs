@@ -47,7 +47,7 @@ fn github_login(token: &str) -> Result<String, String> {
 }
 
 fn read_secret(prompt: &str) -> Result<String, String> {
-    print!("{prompt}");
+    sayp!("{prompt}");
     std::io::stdout().flush().ok();
     // 終端機上關掉回顯（不是終端機時 stty 會失敗，沒關係）
     let tty = Command::new("stty").arg("-echo").stdin(std::process::Stdio::inherit()).status().is_ok_and(|s| s.success());
@@ -55,7 +55,7 @@ fn read_secret(prompt: &str) -> Result<String, String> {
     let r = std::io::stdin().lock().read_line(&mut line);
     if tty {
         let _ = Command::new("stty").arg("echo").stdin(std::process::Stdio::inherit()).status();
-        println!();
+        say!();
     }
     r.map_err(|e| format!("讀取失敗：{e}"))?;
     Ok(line.trim().to_string())
@@ -68,11 +68,11 @@ pub fn login(token_arg: Option<String>) -> Result<(), String> {
             let gh = Command::new("gh").args(["auth", "token"]).output().ok().filter(|o| o.status.success());
             match gh.map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).filter(|t| !t.is_empty()) {
                 Some(t) => {
-                    println!("使用 gh 的 GitHub 登入（gh auth token）");
+                    say!("使用 gh 的 GitHub 登入（gh auth token）");
                     t
                 }
                 None => {
-                    println!("請貼上 GitHub personal access token（https://github.com/settings/tokens；公開 repo 不需要勾任何權限）");
+                    say!("請貼上 GitHub personal access token（https://github.com/settings/tokens；公開 repo 不需要勾任何權限）");
                     read_secret("token：")?
                 }
             }
@@ -88,7 +88,7 @@ pub fn login(token_arg: Option<String>) -> Result<(), String> {
     }
     let text = serde_json::to_string_pretty(&json!({ "github_token": token, "login": login })).unwrap();
     write_private(&path, &text)?;
-    println!("已登入：{login}（存在 {}）", path.display());
+    say!("已登入：{login}（存在 {}）", path.display());
     Ok(())
 }
 
@@ -107,9 +107,9 @@ fn write_private(path: &PathBuf, text: &str) -> Result<(), String> {
 pub fn logout() -> Result<(), String> {
     let path = cred_path();
     if fs::remove_file(&path).is_ok() {
-        println!("已登出（刪除 {}）", path.display());
+        say!("已登出（刪除 {}）", path.display());
     } else {
-        println!("本來就沒有登入");
+        say!("本來就沒有登入");
     }
     Ok(())
 }
@@ -125,12 +125,12 @@ pub fn whoami() -> Result<(), String> {
     if status >= 400 {
         return Err(api_error(status, &v));
     }
-    println!("{}", v["login"].as_str().unwrap_or("?"));
+    say!("{}", v["login"].as_str().unwrap_or("?"));
     let list = v["published"].as_array().cloned().unwrap_or_default();
     if !list.is_empty() {
-        println!("收錄的套件：");
+        say!("收錄的套件：");
         for p in list {
-            println!("  {}:{}  （{}）", p["eco"].as_str().unwrap_or(""), p["name"].as_str().unwrap_or(""), p["repo"].as_str().unwrap_or(""));
+            say!("  {}:{}  （{}）", p["eco"].as_str().unwrap_or(""), p["name"].as_str().unwrap_or(""), p["repo"].as_str().unwrap_or(""));
         }
     }
     Ok(())
@@ -215,7 +215,7 @@ pub fn publish(o: &PublishOpts) -> Result<(), String> {
     if o.repo.is_none() {
         if let Some(st) = git_out(&["status", "--porcelain", "--", "."]) {
             if !st.is_empty() {
-                println!("注意：還有沒 commit 的修改；rupm 收錄的是 GitHub 上的版本");
+                say!("注意：還有沒 commit 的修改；rupm 收錄的是 GitHub 上的版本");
             }
         }
     }
@@ -229,7 +229,7 @@ pub fn publish(o: &PublishOpts) -> Result<(), String> {
         body["name"] = json!(n);
     }
     let where_ = if path.is_empty() { repo.clone() } else { format!("{repo}/{path}") };
-    println!("收錄 {where_} 為 {eco} …");
+    say!("收錄 {where_} 為 {eco} …");
     let (status, v) = net::request("POST", &format!("{}/api/publish", net::registry()), &token, Some(&body))?;
     if status == 409 {
         let mut msg = api_error(status, &v);
@@ -243,7 +243,7 @@ pub fn publish(o: &PublishOpts) -> Result<(), String> {
     }
     let p = &v["package"];
     let name = p["name"].as_str().unwrap_or("");
-    println!(
+    say!(
         "{}：{eco}:{name}（{}）\n安裝：rupm install {eco}:{name}",
         if v["updated"] == json!(true) { "已更新" } else { "已收錄" },
         p["description"].as_str().filter(|d| !d.is_empty()).unwrap_or("沒有說明")
@@ -258,7 +258,7 @@ pub fn unpublish(eco: &str, name: &str) -> Result<(), String> {
     if status >= 400 {
         return Err(api_error(status, &v));
     }
-    println!("已移除 {}", v["removed"].as_str().unwrap_or(name));
+    say!("已移除 {}", v["removed"].as_str().unwrap_or(name));
     Ok(())
 }
 

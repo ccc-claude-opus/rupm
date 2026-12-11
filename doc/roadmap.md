@@ -332,9 +332,14 @@ flowchart LR
 - 版本記在各語言自己的檔案，不另外寫 `rupm.lock`（跟「不取代 cargo、npm、pip」一致）：Cargo.toml 的 `rev`、package.json 的 `github:owner/repo#commit`、requirements.txt 的 `套件 @ git+https://github.com/owner/repo@commit`。
 - 實際試過：`rust:ammkrn/nanoda_lib`、`npm:sansolovyov/twinspark-js`、`pip:pallets/itsdangerous@2.2.0` 安裝與移除。
 
-## 之後：CLI 多國語言
+## 2.7：CLI 多國語言 ✓
 
-- [ ] CLI 的訊息抽成字典，依 `LANG` / `RUPM_LANG` 顯示；先做英文，其他語言照網站的字典流程加。
+- [x] 語言：`RUPM_LANG`，再來是 `LC_ALL`、`LC_MESSAGES`、`LANG`；`zh_TW`／`zh_HK` 繁中、`zh_CN`／`zh_SG` 简中，其他語言用英文；都沒設（或 `C`、`POSIX`）維持繁中，跟以前一樣。
+- [x] 做法（`src/i18n.rs`）：原文留在程式裡，`println!` 換成 `say!`。程式裡含中文的字串整句當樣板（`scripts/cli_i18n.py` 抽出，315 句），印出前比對樣板，格式參數的值也照樣翻譯（訊息常常一層包一層），再填進譯文；比對不到的（套件說明、指令輸出）原樣印出，不會像逐字替換那樣改到資料。兩個格式參數緊接著時，前一個不含中文，才分得開。
+- [x] 英文：整句都翻完後，程式裡接起來的全形標點（清單的「、」、括號）換成英文的。說明文字另外維護 `i18n/help.en.txt`。
+- [x] 简中：OpenCC（`tw2sp`）從原文產生，包括說明文字。
+- [x] CI：`scripts/cli_i18n.py --check` 檢查字典不缺、格式參數一致。
+- 之後：其他語言（日、韓、法、德、西）照網站的字典流程加；網站 API 回給 CLI 的文字（例如手動安裝的註解）還是中文。
 
 ## 暫時不做
 

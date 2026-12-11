@@ -91,7 +91,7 @@ pub fn install(eco: &str, full: &str, rref: Option<&str>, sync: bool, python: &s
         let text = crate::manifest::requirements_remove(&text, &pkg).unwrap_or(text);
         if let Some(t) = crate::manifest::requirements_add(&text, &line) {
             std::fs::write("requirements.txt", t).map_err(|e| format!("寫入 requirements.txt 失敗：{e}"))?;
-            println!("已加到 requirements.txt：{line}");
+            say!("已加到 requirements.txt：{line}");
         }
     }
     let reg = registry_name(eco);
@@ -101,9 +101,9 @@ pub fn install(eco: &str, full: &str, rref: Option<&str>, sync: bool, python: &s
         None => String::new(),
     };
     if eco == "pip" && !sync {
-        println!("--no-sync：{eco}:{full} 記到 requirements.txt（還沒安裝；套件 {pkg}，commit {short}{note}）");
+        say!("--no-sync：{eco}:{full} 記到 requirements.txt（還沒安裝；套件 {pkg}，commit {short}{note}）");
     } else {
-        println!("已從 GitHub 安裝 {eco}:{full}（套件 {pkg}，commit {short}{note}）");
+        say!("已從 GitHub 安裝 {eco}:{full}（套件 {pkg}，commit {short}{note}）");
     }
     Ok(())
 }
