@@ -33,5 +33,18 @@ test('沒寫 fields 的（Go）用 GitHub 搜尋的欄位', () => {
 });
 
 test('每個語言都有類別', () => {
-  for (const l of Object.values(LANG)) assert.ok(['proof', 'systems', 'web', 'general', 'functional', 'science', 'hardware', 'mobile'].includes(l.category), l.id);
+  for (const l of Object.values(LANG)) assert.ok(['proof', 'systems', 'web', 'general', 'functional', 'science', 'hardware', 'mobile', 'embedded'].includes(l.category), l.id);
+});
+
+test('PlatformIO / Arduino：PlatformIO Registry 的結果（名稱、版本、星數、網址）', () => {
+  const item = { name: 'DHT sensor library', owner: { username: 'adafruit' }, description: 'DHT11', stars_count: 2118, license: 'MIT', updated_at: '2024-01-02T00:00:00Z', version: { name: '1.4.7' } };
+  const p = toPackage(LANG.platformio, item);
+  assert.equal(p.name, 'adafruit/DHT sensor library');
+  assert.equal(p.version, '1.4.7');
+  assert.equal(p.stars, 2118);
+  assert.equal(p.updated, '2024-01-02');
+  assert.equal(p.url, 'https://registry.platformio.org/libraries/adafruit/DHT sensor library');
+  assert.equal(toPackage(LANG.arduino, item).name, 'DHT sensor library', 'Arduino 用函式庫名稱（arduino-cli lib install 的寫法）');
+  assert.match(LANG.arduino.search.url, /framework:arduino/);
+  assert.equal(LANG.arduino.area, 'hw');
 });

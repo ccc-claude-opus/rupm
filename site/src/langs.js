@@ -43,6 +43,57 @@ export const LANGS = [
     }
   },
   {
+    "id": "arduino",
+    "label": "Arduino",
+    "kind": "adapter",
+    "aliases": [
+      "arduino-cli",
+      "ino"
+    ],
+    "manifest": "*.ino",
+    "tool": "arduino-cli",
+    "category": "embedded",
+    "area": "hw",
+    "source": "Arduino Library Manager（用 PlatformIO Registry 搜尋）",
+    "languages": [],
+    "markers": [
+      "*.ino"
+    ],
+    "exclude_markers": [],
+    "marker_match": [],
+    "marker_reject": [],
+    "name": "",
+    "install": {
+      "style": "command",
+      "command": [
+        "arduino-cli",
+        "lib",
+        "install",
+        "{name}@{version}"
+      ],
+      "command_latest": [
+        "arduino-cli",
+        "lib",
+        "install",
+        "{name}"
+      ]
+    },
+    "search": {
+      "url": "https://api.registry.platformio.org/v3/search?query={q}%20type:library%20framework:arduino&sort=popularity&limit={limit}",
+      "items": "items",
+      "name": "{name}",
+      "fields": {
+        "description": "description",
+        "version": "version.name",
+        "stars": "stars_count",
+        "license": "license",
+        "updated": "updated_at",
+        "url": "https://registry.platformio.org/libraries/{owner.username}/{name}"
+      }
+    },
+    "watch": null
+  },
+  {
     "id": "csharp",
     "label": "C# / .NET",
     "kind": "adapter",
@@ -460,6 +511,58 @@ export const LANGS = [
         "stars": "favers",
         "url": "url",
         "homepage": "repository"
+      }
+    },
+    "watch": null
+  },
+  {
+    "id": "platformio",
+    "label": "PlatformIO",
+    "kind": "adapter",
+    "aliases": [
+      "pio"
+    ],
+    "manifest": "platformio.ini",
+    "tool": "pio",
+    "category": "embedded",
+    "area": "hw",
+    "source": "PlatformIO Registry",
+    "languages": [],
+    "markers": [
+      "platformio.ini"
+    ],
+    "exclude_markers": [],
+    "marker_match": [],
+    "marker_reject": [],
+    "name": "",
+    "install": {
+      "style": "command",
+      "command": [
+        "pio",
+        "pkg",
+        "install",
+        "--library",
+        "{name}@{version}"
+      ],
+      "command_latest": [
+        "pio",
+        "pkg",
+        "install",
+        "--library",
+        "{name}"
+      ]
+    },
+    "search": {
+      "url": "https://api.registry.platformio.org/v3/search?query={q}%20type:library&sort=popularity&limit={limit}",
+      "items": "items",
+      "name": "{owner.username}/{name}",
+      "fields": {
+        "description": "description",
+        "version": "version.name",
+        "stars": "stars_count",
+        "license": "license",
+        "updated": "updated_at",
+        "url": "https://registry.platformio.org/libraries/{owner.username}/{name}"
       }
     },
     "watch": null

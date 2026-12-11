@@ -112,6 +112,8 @@ queries = ["language:Veryl pushed:>={since}", "topic:veryl pushed:>={since}"]
 | `veryl` | indexed | `Veryl.toml` 的 `[dependencies]` | `name = { github = "owner/repo", version = "x.y.z" }`，再 `veryl update`；版本來自 `Veryl.pub` |
 | `zig` | indexed | `build.zig.zon` | `zig fetch --save=<名稱> git+<網址>#<commit>`（zig 會算 hash） |
 | `verilog` | indexed | `ip/<名稱>/`、`ip/rupm.f` | 下載 IP 核心，`.v` / `.sv` 列進 `ip/rupm.f`，`.vh` / `.svh` 的資料夾加 `+incdir+`；模擬或合成時用 `-f ip/rupm.f` |
+| `arduino` | adapter（PlatformIO Registry 的 `framework:arduino`） | 不寫專案檔（`*.ino` 用來判斷專案） | `arduino-cli lib install "<名稱>@<版本>"`，裝到 Arduino 的 libraries 資料夾 |
+| `platformio` | adapter（PlatformIO Registry） | `platformio.ini` 的 `lib_deps` | `pio pkg install --library "owner/名稱@版本"` |
 | `go` | adapter | `go.mod` | `go get <模組>@<版本>` |
 | `julia` | adapter | `Project.toml` | `Pkg.add` |
 | `ruby` | adapter（RubyGems） | `Gemfile` | `bundle add` |

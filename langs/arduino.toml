@@ -1,0 +1,32 @@
+# Arduino：Arduino 沒有搜尋 API（只有一個很大的 library_index.json），改用 PlatformIO Registry 裡 framework:arduino 的函式庫
+# （同一批函式庫，名稱也一樣）；安裝用 arduino-cli lib install（裝到 Arduino 的 libraries 資料夾，所有 sketch 共用）
+id = "arduino"
+label = "Arduino"
+aliases = ["arduino-cli", "ino"]
+kind = "adapter"
+category = "embedded"
+area = "hw"
+manifest = "*.ino"
+tool = "arduino-cli"
+source = "Arduino Library Manager（用 PlatformIO Registry 搜尋）"
+
+[search]
+url = "https://api.registry.platformio.org/v3/search?query={q}%20type:library%20framework:arduino&sort=popularity&limit={limit}"
+items = "items"
+name = "{name}"
+[search.fields]
+description = "description"
+version = "version.name"
+stars = "stars_count"
+license = "license"
+updated = "updated_at"
+url = "https://registry.platformio.org/libraries/{owner.username}/{name}"
+
+[install]
+style = "command"
+command = ["arduino-cli", "lib", "install", "{name}@{version}"]
+command_latest = ["arduino-cli", "lib", "install", "{name}"]
+remove_command = ["arduino-cli", "lib", "uninstall", "{name}"]
+
+[new]
+command = ["arduino-cli", "sketch", "new", "{name}"]

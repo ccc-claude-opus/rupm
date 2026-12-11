@@ -115,7 +115,8 @@ export default {
         const area = url.searchParams.get('area') || 'all';
         if (area !== 'all' && !AREAS.includes(area)) return json({ error: `area 只能是 all、${AREAS.join('、')}` }, 400);
         const ecos = eco === 'all'
-          ? ECOSYSTEMS.filter((e) => (area === 'all' || e.area === area) && !(LANG[e.id] && LANG[e.id].search)).map((e) => e.id)
+          // 軟體套件的轉接語言（Go、Julia、Ruby…）要指定才搜，避免每次都用到 GitHub 等外部搜尋的額度；硬體類的 Arduino、PlatformIO 一起搜
+          ? ECOSYSTEMS.filter((e) => (area === 'all' || e.area === area) && (!(LANG[e.id] && LANG[e.id].search) || e.area !== 'lib')).map((e) => e.id)
           : [eco];
         if (ecos.some((e) => !ECOSYSTEMS.find((x) => x.id === e))) return json({ error: `不支援的 eco：${eco}` }, 400);
         const parts = await Promise.all(ecos.map((e) => search(env, e, q, limit, scope, task).catch((err) => ({ eco: e, error: String(err.message || err), results: [] }))));
@@ -128,6 +129,10 @@ export default {
           // AI 模型：Hugging Face 的熱門（trending），可用 task 過濾
           const task = url.searchParams.get('task') || '';
           return json({ eco, results: (await topHF(50, task, UA)).map(withInstall) });
+        }
+        if (LANG[eco] && LANG[eco].search && LANG[eco].area !== 'lib' && !INDEXED.includes(eco)) {
+          // 硬體類的轉接語言（Arduino、PlatformIO）：registry 依熱門度排序的前 50 個
+          return json({ eco, results: (await searchAdapter(env, LANG[eco], '', 50, UA)).map(withInstall) });
         }
         if (!INDEXED.includes(eco)) return json({ error: `top 只有 ${INDEXED.join('、')}` }, 400);
         const { results } = await env.DB.prepare('SELECT data FROM packages WHERE eco = ? ORDER BY stars DESC').bind(eco).all();

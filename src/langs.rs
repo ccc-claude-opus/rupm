@@ -750,12 +750,24 @@ mod tests {
         assert_eq!(get("veryl").unwrap().area(), "hw");
         assert_eq!(get("zig").unwrap().area(), "lib");
         // 2.1：應用（style = "app"，沒有 manifest，不會被當成目前專案的語言）
+        for id in ["arduino", "platformio"] {
+            assert_eq!(get(id).unwrap().area(), "hw", "{id}");
+        }
         for id in ["ios", "android", "react", "vue", "html"] {
             let l = get(id).unwrap();
             assert_eq!((l.area(), l.install.style.as_str(), l.manifest.as_str()), ("app", "app", ""), "{id}");
             assert!(!l.markers.is_empty() && !l.marker_match.is_empty(), "{id}");
         }
         assert_eq!(get("xcode").unwrap().id, "ios");
+    }
+
+    #[test]
+    fn platformio_lib_deps() {
+        let p = get("platformio").unwrap().list.as_ref().unwrap().pattern.clone().unwrap();
+        let re = RegexBuilder::new(&p).multi_line(true).build().unwrap();
+        let ini = "[env:uno]\nboard = uno\nbuild_flags =\n    -DFOO=1\nlib_deps =\n    adafruit/DHT sensor library@^1.4.6\n    fastled/FastLED @ 3.9.0\n    bblanchon/ArduinoJson\n";
+        let got: Vec<String> = re.captures_iter(ini).map(|c| c.iter().skip(1).flatten().map(|m| m.as_str()).collect::<Vec<_>>().join(" ")).collect();
+        assert_eq!(got, ["adafruit/DHT sensor library ^1.4.6", "fastled/FastLED 3.9.0", "bblanchon/ArduinoJson"]);
     }
 
     #[test]

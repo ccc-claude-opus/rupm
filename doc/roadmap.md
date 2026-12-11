@@ -256,7 +256,7 @@ flowchart LR
 | 2.0 ✓ | 四大類架構 | `area` 欄位（描述檔與 API）；網站最上面的領域選單，每類各自的常用語言、更多語言選單、首頁與目錄；Cloudflare 移到應用類、Verilog 與 Veryl 移到硬體類；`rupm search --area` |
 | 2.1 ✓ | 應用類 | iOS（`*.xcodeproj`）、Android（`com.android.application`）、React、Vue（`package.json`）、純前端 HTML（`index.html`）：判斷規則、GitHub 收錄、`rupm install` 用 git clone 並提示怎麼跑 |
 | 2.2 ✓ | AI 模型 | Hugging Face：搜尋、任務過濾、模型頁（任務、函式庫、授權、大小、是否 gated）；`rupm install hf:…` 呼叫 `hf download`，預設放 Hugging Face 共用快取，`rupm.lock` 記 revision |
-| 2.3 | 硬體類 | Arduino（`arduino-cli lib install`）、PlatformIO（`pio pkg install`）；評估 VHDL、Chisel、FuseSoC |
+| 2.3 ✓ | 硬體類 | Arduino（`arduino-cli lib install`）、PlatformIO（`pio pkg install`）；評估 VHDL、Chisel、FuseSoC |
 | 之後 | | Flutter、Electron、Tauri 等更多應用；資料集、Ollama；發現還沒發佈的套件；CLI 多國語言 |
 
 ### 相容性
@@ -291,6 +291,13 @@ flowchart LR
 - [x] CLI：`rupm install hf:owner/name[@版本] [--to 資料夾]` 先問 Hugging Face 那個版本的 commit，再 `hf download --revision <commit>`；`rupm.lock` 記 `rev` 與 `commit`；`rupm install` 照 lock 還原、`outdated` / `update` 看分支有沒有新 commit、`remove` 只改 lock、`list` 列出。
 - [x] token 一律交給 `hf auth login`，rupm 不碰；要申請的模型安裝時提醒。
 - 之後：資料集（`hf download --repo-type dataset`）、Ollama、GGUF 檔案挑選（`--include`）。
+
+## 2.3：硬體類（Arduino、PlatformIO）
+
+- [x] 描述檔 `platformio`（PlatformIO Registry 的搜尋 API，依熱門度；`pio pkg install --library` 寫進 `platformio.ini` 的 `lib_deps`，`rupm list` 讀 `lib_deps`）與 `arduino`（Arduino 沒有搜尋 API，用 PlatformIO Registry 裡 `framework:arduino` 的函式庫，名稱相同；`arduino-cli lib install`）。兩個都是 `area = "hw"`、`category = "embedded"`。
+- [x] 全領域搜尋：軟體套件的轉接語言（Go、Ruby…）仍要用 `-e` 指定，硬體類的轉接語言跟 Verilog、Veryl 一起搜（`rupm search dht --area hw`、網站的硬體專案區）。
+- [x] 網站：硬體專案區的語言列是 Arduino、PlatformIO、Verilog、Veryl；首頁有 Arduino、PlatformIO 的熱門函式庫（`/api/v1/top?eco=arduino`，registry 依熱門度的前 50 個）。
+- 評估過但先不做：VHDL（沒有共通的套件格式，可以先用 `verilog` 的 vendor 方式下載）、Chisel（Scala 的 Maven 套件）、FuseSoC（core 檔案；之後可以把 `.core` 當成 Verilog 收錄的判斷）。
 
 ## 之後：發現還沒發佈的套件（npm、Rust、Python 等）
 

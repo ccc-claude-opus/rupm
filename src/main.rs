@@ -65,6 +65,7 @@ Cloudflare 應用（Cloudflare Workers / rucloud）：
   rupm install veryl:<套件>                 加到 Veryl.toml 的 [dependencies]，再 veryl update
   rupm install zig:<套件>                   zig fetch --save（寫進 build.zig.zon）
   rupm install verilog:<IP>                 下載到 ip/<名稱>，HDL 檔案列進 ip/rupm.f（模擬、合成用 -f ip/rupm.f）
+  rupm install arduino:ArduinoJson         arduino-cli lib install；pio:owner/名稱 用 pio pkg install（platformio.ini）
   rupm install go:github.com/gin-gonic/gin  go get；julia:<套件> 用 Pkg.add
   rupm install app:friendbook               下載應用資料夾，npm install / build，再 rucloud deploy
   rupm install https://github.com/ccc-claude-opus/rucloud/tree/main/apps/friendbook
@@ -175,7 +176,7 @@ fn run(args: &[String]) -> Result<(), String> {
                 // （轉接的 Go、Julia 用 -e 指定，避免每次都用到 GitHub 搜尋的額度）
                 _ => all_ecos()
                     .into_iter()
-                    .filter(|e| ECOS.contains(e) || indexed_eco(e))
+                    .filter(|e| ECOS.contains(e) || indexed_eco(e) || eco_area(e) != "lib")
                     .filter(|e| area == "all" || eco_area(e) == area)
                     .map(String::from)
                     .collect(),

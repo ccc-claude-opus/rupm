@@ -13,10 +13,10 @@
   // 領域（2.0）：最上面的領域選單；每個領域的語言列只放常用的，其他放在「更多語言」選單（依類別分組）與語言目錄（#langs）
   const AREAS = [['lib', '軟體套件'], ['app', '應用'], ['hw', '硬體專案'], ['ai', 'AI 模型']];
   const AREA_LABEL = Object.fromEntries(AREAS);
-  const HOT = { lib: '熱門套件', app: '熱門應用', hw: '熱門專案', ai: '熱門模型' };
-  const PRIMARY = { lib: ['lean', 'cpp'], app: ['app', 'react', 'vue', 'html', 'ios', 'android'], hw: ['verilog', 'veryl'], ai: ['hf'] };
+  const HOT = { lib: '熱門套件', app: '熱門應用', hw: '熱門套件', ai: '熱門模型' };
+  const PRIMARY = { lib: ['lean', 'cpp'], app: ['app', 'react', 'vue', 'html', 'ios', 'android'], hw: ['arduino', 'platformio', 'verilog', 'veryl'], ai: ['hf'] };
   // 不在 rupm 索引、但有熱門清單（/api/top）的來源
-  const TOP_EXTRA = ['hf'];
+  const TOP_EXTRA = ['hf', 'arduino', 'platformio'];
   // AI 模型的任務（Hugging Face 的 pipeline_tag；跟 site/src/hf.js 的 TASKS 一致）
   const TASKS = [
     ['text-generation', '文字生成'], ['image-text-to-text', '圖文對話（多模態）'], ['text-to-image', '文字生成圖片'],
@@ -39,7 +39,7 @@ rupm install                               # 別人 clone 專案後，照 rupm.l
   const HERO = {
     lib: ['rupm 多語言套件搜尋', 'rupm 替 Lean（lake）與 C/C++（conan / CMake）整理 GitHub 上最重要的前 100 個套件；Rust、npm、pip、Go、Ruby 等直接轉接官方 registry。'],
     app: ['應用', '可以直接跑、部署或改寫的完整專案：Cloudflare Workers / rucloud 應用（rupm install 直接部署）、React 與 Vue 網頁應用、純前端（HTML + CSS + JavaScript）應用、iOS 與 Android 應用（rupm install 下載並告訴你怎麼跑起來）。'],
-    hw: ['硬體專案', '晶片設計、FPGA 與嵌入式。目前收錄 Verilog / SystemVerilog 與 Veryl；Arduino、PlatformIO 即將加入（2.3）。'],
+    hw: ['硬體專案', '嵌入式、晶片設計與 FPGA：Arduino 與 PlatformIO 的函式庫（rupm install 呼叫 arduino-cli、pio），以及 Verilog / SystemVerilog、Veryl 的 IP 與套件。'],
     ai: ['AI 模型', '搜尋 Hugging Face 上的模型：依任務過濾，模型頁顯示參數量、大小、授權與是否需要申請；rupm install 用 hf download 下載，並在 rupm.lock 記下版本，讓整個團隊用同一個模型。'],
   };
   const areaSelect = document.getElementById('area-select');
@@ -49,7 +49,7 @@ rupm install                               # 別人 clone 專案後，照 rupm.l
   const primary = () => PRIMARY[currentArea] || [];
   const CATEGORIES = [
     ['proof', '證明與數學'], ['systems', '系統程式'], ['web', '網頁與伺服器'], ['general', '應用程式'],
-    ['functional', '函數式'], ['science', '科學計算'], ['hardware', '硬體描述'], ['mobile', '行動應用'], ['ml', '機器學習'],
+    ['functional', '函數式'], ['science', '科學計算'], ['hardware', '硬體描述'], ['mobile', '行動應用'], ['ml', '機器學習'], ['embedded', '嵌入式'],
   ];
   const moreLangs = document.getElementById('more-langs');
   const INSTALL_CODE = `cargo install rupm
@@ -264,7 +264,7 @@ rupm publish --github     # 或用 owner/repo[/子資料夾] 當名稱`;
       return `<div class="hot-column">
         <h2>${esc(ECO[eco].label)} ${HOT[areaOf(eco)] || '熱門套件'}</h2>
         ${error ? `<p class="group-error" role="alert">${esc(error)}</p>` : hotList(packages, eco)}
-        <a class="see-all" href="${eco === 'hf' ? searchHash('', 'hf') : `#eco=${eco}`}">${eco === 'hf' ? '看更多 →' : '看全部 100 個 →'}</a>
+        <a class="see-all" href="#eco=${eco}">${TOP_EXTRA.includes(eco) ? '看更多 →' : '看全部 100 個 →'}</a>
       </div>`;
     }).join('');
     document.title = area === 'lib' ? 'rupm — 多語言套件搜尋' : `rupm — ${title}`;

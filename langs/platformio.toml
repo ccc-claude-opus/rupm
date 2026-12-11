@@ -1,0 +1,36 @@
+# PlatformIO：轉接 PlatformIO Registry 的搜尋（依熱門度）；安裝用 pio pkg install（寫進 platformio.ini 的 lib_deps）
+id = "platformio"
+label = "PlatformIO"
+aliases = ["pio"]
+kind = "adapter"
+category = "embedded"
+area = "hw"
+manifest = "platformio.ini"
+tool = "pio"
+source = "PlatformIO Registry"
+
+[search]
+url = "https://api.registry.platformio.org/v3/search?query={q}%20type:library&sort=popularity&limit={limit}"
+items = "items"
+name = "{owner.username}/{name}"
+[search.fields]
+description = "description"
+version = "version.name"
+stars = "stars_count"
+license = "license"
+updated = "updated_at"
+url = "https://registry.platformio.org/libraries/{owner.username}/{name}"
+
+[install]
+style = "command"
+command = ["pio", "pkg", "install", "--library", "{name}@{version}"]
+command_latest = ["pio", "pkg", "install", "--library", "{name}"]
+remove_command = ["pio", "pkg", "uninstall", "--library", "{name}"]
+
+[list]
+# lib_deps 的每一行：owner/名稱@版本（名稱可以有空白）
+pattern = '''^[ \t]+([\w.-]+/[^@\r\n]*[^@\s])(?:\s*@\s*(\S+))?[ \t]*$'''
+
+[new]
+command = ["pio", "project", "init", "--board", "uno"]
+in_dir = true

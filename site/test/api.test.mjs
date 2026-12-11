@@ -14,7 +14,7 @@ const get = async (path) => {
 test('ecosystems：內建的七種語言加上描述檔的語言', async () => {
   const { status, body } = await get('/api/ecosystems');
   assert.equal(status, 200);
-  assert.deepEqual(body.map((e) => e.id), ['lean', 'cpp', 'rust', 'npm', 'pip', 'app', 'hf', 'android', 'csharp', 'dart', 'deno', 'gleam', 'go', 'html', 'ios', 'julia', 'php', 'r', 'react', 'ruby', 'verilog', 'veryl', 'vue', 'zig']);
+  assert.deepEqual(body.map((e) => e.id), ['lean', 'cpp', 'rust', 'npm', 'pip', 'app', 'hf', 'android', 'arduino', 'csharp', 'dart', 'deno', 'gleam', 'go', 'html', 'ios', 'julia', 'php', 'platformio', 'r', 'react', 'ruby', 'verilog', 'veryl', 'vue', 'zig']);
   assert.ok(body.every((e) => e.category), '每個語言都有類別');
   assert.deepEqual(body.filter((e) => e.indexed).map((e) => e.id), ['lean', 'cpp', 'app', 'android', 'html', 'ios', 'react', 'verilog', 'veryl', 'vue', 'zig']);
 });
@@ -23,7 +23,7 @@ test('領域 area：ecosystems 帶 area、可過濾；search 的 eco=all 只搜�
   const all = (await get('/api/ecosystems')).body;
   assert.ok(all.every((e) => ['lib', 'app', 'hw', 'ai'].includes(e.area)), '每個語言都有領域');
   assert.equal(all.find((e) => e.id === 'app').area, 'app');
-  assert.deepEqual((await get('/api/ecosystems?area=hw')).body.map((e) => e.id), ['verilog', 'veryl']);
+  assert.deepEqual((await get('/api/ecosystems?area=hw')).body.map((e) => e.id), ['arduino', 'platformio', 'verilog', 'veryl']);
   assert.deepEqual((await get('/api/ecosystems?area=ai')).body.map((e) => e.id), ['hf']);
   assert.equal((await get('/api/search?q=x&eco=hf&task=nope')).status, 400, '不認得的任務');
   assert.ok((await get('/api/tasks')).body.includes('text-generation'));
@@ -33,7 +33,7 @@ test('領域 area：ecosystems 帶 area、可過濾；search 的 eco=all 只搜�
   assert.ok(lib.includes('cpp') && !lib.includes('app') && !lib.includes('verilog'), 'lib 只搜軟體套件');
   assert.deepEqual(await ecos(''), await ecos('&area=all'), '沒寫 area 跟 1.x 一樣搜全部領域');
   assert.deepEqual(await ecos('&area=app'), ['app', 'android', 'html', 'ios', 'react', 'vue']);
-  assert.deepEqual(await ecos('&area=hw'), ['verilog', 'veryl']);
+  assert.deepEqual(await ecos('&area=hw'), ['arduino', 'platformio', 'verilog', 'veryl'], '硬體類的轉接語言一起搜');
   assert.ok((await ecos('&area=all')).includes('app'));
   assert.equal((await get('/api/search?q=json&area=x')).status, 400);
 });

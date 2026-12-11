@@ -134,7 +134,7 @@ rupm new lean-c hello-ffi                        # template: Lean calling C via 
 cd hello-ffi && rupm sync && lake build && .lake/build/bin/hello-ffi
 ```
 
-### Veryl, Zig, Verilog, Go, Julia, Ruby, PHP, Dart, C#, Gleam, Deno, R (Language Descriptors)
+### Veryl, Zig, Verilog, Arduino, PlatformIO, Go, Julia, Ruby, PHP, Dart, C#, Gleam, Deno, R (Language Descriptors)
 
 These languages are defined by descriptors in [`langs/`](langs). Adding a language does not require code changes; see [doc/add-language.md](doc/add-language.md).
 
@@ -153,7 +153,12 @@ rupm install csharp:Newtonsoft.Json              # dotnet add package (NuGet)
 rupm install gleam:lustre                        # gleam add (Hex)
 rupm install deno:@std/path                      # deno add jsr:… (JSR)
 rupm install r:jsonlite                          # install.packages (R-universe / CRAN)
+rupm search dht --area hw                        # Hardware: Arduino and PlatformIO libraries plus Verilog and Veryl
+rupm install "arduino:DHT sensor library"        # arduino-cli lib install (into Arduino's libraries folder, shared by all sketches)
+rupm install "pio:adafruit/DHT sensor library@^1.4.7"   # pio pkg install --library (adds it to lib_deps in platformio.ini)
 ```
+
+Arduino has no search API (only one large `library_index.json`), so Arduino libraries are searched through the `framework:arduino` libraries in the PlatformIO Registry; the names are the same as in the Arduino Library Manager.
 
 ### iOS, Android, React, Vue and Pure Front-end Apps (2.1)
 
