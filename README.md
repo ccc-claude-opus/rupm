@@ -97,6 +97,9 @@ rupm tree             # rupm.lock 的依賴，加上 lake 的間接依賴
 rupm doctor           # 檢查 git、elan、lake、cmake、conan、node、rucloud… 有沒有裝，缺的給安裝方式
 rupm clean            # 列出各種快取（Lean toolchain、elan 暫存、cargo / npm / pip、rupm 下載快取），問過才刪
 rupm clean lean npm   # 只清指定語言；--dry-run 只列、--yes 不問（不指定語言就問要清哪幾種）
+rupm setup            # 列出語言環境（elan、rustup、node、python、cmake、conan…）的狀態，問要裝哪些
+rupm setup lean rust  # 只裝指定語言；預設用免 sudo 的官方 script，--sudo 才代跑系統安裝
+                      # --dry-run 只列指令、--yes 不問、--upgrade 已裝的也更新
 ```
 
 ### Lean 版本相容
@@ -153,7 +156,7 @@ cd hello-ffi && rupm sync && lake build && .lake/build/bin/hello-ffi
 
 ### Veryl、Zig、Verilog、Arduino、PlatformIO、Go、Julia、Ruby、PHP、Dart、C#、Gleam、Deno、R（語言描述檔）
 
-這些語言由 [`langs/`](langs) 的描述檔定義，加一種語言不必改程式，見 [doc/add-language.md](doc/add-language.md)。
+這些語言由 [`langs/`](langs) 的描述檔定義，加一種語言不必改程式，見 [doc/add-language.md](doc/add-language.md)。有 `[setup]` 的語言可以用 `rupm setup <id>` 安裝工具。
 
 ```bash
 rupm langs                                       # 列出支援的語言

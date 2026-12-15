@@ -685,7 +685,12 @@ pub fn doctor() -> Result<(), String> {
             Err(e) => say!("  ✗ {e}"),
         }
     }
-    if missing_needed > 0 { Err(format!("缺少 {missing_needed} 個這個專案需要的工具")) } else { Ok(()) }
+    if missing_needed > 0 {
+        say!("\x1b[2m缺少的工具可以用 rupm setup <語言> 安裝（例如 rupm setup lean cpp）\x1b[0m");
+        Err(format!("缺少 {missing_needed} 個這個專案需要的工具"))
+    } else {
+        Ok(())
+    }
 }
 
 // ---------------------------------------------------------------- new

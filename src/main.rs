@@ -18,6 +18,7 @@ mod manifest;
 mod net;
 mod project;
 mod publish;
+mod setup;
 
 use manifest::*;
 use serde_json::Value;
@@ -52,6 +53,10 @@ const HELP: &str = "rupm — 軟體套件、應用、硬體專案與 AI 模型�
   rupm clean [語言...] [--dry-run] [--yes]  清快取：沒在用的 Lean toolchain、elan 下載暫存、cargo / npm / pip 的快取、
                                             rupm 的原始碼與下載快取（先列出要刪什麼、問過才刪；不指定語言就問要清哪幾種；
                                             --dry-run 只列、--yes 不問）
+  rupm setup [語言...] [--dry-run] [--yes] [--upgrade] [--sudo] [--manager auto|brew|apt|dnf|pacman|winget|script]
+                                            安裝語言環境（elan、rustup、node、python、cmake、conan…）；不指定語言就問要裝哪些；
+                                            預設用免 sudo 的官方 script，--sudo 才代跑需要 root 的系統安裝；
+                                            --dry-run 只列、--yes 不問、--upgrade 已裝的也更新
   rupm new lean <名稱> [--toolchain v4.x.0]  用最新的 Lean 正式版建立專案
   rupm new lean-c <名稱>                    範本：Lean 呼叫 C（FFI），C 函式庫用 rupm 裝（見 rupm.toml）
   rupm new <語言> <名稱>                    描述檔語言的新專案（veryl new、zig init、go mod init…）
@@ -158,7 +163,7 @@ fn run(args: &[String]) -> Result<(), String> {
                 skip = false;
             } else if a == "--bin" && exe.is_some() {
                 skip = true;
-            } else if matches!(a.as_str(), "-e" | "--eco" | "-n" | "--limit" | "--to" | "--app" | "--admin" | "--name" | "--path" | "--branch" | "--repo" | "--token" | "--toolchain" | "--in" | "--area" | "--task" | "--quant" | "--port" | "--host") {
+            } else if matches!(a.as_str(), "-e" | "--eco" | "-n" | "--limit" | "--to" | "--app" | "--admin" | "--name" | "--path" | "--branch" | "--repo" | "--token" | "--toolchain" | "--in" | "--area" | "--task" | "--quant" | "--port" | "--host" | "--manager") {
                 skip = true;
             } else if !a.starts_with("--") {
                 v.push(a);
@@ -272,6 +277,14 @@ fn run(args: &[String]) -> Result<(), String> {
         "tree" => project::tree(),
         "doctor" => project::doctor(),
         "clean" | "gc" => clean::clean(&positional.iter().map(|s| s.to_string()).collect::<Vec<_>>(), flag("--dry-run"), flag("--yes")),
+        "setup" | "env" => setup::setup(
+            &positional.iter().map(|s| s.to_string()).collect::<Vec<_>>(),
+            flag("--dry-run"),
+            flag("--yes"),
+            flag("--upgrade"),
+            flag("--sudo"),
+            opt("--manager", "--manager").as_deref(),
+        ),
         "audit" => audit::audit(),
         "sync" => crate::sync::sync(&opts),
         "langs" | "languages" => {

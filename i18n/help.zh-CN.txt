@@ -23,6 +23,10 @@ rupm — 软件包、应用、硬件项目与 AI 模型的管理器（Lean、C/C
   rupm clean [语言...] [--dry-run] [--yes]  清缓存：没在用的 Lean toolchain、elan 下载暂存、cargo / npm / pip 的缓存、
                                             rupm 的源代码与下载缓存（先列出要删什么、问过才删；不指定语言就问要清哪几种；
                                             --dry-run 只列、--yes 不问）
+  rupm setup [语言...] [--dry-run] [--yes] [--upgrade] [--sudo] [--manager auto|brew|apt|dnf|pacman|winget|script]
+                                            安装语言环境（elan、rustup、node、python、cmake、conan…）；不指定语言就问要装哪些；
+                                            默认用免 sudo 的官方 script，--sudo 才代跑需要 root 的系统安装；
+                                            --dry-run 只列、--yes 不问、--upgrade 已装的也更新
   rupm new lean <名称> [--toolchain v4.x.0]  用最新的 Lean 正式版创建项目
   rupm new lean-c <名称>                    范本：Lean 调用 C（FFI），C 函数库用 rupm 装（见 rupm.toml）
   rupm new <语言> <名称>                    描述档语言的新项目（veryl new、zig init、go mod init…）

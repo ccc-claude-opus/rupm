@@ -97,6 +97,9 @@ rupm tree             # Show rupm.lock dependencies plus Lake's transitive depen
 rupm doctor           # Check whether git, elan, lake, cmake, conan, node, rucloud, and other tools are installed, and show installation instructions for missing ones
 rupm clean            # List all caches (Lean toolchains, elan leftovers, cargo / npm / pip, rupm download cache); delete only after you confirm
 rupm clean lean npm   # Clean only the named languages; --dry-run lists, --yes skips the question (without languages it asks which ones)
+rupm setup            # List language environments (elan, rustup, node, python, cmake, conan...) and ask which to install
+rupm setup lean rust  # Install only the named languages; uses sudo-free official scripts by default (--sudo runs system installs)
+                      # --dry-run only lists commands, --yes skips the question, --upgrade updates installed ones
 ```
 
 ### Lean Version Compatibility
@@ -153,7 +156,7 @@ cd hello-ffi && rupm sync && lake build && .lake/build/bin/hello-ffi
 
 ### Veryl, Zig, Verilog, Arduino, PlatformIO, Go, Julia, Ruby, PHP, Dart, C#, Gleam, Deno, R (Language Descriptors)
 
-These languages are defined by descriptors in [`langs/`](langs). Adding a language does not require code changes; see [doc/add-language.md](doc/add-language.md).
+These languages are defined by descriptors in [`langs/`](langs). Adding a language does not require code changes; see [doc/add-language.md](doc/add-language.md). Languages with a `[setup]` section can install their tools with `rupm setup <id>`.
 
 ```bash
 rupm langs                                       # List supported languages

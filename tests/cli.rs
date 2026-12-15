@@ -721,3 +721,64 @@ fn rupm_toml_sync() {
     let (ok, out) = rupm_env(&d, &reg, &["sync"], &env);
     assert!(!ok && out.contains("不支援的語言"), "{out}");
 }
+
+#[test]
+#[cfg(unix)]
+fn setup_installs_from_descriptor() {
+    use std::os::unix::fs::PermissionsExt;
+    let d = tmpdir("setup");
+    let _ = fs::remove_dir_all(&d);
+    let home = d.join("home");
+    let bin = d.join("bin");
+    fs::create_dir_all(&bin).unwrap();
+    let brew = bin.join("brew");
+    fs::write(&brew, "#!/bin/sh\nmkdir -p \"$HOME/.local/bin\"\nprintf '#!/bin/sh\\necho \"demo 2.0\"\\n' > \"$HOME/.local/bin/$2\"\nchmod +x \"$HOME/.local/bin/$2\"\n").unwrap();
+    fs::set_permissions(&brew, fs::Permissions::from_mode(0o755)).unwrap();
+    let langs = d.join("rupm/langs");
+    fs::create_dir_all(&langs).unwrap();
+    fs::write(
+        langs.join("demo.toml"),
+        r#"id = "demo"
+label = "Demo"
+kind = "adapter"
+manifest = "demo.toml"
+tool = "demo"
+
+[install]
+style = "command"
+command = ["demo", "add"]
+
+[setup]
+docs = "https://example.com/demo"
+brew = ["brew", "install", "demo"]
+"#,
+    )
+    .unwrap();
+    let run = |args: &[&str]| {
+        let out = Command::new(env!("CARGO_BIN_EXE_rupm"))
+            .args(args)
+            .current_dir(&d)
+            .env("HOME", &home)
+            .env("RUPM_HOME", d.join("rupm"))
+            .env("PATH", format!("{}:/usr/bin:/bin:/usr/sbin:/sbin", bin.display()))
+            .env("RUPM_LANG", "en")
+            .env_remove("ELAN_HOME")
+            .output()
+            .unwrap();
+        (out.status.success(), String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr))
+    };
+    // --dry-run 只列指令
+    let (ok, out) = run(&["setup", "demo", "--dry-run"]);
+    assert!(ok && out.contains("brew install demo"), "{out}");
+    assert!(!home.join(".local/bin/demo").exists());
+    // --yes 沒指定語言：直接報錯
+    let (ok, _) = run(&["setup", "--yes"]);
+    assert!(!ok);
+    // 依描述檔的 [setup] 安裝，裝完再檢查一次
+    let (ok, out) = run(&["setup", "demo", "--manager", "brew", "--yes"]);
+    assert!(ok && out.contains("demo 2.0"), "{out}");
+    assert!(home.join(".local/bin/demo").exists());
+    // 已經裝好了，不會再跑
+    let (ok, out) = run(&["setup", "demo", "--yes"]);
+    assert!(ok && !out.contains("brew install demo"), "{out}");
+}

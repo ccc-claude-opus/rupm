@@ -96,6 +96,29 @@ stars = 1
 queries = ["language:Veryl pushed:>={since}", "topic:veryl pushed:>={since}"]
 ```
 
+### `[setup]`：`rupm setup` 怎麼安裝語言環境
+
+`rupm setup <id>` 會檢查這個語言的工具，缺的用下面的指令安裝（先列出、問過才裝）。沒寫 `[setup]` 的語言不會出現在 `rupm setup`。
+
+```toml
+[setup]
+check = ["go", "version"]         # 判斷已裝（省略時用 tool --version）
+docs = "https://go.dev/dl/"       # 沒有安裝指令時顯示的文件
+brew = ["brew", "install", "go"]
+apt = ["apt-get", "install", "-y", "golang-go"]    # apt/dnf/pacman 會自動加 sudo
+dnf = ["dnf", "install", "-y", "golang"]
+pacman = ["pacman", "-S", "--noconfirm", "go"]
+winget = ["winget", "install", "GoLang.Go"]
+script = "curl -fsSL https://go.dev/dl/example.sh | sh"   # 使用者級安裝（預設免 sudo，auto 優先使用）
+upgrade = "go version"            # 搭配 rupm setup --upgrade 更新
+sudo = false                      # script 需要 sudo 才設 true（使用者要加 --sudo 才會執行）
+```
+
+- 指令都是完整的命令列（第一個是程式）。
+- `--manager auto`（預設）先用 `script`（Windows 除外），沒有才用系統套件管理器；也可以指定 `brew`、`apt`、`dnf`、`pacman`、`winget`、`script`。
+- 預設不代跑 sudo：需要 root 的指令只印出來，加 `--sudo` 才執行。
+- 不指定語言時列出所有語言的狀態；`--dry-run` 只列、`--yes` 不問（要指定語言）。
+
 ## 步驟
 
 1. 寫 `langs/<id>.toml`（參考 [veryl.toml](../langs/veryl.toml)、[zig.toml](../langs/zig.toml)、[verilog.toml](../langs/verilog.toml)、[go.toml](../langs/go.toml)）。

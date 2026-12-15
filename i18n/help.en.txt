@@ -24,6 +24,10 @@ Usage:
   rupm clean [lang...] [--dry-run] [--yes]  Free up space: unused Lean toolchains, elan download leftovers, cargo / npm / pip caches,
                                             rupm's source and download caches (lists what it will delete and asks first; without
                                             languages it asks which ones; --dry-run only lists, --yes skips the question)
+  rupm setup [lang...] [--dry-run] [--yes] [--upgrade] [--sudo] [--manager auto|brew|apt|dnf|pacman|winget|script]
+                                            Install language environments (elan, rustup, node, python, cmake, conan...); without
+                                            languages it asks which ones; uses sudo-free official scripts by default (--sudo
+                                            runs root installs); --dry-run only lists, --yes skips the question, --upgrade updates
   rupm new lean <name> [--toolchain v4.x.0] Create a project with the latest stable Lean
   rupm new lean-c <name>                    Template: Lean calling C (FFI), with C libraries installed by rupm (see rupm.toml)
   rupm new <language> <name>                New project for a descriptor language (veryl new, zig init, go mod init…)

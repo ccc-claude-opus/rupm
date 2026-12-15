@@ -57,6 +57,9 @@ pub struct Lang {
     pub new: Option<New>,
     #[serde(default)]
     pub list: Option<List>,
+    /// 安裝語言環境（rupm setup）的配方
+    #[serde(default)]
+    pub setup: Option<Setup>,
 }
 
 #[derive(Debug, Clone, Deserialize, Default)]
@@ -124,6 +127,34 @@ pub struct New {
 pub struct List {
     pub pattern: Option<String>,
     pub table: Option<String>,
+}
+
+/// 描述檔的 [setup]：rupm setup 用這個安裝語言環境。
+/// check 省略時用 tool --version；指令都是完整的命令（例如 ["brew", "install", "go"]）。
+#[derive(Debug, Clone, Deserialize, Default)]
+pub struct Setup {
+    #[serde(default)]
+    pub check: Vec<String>,
+    /// 文件網址（沒有安裝指令時印這個）
+    #[serde(default)]
+    pub docs: String,
+    #[serde(default)]
+    pub brew: Vec<String>,
+    #[serde(default)]
+    pub apt: Vec<String>,
+    #[serde(default)]
+    pub dnf: Vec<String>,
+    #[serde(default)]
+    pub pacman: Vec<String>,
+    #[serde(default)]
+    pub winget: Vec<String>,
+    /// 使用者級安裝（shell 指令，預設免 sudo）
+    pub script: Option<String>,
+    /// 更新已安裝的版本
+    pub upgrade: Option<String>,
+    /// script 需要 sudo
+    #[serde(default)]
+    pub sudo: bool,
 }
 
 pub fn parse(text: &str) -> Result<Lang, String> {
