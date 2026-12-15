@@ -920,9 +920,9 @@ mod tests {
     fn pub_and_filelist() {
         let p = "# generated\n[[releases]]\nversion = \"0.1.0\"\nrevision = \"aaa\"\n\n[[releases]]\nversion = \"0.2.0\"\nrevision = \"bbb\"\n";
         assert_eq!(veryl_pub(p)[0], ("0.2.0".to_string(), "bbb".to_string()));
-        let f = "# mine\nsrc/top.sv\n# >>> rupm uart2 @ v1 (abc)\n# <<< rupm uart2\n# >>> rupm uart @ v1 (abc)\nip/uart/rtl/uart.sv\n# <<< rupm uart\n# >>> rupm spi @ v2 (def)\n# <<< rupm spi\n";
+        let f = "// mine\nsrc/top.sv\n// >>> rupm uart2 @ v1 (abc)\n// <<< rupm uart2\n// >>> rupm uart @ v1 (abc)\nip/uart/rtl/uart.sv\n// <<< rupm uart\n// >>> rupm spi @ v2 (def)\n// <<< rupm spi\n";
         assert_eq!(filelist_names(f), ["uart2", "uart", "spi"]);
-        assert_eq!(filelist_remove(f, "uart").unwrap(), "# mine\nsrc/top.sv\n# >>> rupm uart2 @ v1 (abc)\n# <<< rupm uart2\n# >>> rupm spi @ v2 (def)\n# <<< rupm spi\n");
+        assert_eq!(filelist_remove(f, "uart").unwrap(), "// mine\nsrc/top.sv\n// >>> rupm uart2 @ v1 (abc)\n// <<< rupm uart2\n// >>> rupm spi @ v2 (def)\n// <<< rupm spi\n");
         assert_eq!(fill("{ github = \"{repo}\" }", &[("repo", "o/r")]), "{ github = \"o/r\" }");
     }
 }
