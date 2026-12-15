@@ -16,7 +16,7 @@ say() { printf '\033[1m==> %s\033[0m\n' "$*"; }
 cd "$(dirname "$0")"
 RUCLOUD_DIR="${RUCLOUD_DIR:-../rucloud}"
 UPLOAD="$RUCLOUD_DIR/deploy/upload-site.sh"
-[ -x "$UPLOAD" ] || die "找不到 $UPLOAD（rucloud repo 不在 ../rucloud 時，用 RUCLOUD_DIR 指定）"
+[ -x "$UPLOAD" ] || die "找不到 ${UPLOAD}（rucloud repo 不在 ../rucloud 時，用 RUCLOUD_DIR 指定）"
 
 case "${1:-}" in
   "") ;;
