@@ -8,6 +8,7 @@ use crate::git;
 use crate::lock::{self, Lock, Locked};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 fn short(sha: &str) -> &str {
     &sha[..12.min(sha.len())]
@@ -33,6 +34,47 @@ fn default_bin_dir() -> Result<PathBuf, String> {
 
 fn in_path(dir: &Path) -> bool {
     std::env::var_os("PATH").map(|p| std::env::split_paths(&p).any(|d| d == dir)).unwrap_or(false)
+}
+
+fn elan_home() -> Option<PathBuf> {
+    std::env::var_os("ELAN_HOME").map(PathBuf::from).or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".elan"))).filter(|p| p.is_dir())
+}
+
+/// toolchain 名稱 → ~/.elan/toolchains 裡的資料夾（elan 把 / 換成 --、: 換成 ---）
+fn tc_dir(elan: &Path, tc: &str) -> PathBuf {
+    elan.join("toolchains").join(tc.replace('/', "--").replace(':', "---"))
+}
+
+fn tc_installed(elan: &Path, tc: &str) -> bool {
+    tc_dir(elan, tc).is_dir()
+}
+
+/// 預設 toolchain 的實際版本（在沒有 lean-toolchain 的資料夾執行 elan show：預設的一定已經裝了，不會觸發下載）
+fn resolved_default() -> Option<String> {
+    let out = Command::new("elan").arg("show").current_dir(std::env::temp_dir()).output().ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let line = String::from_utf8_lossy(&out.stdout).lines().next()?.trim().to_string();
+    let first = line.split_whitespace().next()?.to_string();
+    (first.contains('/') && first.contains(':')).then_some(first)
+}
+
+/// lake build（env_tc 是 ELAN_TOOLCHAIN 的覆蓋值，用本機已有的 toolchain 代替套件指定的）
+fn build_exes(dir: &Path, exes: &[String], env_tc: Option<&str>) -> Result<(), String> {
+    for exe in exes {
+        let mut c = Command::new("lake");
+        c.args(["build", exe]).current_dir(dir);
+        if let Some(t) = env_tc {
+            c.env("ELAN_TOOLCHAIN", t);
+        }
+        say!("\x1b[2m→ lake build {exe}{}\x1b[0m", format!("（在 {}）", dir.display()));
+        let st = c.status().map_err(|e| format!("執行 {prog} 失敗：{e}", prog = "lake"))?;
+        if !st.success() {
+            return Err(format!("{prog} 結束碼 {}", st.code().unwrap_or(-1), prog = "lake"));
+        }
+    }
+    Ok(())
 }
 
 /// 資料夾裡 lakefile 定義的 lean_exe 名稱
@@ -79,11 +121,27 @@ pub fn install(p: &Value, want: Option<&str>, to: Option<&str>, only: Option<&st
         }
         exes.retain(|e| e == w);
     }
-    if let Some(tc) = crate::lean::toolchain_at(git_url, &r.commit, subdir.as_deref()) {
-        say!("toolchain：{}（elan 會自動安裝）", crate::lean::tc_short(&tc));
+    // 套件指定的 toolchain 本機沒有、預設的有：先用預設的編譯（ELAN_TOOLCHAIN 覆蓋），編不過才下載指定的
+    let pinned = crate::lean::toolchain_at(git_url, &r.commit, subdir.as_deref());
+    let elan = elan_home();
+    let override_tc = pinned
+        .as_ref()
+        .filter(|tc| elan.as_ref().map(|e| !tc_installed(e, tc)).unwrap_or(false))
+        .and_then(|_| resolved_default())
+        .filter(|d| elan.as_ref().map(|e| tc_installed(e, d)).unwrap_or(false) && pinned.as_deref() != Some(d.as_str()));
+    match (&pinned, &override_tc) {
+        (Some(tc), None) => say!("toolchain：{}（elan 會自動安裝）", crate::lean::tc_short(tc)),
+        (Some(tc), Some(d)) => say!("\x1b[2mtoolchain：本機沒有 {}，先用預設的 {} 編譯；編不過的話才下載指定的版本\x1b[0m", crate::lean::tc_short(tc), crate::lean::tc_short(d)),
+        _ => {}
     }
-    for exe in &exes {
-        crate::tool_in(Some(&build), "lake", &["build", exe])?;
+    if let Err(e) = build_exes(&build, &exes, override_tc.as_deref()) {
+        match (&override_tc, &pinned) {
+            (Some(d), Some(tc)) => {
+                esay!("用 {} 編譯失敗：{e}；改用指定的 {}（elan 會下載它）", crate::lean::tc_short(d), crate::lean::tc_short(tc));
+                build_exes(&build, &exes, None)?;
+            }
+            _ => return Err(e),
+        }
     }
     let bindir = match to {
         Some(d) => PathBuf::from(d),
