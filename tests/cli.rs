@@ -646,7 +646,7 @@ fn descriptor_languages() {
     let (ok, out) = rupm_env(&d, &reg, &["install", "sv:uart"], &env);
     assert!(ok, "{out}");
     let f = fs::read_to_string(d.join("ip/rupm.f")).unwrap();
-    assert!(f.starts_with("# >>> rupm uart @ v1.0") && f.contains("+incdir+ip/uart/rtl\nip/uart/rtl/uart.sv\n# <<< rupm uart") && !f.contains("tb.sv"), "{f}");
+    assert!(f.starts_with("// >>> rupm uart @ v1.0") && f.contains("+incdir+ip/uart/rtl\nip/uart/rtl/uart.sv\n// <<< rupm uart") && !f.contains("tb.sv"), "{f}");
     assert!(!d.join("ip/uart/.git").exists());
     // rupm.lock 還原：資料夾不見了就重新下載
     fs::remove_dir_all(d.join("ip/uart")).unwrap();
