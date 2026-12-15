@@ -119,7 +119,8 @@ export async function inspect(eco, repo, info, branch, path, ua) {
     updated: (info.pushed_at || '').slice(0, 10), version: '',
   };
   const git = `https://github.com/${info.full_name}`;
-  if (path) base.description = readmeSummary(await raw(repo, branch, at('README.md'), ua)) || base.description;
+  if (path) base.description = readmeSummary(await raw(repo, branch, at('README.md'), ua))
+    || readmeSummary(await raw(repo, branch, at('DATASET.md'), ua)) || base.description;
   const folder = (path ? path.split('/').pop() : info.name).toLowerCase();
   if (LANG[eco]) return inspectLang(LANG[eco], repo, info, branch, path, ua, base, git, folder, path ? path.split('/').pop() : info.name);
   if (eco === 'lean') {
