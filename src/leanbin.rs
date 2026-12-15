@@ -3,7 +3,8 @@
 //!
 //! 流程：clone 原始碼（$RUPM_HOME/lean-src/<名稱>-<commit>）→ lake build <lean_exe> →
 //! 把 .lake/build/bin/* 複製到 ~/.local/bin（--to 指定別的資料夾）→ 記到 rupm.lock。
-//! 安裝只跟套件自己的 lean-toolchain 有關（elan 會自動安裝），不需要目前的專案。
+//! 套件釘的 toolchain 本機沒有時，把快取副本裡的 lean-toolchain 移開，用本機預設版本編譯；
+//! 本機有就不動，照釘的版本編（elan 會自動安裝缺的 toolchain 只發生在兩者皆無的情況）。
 use crate::git;
 use crate::lock::{self, Lock, Locked};
 use serde_json::Value;
@@ -60,14 +61,11 @@ fn resolved_default() -> Option<String> {
     (first.contains('/') && first.contains(':')).then_some(first)
 }
 
-/// lake build（env_tc 是 ELAN_TOOLCHAIN 的覆蓋值，用本機已有的 toolchain 代替套件指定的）
-fn build_exes(dir: &Path, exes: &[String], env_tc: Option<&str>) -> Result<(), String> {
+/// lake build（在沒有 lean-toolchain 的目錄跑，用本機預設的 toolchain）
+fn build_exes(dir: &Path, exes: &[String]) -> Result<(), String> {
     for exe in exes {
         let mut c = Command::new("lake");
         c.args(["build", exe]).current_dir(dir);
-        if let Some(t) = env_tc {
-            c.env("ELAN_TOOLCHAIN", t);
-        }
         say!("\x1b[2m→ lake build {exe}{}\x1b[0m", format!("（在 {}）", dir.display()));
         let st = c.status().map_err(|e| format!("執行 {prog} 失敗：{e}", prog = "lake"))?;
         if !st.success() {
@@ -89,8 +87,8 @@ fn exe_targets(dir: &Path) -> Result<Vec<String>, String> {
 }
 
 /// 安裝：p 是索引或 GitHub 的記錄（install.git）；want 是指定的版本；to 是執行檔要放的資料夾；
-/// only 只裝某一個 lean_exe（None 就是全部）
-pub fn install(p: &Value, want: Option<&str>, to: Option<&str>, only: Option<&str>) -> Result<(), String> {
+/// only 只裝指定的 lean_exe（空的話就是全部）
+pub fn install(p: &Value, want: Option<&str>, to: Option<&str>, only: &[String]) -> Result<(), String> {
     let i = &p["install"];
     let name = i["lake"].as_str().or(p["name"].as_str()).ok_or("索引資料缺少套件名稱")?.to_string();
     let git_url = i["git"].as_str().ok_or("索引資料缺少 git 位址（--bin 要 clone 原始碼建置）")?;
@@ -115,33 +113,50 @@ pub fn install(p: &Value, want: Option<&str>, to: Option<&str>, only: Option<&st
     if exes.is_empty() {
         return Err(format!("{name} 的 lakefile 沒有 lean_exe，沒有可以安裝的執行檔（它是函式庫）"));
     }
-    if let Some(w) = only {
-        if !exes.iter().any(|e| e == w) {
-            return Err(format!("{name} 沒有 lean_exe {w}（可用：{}）", exes.join("、")));
+    if !only.is_empty() {
+        for w in only {
+            if !exes.iter().any(|e| e == w) {
+                return Err(format!("{name} 沒有 lean_exe {w}（可用：{}）", exes.join("、")));
+            }
         }
-        exes.retain(|e| e == w);
+        exes.retain(|e| only.contains(e));
     }
-    // 套件指定的 toolchain 本機沒有、預設的有：先用預設的編譯（ELAN_TOOLCHAIN 覆蓋），編不過才下載指定的
+    // 套件釘的 toolchain 本機沒有、預設的有：把快取副本裡的 lean-toolchain 移開，
+    // 用本機預設的版本編譯（不下載幾 GB 的指定版本，之後執行檔在這個目錄跑 lake 也沿用本機版本）。
+    // 編不過就還原檔案並說明怎麼照指定版本手動建置。本機有釘的版本時不動檔案，照釘的編。
     let pinned = crate::lean::toolchain_at(git_url, &r.commit, subdir.as_deref());
     let elan = elan_home();
-    let override_tc = pinned
-        .as_ref()
-        .filter(|tc| elan.as_ref().map(|e| !tc_installed(e, tc)).unwrap_or(false))
-        .and_then(|_| resolved_default())
-        .filter(|d| elan.as_ref().map(|e| tc_installed(e, d)).unwrap_or(false) && pinned.as_deref() != Some(d.as_str()));
-    match (&pinned, &override_tc) {
-        (Some(tc), None) => say!("toolchain：{}（elan 會自動安裝）", crate::lean::tc_short(tc)),
-        (Some(tc), Some(d)) => say!("\x1b[2mtoolchain：本機沒有 {}，先用預設的 {} 編譯；編不過的話才下載指定的版本\x1b[0m", crate::lean::tc_short(tc), crate::lean::tc_short(d)),
-        _ => {}
-    }
-    if let Err(e) = build_exes(&build, &exes, override_tc.as_deref()) {
-        match (&override_tc, &pinned) {
-            (Some(d), Some(tc)) => {
-                esay!("用 {} 編譯失敗：{e}；改用指定的 {}（elan 會下載它）", crate::lean::tc_short(d), crate::lean::tc_short(tc));
-                build_exes(&build, &exes, None)?;
+    let tc_file = build.join("lean-toolchain");
+    let local_pinned = std::fs::read_to_string(&tc_file).ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+    let pinned = pinned.or(local_pinned);
+    let default_tc = resolved_default();
+    let use_default = pinned.as_ref().map(|tc| {
+        elan.as_ref().map(|e| !tc_installed(e, tc)).unwrap_or(false)
+    }).unwrap_or(false)
+        && default_tc.as_ref().map(|d| elan.as_ref().map(|e| tc_installed(e, d)).unwrap_or(false) && pinned.as_deref() != Some(d.as_str())).unwrap_or(false);
+    let mut moved: Option<PathBuf> = None;
+    if use_default {
+        let bak = tc_file.with_extension("rupm-bak");
+        match std::fs::rename(&tc_file, &bak) {
+            Ok(()) => {
+                moved = Some(bak);
+                say!("\x1b[2mtoolchain：本機沒有 {}，用預設的 {} 編譯（快取副本內不釘版本，不下載指定的版本）\x1b[0m", crate::lean::tc_short(pinned.as_deref().unwrap_or("")), crate::lean::tc_short(default_tc.as_deref().unwrap_or("")));
             }
-            _ => return Err(e),
+            Err(_) => say!("toolchain：{}（elan 會自動安裝）", crate::lean::tc_short(pinned.as_deref().unwrap_or(""))),
         }
+    } else if let Some(tc) = &pinned {
+        say!("toolchain：{}", crate::lean::tc_short(tc));
+    }
+    if let Err(e) = build_exes(&build, &exes) {
+        if let (Some(bak), Some(tc)) = (&moved, &pinned) {
+            let _ = std::fs::rename(bak, &tc_file);
+            return Err(format!(
+                "用本機預設 toolchain 編譯失敗：{e}\n這個套件釘了 {}；要照指定版本建置，先執行 `elan toolchain install {}`，再重跑一次 rupm install",
+                crate::lean::tc_short(tc),
+                tc
+            ));
+        }
+        return Err(e);
     }
     let bindir = match to {
         Some(d) => PathBuf::from(d),
@@ -208,7 +223,7 @@ pub fn restore(p: &Locked, sync: bool) -> Result<bool, String> {
     let rec = serde_json::json!({"name": p.name, "install": {"git": p.git, "subDir": p.subdir}});
     let dir_s = dir.to_string_lossy().to_string();
     for b in missing {
-        install(&rec, p.rev.as_deref(), Some(&dir_s), Some(b.trim_end_matches(".exe")))?;
+        install(&rec, p.rev.as_deref(), Some(&dir_s), &[b.trim_end_matches(".exe").to_string()])?;
     }
     Ok(true)
 }

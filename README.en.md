@@ -49,7 +49,6 @@ site/                         Website (standard Wrangler project)
   test/webhook.test.mjs       Unit tests for the webhook and build results
   test/d1.mjs                 Test D1 instance (node:sqlite)
 .github/workflows/            ci.yml (runs tests on every push), release.yml (builds binaries for all platforms when a v* tag is pushed and uploads them to GitHub Releases)
-site/public/install.sh        One-line installer (downloads from GitHub Releases)
 data/extra.json               GitHub packages/applications that must be included, regardless of star count or Reservoir inclusion
 scripts/build_index.py        Generates indexes
 scripts/verify.py             Build verification (.github/workflows/verify.yml runs weekly)
@@ -58,10 +57,9 @@ scripts/verify.py             Build verification (.github/workflows/verify.yml r
 ## rupm CLI
 
 ```bash
-curl -fsSL https://rupm.rucloud.cc/install.sh | sh   # Prebuilt binaries (macOS and Linux), installed to ~/.local/bin
-cargo install rupm                                     # Or build from source with cargo
+cargo install rupm                                     # build from source with cargo
 # Latest development version: cargo install --git https://github.com/ccc-claude-opus/rupm
-# Or install from within the repository: cargo install --path .
+# or in the repo: cargo install --path .
 ```
 
 ```bash

@@ -210,7 +210,8 @@ fn rupm(dir: &PathBuf, reg: &str, args: &[&str]) -> (bool, String) {
 
 fn rupm_env(dir: &PathBuf, reg: &str, args: &[&str], envs: &[(&str, &str)]) -> (bool, String) {
     // 只允許 file:// 的 git，測試不連外網（https 的 ls-remote 會立刻失敗，rupm 沿用索引的設定）
-    let out = Command::new(env!("CARGO_BIN_EXE_rupm")).args(args).current_dir(dir).env("RUPM_REGISTRY", reg).env("GIT_ALLOW_PROTOCOL", "file")
+    // RUPM_LANG 固定繁中：斷言的訊息文字是繁中，不跟著機器的 locale 變
+    let out = Command::new(env!("CARGO_BIN_EXE_rupm")).args(args).current_dir(dir).env("RUPM_REGISTRY", reg).env("GIT_ALLOW_PROTOCOL", "file").env("RUPM_LANG", "zh-TW")
         .env("RUPM_HOME", std::env::temp_dir().join(format!("rupm-test-home-{}", std::process::id())))
         .env_remove("RUPM_NO_TELEMETRY").env_remove("DO_NOT_TRACK").envs(envs.iter().copied()).output().unwrap();
     let text = String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
@@ -291,7 +292,7 @@ fn app_install_and_remove() {
     let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap());
     let run = |args: &[&str]| {
         let out = Command::new(env!("CARGO_BIN_EXE_rupm")).args(args).current_dir(&d)
-            .env("RUPM_REGISTRY", &reg).env("PATH", &path).env_remove("RUCLOUD_ADMIN").output().unwrap();
+            .env("RUPM_REGISTRY", &reg).env("PATH", &path).env("RUPM_LANG", "zh-TW").env_remove("RUCLOUD_ADMIN").output().unwrap();
         (out.status.success(), String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr))
     };
     let (ok, out) = run(&["install", "app:hello", "--admin", "http://127.0.0.1:9999"]);
@@ -328,7 +329,7 @@ fn login_publish_unpublish() {
     let home = d.join("home");
     let run = |dir: &PathBuf, args: &[&str]| {
         let out = Command::new(env!("CARGO_BIN_EXE_rupm")).args(args).current_dir(dir)
-            .env("RUPM_REGISTRY", &reg).env("RUPM_GITHUB_API", &reg).env("RUPM_HOME", &home).env_remove("RUPM_GITHUB_TOKEN")
+            .env("RUPM_REGISTRY", &reg).env("RUPM_GITHUB_API", &reg).env("RUPM_HOME", &home).env("RUPM_LANG", "zh-TW").env_remove("RUPM_GITHUB_TOKEN")
             .output().unwrap();
         (out.status.success(), String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr))
     };

@@ -22,8 +22,8 @@ pub struct AppOpts {
     pub quant: Option<String>,
     /// Lean 套件裝成執行檔（--bin，例如 rupm install lean:xxx --bin）
     pub bin: bool,
-    /// --bin 只裝這一個 lean_exe（--bin 名稱）；None 表示全部
-    pub exe: Option<String>,
+    /// --bin 只裝這些 lean_exe（--bin 名稱、名稱可逗號分隔或重複 --bin）；空表示全部
+    pub exe: Vec<String>,
 }
 
 /// GitHub 上的位置：owner/repo、分支、子資料夾

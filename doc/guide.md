@@ -3,8 +3,7 @@
 ## 入門
 
 ```bash
-curl -fsSL https://rupm.rucloud.cc/install.sh | sh   # 預先編好的執行檔（macOS、Linux）
-cargo install rupm                                     # 或用 cargo 編譯
+cargo install rupm               # 用 cargo 從原始碼編譯
 rupm search json                 # 搜尋所有語言
 rupm search ai --in name         # 只搜名稱（--in desc 只搜說明）；網站在搜尋框左邊選範圍
 rupm search blog --area app      # 搜應用；--area hw 硬體專案、ai AI 模型、all 全部；網站在最上面的領域選單切換

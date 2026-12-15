@@ -39,7 +39,8 @@ const HELP: &str = "rupm — 軟體套件、應用、硬體專案與 AI 模型�
   rupm info <套件>                          套件的詳細資料與安裝方式
   rupm install <套件>[@版本]... [--no-sync] 安裝（寫進專案的 manifest 與 rupm.lock，再呼叫 lake / conan / cargo / npm / pip）
   rupm install                              照 rupm.lock 安裝（clone 專案後用這個，版本跟 lock 一樣）
-  rupm install lean:<套件> --bin [名稱]      把 Lean 套件的執行檔（lean_exe）建置後裝到 ~/.local/bin（--to <資料夾> 換位置；寫名稱只裝那一個）
+  rupm install lean:<套件> --bin [名稱]      把 Lean 套件的執行檔（lean_exe）建置後裝到 ~/.local/bin（--to <資料夾> 換位置；
+                                            名稱可逗號分隔多個或重複 --bin，不寫就裝全部）
   rupm remove lean:<套件> --bin              移除 --bin 裝的執行檔
   rupm remove <套件>... [--no-sync]         移除
   rupm list                                 列出目前專案的依賴與已安裝的應用
@@ -153,16 +154,27 @@ fn run(args: &[String]) -> Result<(), String> {
     let opt = |short: &str, long: &str| {
         rest.iter().position(|a| a == short || a == long).and_then(|i| rest.get(i + 1)).cloned()
     };
-    // --bin 後面接的如果不是套件寫法（不含 :、不是 -- 開頭），就是只要裝這個 lean_exe
-    let exe = rest.iter().position(|a| a == "--bin").and_then(|i| rest.get(i + 1)).filter(|v| !v.starts_with('-') && !v.contains(':')).cloned();
+    // --bin 後面接的如果不是套件寫法（不含 :、不是 -- 開頭），就是只裝這些 lean_exe（可逗號分隔、可重複 --bin）
+    let mut exes: Vec<String> = vec![];
+    let mut consumed = vec![false; rest.len()];
+    for (i, a) in rest.iter().enumerate() {
+        if a == "--bin" {
+            if let Some(v) = rest.get(i + 1) {
+                if !v.starts_with('-') && !v.contains(':') {
+                    exes.extend(v.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()));
+                    consumed[i + 1] = true;
+                }
+            }
+        }
+    }
     let positional: Vec<&String> = {
         let mut v = vec![];
         let mut skip = false;
-        for a in rest {
-            if skip {
+        for (i, a) in rest.iter().enumerate() {
+            if consumed[i] {
                 skip = false;
-            } else if a == "--bin" && exe.is_some() {
-                skip = true;
+            } else if skip {
+                skip = false;
             } else if matches!(a.as_str(), "-e" | "--eco" | "-n" | "--limit" | "--to" | "--app" | "--admin" | "--name" | "--path" | "--branch" | "--repo" | "--token" | "--toolchain" | "--in" | "--area" | "--task" | "--quant" | "--port" | "--host" | "--manager") {
                 skip = true;
             } else if !a.starts_with("--") {
@@ -181,7 +193,7 @@ fn run(args: &[String]) -> Result<(), String> {
         purge: flag("--purge"),
         quant: opt("--quant", "--quant"),
         bin: flag("--bin"),
-        exe,
+        exe: exes,
     };
     match cmd.as_str() {
         "-h" | "--help" | "help" => {
@@ -720,7 +732,7 @@ pub(crate) fn cmd_install(spec: &Spec, opts: &app::AppOpts) -> Result<(), String
             }
             Ok(())
         }
-        "lean" if opts.bin => leanbin::install(&fetch_pkg(spec)?, spec.version.as_deref(), opts.to.as_deref(), opts.exe.as_deref()),
+        "lean" if opts.bin => leanbin::install(&fetch_pkg(spec)?, spec.version.as_deref(), opts.to.as_deref(), &opts.exe),
         "lean" => project::install_lean(&fetch_pkg(spec)?, sync, spec.version.as_deref()),
         "cpp" => project::install_cpp(&fetch_pkg(spec)?, sync, spec.version.as_deref()),
         other => {

@@ -1,4 +1,4 @@
-# 推 v* tag 時：編譯各平台的 rupm 執行檔，放到 GitHub Release（install.sh 從這裡下載）
+# 推 v* tag 時：編譯各平台的 rupm 執行檔，放到 GitHub Release（cargo install rupm 也裝得到）
 name: release
 on:
   push:
@@ -48,5 +48,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "rupm $GITHUB_REF_NAME" --notes "安裝：curl -fsSL https://rupm.rucloud.cc/install.sh | sh" || true
+          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "rupm $GITHUB_REF_NAME" --notes "安裝：cargo install rupm" || true
           gh release upload "$GITHUB_REF_NAME" "$ASSET" --clobber

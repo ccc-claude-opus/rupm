@@ -49,7 +49,6 @@ site/                         網站（標準 wrangler 專案）
   test/webhook.test.mjs       webhook 與建置結果的單元測試
   test/d1.mjs                 測試用的 D1（node:sqlite）
 .github/workflows/            ci.yml（每次 push 跑測試）、release.yml（推 v* tag 時編譯各平台執行檔放到 GitHub Release）
-site/public/install.sh        一行安裝腳本（從 GitHub Release 下載）
 data/extra.json               一定要收的 GitHub 套件 / 應用（不管星數、Reservoir 有沒有收錄）
 scripts/build_index.py        產生索引
 scripts/verify.py             建置驗證（.github/workflows/verify.yml 每週執行）
@@ -58,8 +57,7 @@ scripts/verify.py             建置驗證（.github/workflows/verify.yml 每週
 ## rupm CLI
 
 ```bash
-curl -fsSL https://rupm.rucloud.cc/install.sh | sh   # 預先編好的執行檔（macOS、Linux），裝到 ~/.local/bin
-cargo install rupm                                     # 或用 cargo 從原始碼編譯
+cargo install rupm                                     # 用 cargo 從原始碼編譯
 # 最新的開發版：cargo install --git https://github.com/ccc-claude-opus/rupm
 # 或在 repo 裡：cargo install --path .
 ```
@@ -122,12 +120,13 @@ cd myproj && rupm install lean:batteries # → batteries @ v4.x（跟 lean-toolc
 
 ### 把 Lean 套件裝成執行檔（`--bin`）
 
-Lean 沒有 `cargo install`；rupm 補上：`--bin` 會 clone 原始碼，用套件自己的 `lean-toolchain` 建置 lakefile 裡的 `lean_exe`，再把執行檔裝進 `~/.local/bin`（`--to` 換資料夾，`--bin <名稱>` 只裝那一個）。不需要目前的專案，elan 也會自動裝對應的 toolchain。
+Lean 沒有 `cargo install`；rupm 補上：`--bin` 會 clone 原始碼，建置 lakefile 裡的 `lean_exe`，再把執行檔裝進 `~/.local/bin`（`--to` 換資料夾，`--bin <名稱>` 只裝那一個）。不需要目前的專案；套件釘的 `lean-toolchain` 本機沒有時，rupm 會把**快取副本**裡的 `lean-toolchain` 移開，用本機現有的預設 toolchain 編譯與執行，不為了建置下載幾 GB 的指定版本（本機有釘的版本時照釘的編；編不過會還原檔案並說明怎麼用 `elan toolchain install` 手動裝）。
 
 ```bash
 rupm install lean:<套件> --bin          # 裝到 ~/.local/bin
 rupm install lean:<套件> --bin --to ~/.cargo/bin
-rupm install lean:leanai --bin clidemo   # 只裝 clidemo（leanai 有很多執行檔，有些要另外建置原生後端）
+rupm install lean:leanai --bin clidemo       # 只裝 clidemo（leanai 有很多執行檔，有些要另外建置原生後端）
+rupm install lean:leanai --bin leanrepl,colabkernel,colabapp   # 一次裝多個（也可以重複 --bin）
 rupm remove lean:<套件> --bin           # 刪掉執行檔（原始碼快取也一起清）
 ```
 

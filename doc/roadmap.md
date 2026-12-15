@@ -75,7 +75,7 @@ flowchart LR
 - [x] `rupm outdated`、`rupm update [套件]`：釘在 tag 的看有沒有更新的穩定版，跟著分支的看有沒有新 commit；conan 對照索引的最新 reference。
 - [x] `rupm tree`：`rupm.lock` 加上 `lake-manifest.json` 的間接依賴（cargo / npm / pip 提示用它們自己的指令）。
 - [x] `rupm doctor`：檢查 git、elan、lake、cmake、conan、cargo、node、npm、python、rucloud、npx，以及能不能連到註冊網站。
-- [x] 發行：`.github/workflows/release.yml`（推 v* tag 時編譯 Linux musl、macOS、Windows 執行檔放到 GitHub Release）、`install.sh` 一行安裝；`ci.yml` 每次 push 跑測試。
+- [x] 發行：`.github/workflows/release.yml`（推 v* tag 時編譯 Linux musl、macOS、Windows 執行檔放到 GitHub Release）；`ci.yml` 每次 push 跑測試。
 - [ ] 留到之後：Homebrew tap（要另外開 repo）；release workflow 要等第一次推 tag 才實際驗證。
 - [x] 應用的升級移到 0.7（`rupm upgrade`，要保留資料）：0.7 已完成（`rupm update app:<名稱>`，`upgrade` 是別名）。
 
