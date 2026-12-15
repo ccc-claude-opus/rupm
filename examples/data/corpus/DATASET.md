@@ -8,5 +8,5 @@
 - 授權：MIT（隨 leanai）
 
 ```bash
-rupm install data:data-corpus@main    # 下載到 data/data-corpus/
+rupm install data:corpus@main    # 下載到 data/corpus/
 ```
