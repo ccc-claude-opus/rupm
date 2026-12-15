@@ -17,3 +17,4 @@
 | [data-titanic](data-titanic/) | 資料集（csv） | `rupm publish` → `rupm install data:data-titanic`（下載到 `data/`） |
 | [data-quotes](data-quotes/) | 資料集（json） | `rupm publish` → `rupm install data:data-quotes` |
 | [data-notes](data-notes/) | 資料集（text） | `rupm publish` → `rupm install data:data-notes` |
+| [data-corpus](data-corpus/) | 資料集（text 語料） | `rupm publish` → `rupm install data:data-corpus@main`（leanai 的中文訓練語料 gpt-zh.txt） |
