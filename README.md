@@ -438,8 +438,10 @@ CLI 的訊息有繁中、简中、English（2.7）：`RUPM_LANG=en`，沒設就�
 ## 部署
 
 ```bash
-# 在 rucloud repo 裡執行
-deploy/upload-site.sh ../rupm/site rupm    # → https://rupm.rucloud.cc/
+./deploy.sh            # → https://rupm.rucloud.cc/（在哪個資料夾執行都可以）
+./deploy.sh --index    # 先重新產生索引（抓 GitHub 上最新的星數、說明、topics），再部署
 ```
+
+`deploy.sh` 會先檢查 `site/src/langs.js` 是不是最新的、翻譯字典有沒有缺，再呼叫 rucloud repo 的 `deploy/upload-site.sh`（預設在 `../rucloud`，用 `RUCLOUD_DIR` 指定）。
 
 部署到 Cloudflare：在 `site/` 執行 `npx wrangler d1 create rupm-db`，把 database_id 填進 `wrangler.jsonc`，再 `npx wrangler deploy`。

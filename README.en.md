@@ -437,8 +437,10 @@ Version plans from the current 0.2 release through 1.0: [doc/roadmap.md](doc/roa
 ## Deployment
 
 ```bash
-# Run in the rucloud repository
-deploy/upload-site.sh ../rupm/site rupm    # → https://rupm.rucloud.cc/
+./deploy.sh            # → https://rupm.rucloud.cc/ (works from any folder)
+./deploy.sh --index    # rebuild the index first (latest stars, descriptions and topics from GitHub), then deploy
 ```
+
+`deploy.sh` first checks that `site/src/langs.js` is up to date and that no translations are missing, then calls `deploy/upload-site.sh` from the rucloud repo (default `../rucloud`; set `RUCLOUD_DIR` to change it).
 
 To deploy to Cloudflare, run `npx wrangler d1 create rupm-db` in `site/`, put the `database_id` in `wrangler.jsonc`, then run `npx wrangler deploy`.
