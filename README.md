@@ -95,6 +95,8 @@ rupm outdated         # 列出有新版的依賴（釘在 tag 上的看有沒有
 rupm update           # 全部升級並更新 rupm.lock；rupm update cpp:fmt 只升級一個
 rupm tree             # rupm.lock 的依賴，加上 lake 的間接依賴
 rupm doctor           # 檢查 git、elan、lake、cmake、conan、node、rucloud… 有沒有裝，缺的給安裝方式
+rupm clean            # 列出各種快取（Lean toolchain、elan 暫存、cargo / npm / pip、rupm 下載快取），問過才刪
+rupm clean lean npm   # 只清指定語言；--dry-run 只列、--yes 不問（不指定語言就問要清哪幾種）
 ```
 
 ### Lean 版本相容
@@ -114,6 +116,19 @@ cd myproj && rupm install lean:batteries # → batteries @ v4.x（跟 lean-toolc
 ```
 
 網站的 Lean 套件頁也列出各版本用的 toolchain（`GET /api/lean/versions/<名稱>`）。
+
+### 把 Lean 套件裝成執行檔（`--bin`）
+
+Lean 沒有 `cargo install`；rupm 補上：`--bin` 會 clone 原始碼，用套件自己的 `lean-toolchain` 建置 lakefile 裡的 `lean_exe`，再把執行檔裝進 `~/.local/bin`（`--to` 換資料夾，`--bin <名稱>` 只裝那一個）。不需要目前的專案，elan 也會自動裝對應的 toolchain。
+
+```bash
+rupm install lean:<套件> --bin          # 裝到 ~/.local/bin
+rupm install lean:<套件> --bin --to ~/.cargo/bin
+rupm install lean:leanai --bin clidemo   # 只裝 clidemo（leanai 有很多執行檔，有些要另外建置原生後端）
+rupm remove lean:<套件> --bin           # 刪掉執行檔（原始碼快取也一起清）
+```
+
+只有定義 `lean_exe`（`lakefile.toml` 的 `[[lean_exe]]`、`lakefile.lean` 的 `lean_exe`）的套件才有執行檔，純函式庫會直接說明。原始碼放在 `$RUPM_HOME/lean-src/`，同一個 commit 不重複 clone；`rupm list` / `rupm tree` 會列出裝過的執行檔，`rupm install`（照 lock）發現檔案不見了會重新建置。
 
 ### 跨語言專案：rupm.toml 與 rupm sync
 

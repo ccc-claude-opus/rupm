@@ -9,6 +9,8 @@ rupm — 软件包、应用、硬件项目与 AI 模型的管理器（Lean、C/C
   rupm info <软件包>                          软件包的详细数据与安装方式
   rupm install <软件包>[@版本]... [--no-sync] 安装（写进项目的 manifest 与 rupm.lock，再调用 lake / conan / cargo / npm / pip）
   rupm install                              照 rupm.lock 安装（clone 项目后用这个，版本跟 lock 一样）
+  rupm install lean:<软件包> --bin [名称]     把 Lean 软件包的执行文件（lean_exe）编译后装到 ~/.local/bin（--to <文件夹> 换位置；写名称只装那一个）
+  rupm remove lean:<软件包> --bin             移除 --bin 装的执行文件
   rupm remove <软件包>... [--no-sync]         移除
   rupm list                                 列出目前项目的依赖与已安装的应用
   rupm outdated                             列出有新版的依赖
@@ -18,6 +20,9 @@ rupm — 软件包、应用、硬件项目与 AI 模型的管理器（Lean、C/C
   rupm update [软件包...]                     升级（全部或指定的软件包），并更新 rupm.lock
   rupm tree                                 依赖树（rupm.lock 与 lake 的间接依赖）
   rupm doctor                               检查需要的工具（lake、cmake、conan、npm、rucloud…）有没有装
+  rupm clean [语言...] [--dry-run] [--yes]  清缓存：没在用的 Lean toolchain、elan 下载暂存、cargo / npm / pip 的缓存、
+                                            rupm 的源代码与下载缓存（先列出要删什么、问过才删；不指定语言就问要清哪几种；
+                                            --dry-run 只列、--yes 不问）
   rupm new lean <名称> [--toolchain v4.x.0]  用最新的 Lean 正式版创建项目
   rupm new lean-c <名称>                    范本：Lean 调用 C（FFI），C 函数库用 rupm 装（见 rupm.toml）
   rupm new <语言> <名称>                    描述档语言的新项目（veryl new、zig init、go mod init…）

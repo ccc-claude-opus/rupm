@@ -305,6 +305,11 @@ pub fn restore(opts: &crate::app::AppOpts) -> Result<(), String> {
     for p in &lock.packages {
         let id = format!("{}:{}", p.eco, p.name);
         match (p.eco.as_str(), p.source.as_str()) {
+            ("lean", _) if p.bins.is_some() => {
+                if crate::leanbin::restore(p, opts.sync)? {
+                    added += 1;
+                }
+            }
             ("lean", _) => {
                 let dep = lean_dep_of(p)?;
                 if apply_lean(&dep, false)? {
@@ -410,6 +415,9 @@ pub fn find_outdated(lock: &Lock, names: &[String]) -> Vec<Newer> {
     for p in &lock.packages {
         if !names.is_empty() && !names.iter().any(|n| n.eq_ignore_ascii_case(&p.name) || n.eq_ignore_ascii_case(&format!("{}:{}", p.eco, p.name))) {
             continue;
+        }
+        if p.bins.is_some() {
+            continue; // --bin 裝的執行檔，不是專案依賴
         }
         if p.eco == "hf" || p.eco == "dataset" {
             let cur = p.commit.as_deref().unwrap_or("").chars().take(12).collect::<String>();
@@ -573,7 +581,7 @@ pub fn tree() -> Result<(), String> {
     let mut any = false;
     if let Some(l) = &lock {
         for eco in ["lean", "cpp", "app"] {
-            let ps: Vec<&Locked> = l.packages.iter().filter(|p| p.eco == eco).collect();
+            let ps: Vec<&Locked> = l.packages.iter().filter(|p| p.eco == eco && p.bins.is_none()).collect();
             if ps.is_empty() {
                 continue;
             }
@@ -584,6 +592,17 @@ pub fn tree() -> Result<(), String> {
                 let c = p.commit.as_deref().map(|c| format!(" {}", short(c))).unwrap_or_default();
                 let src = p.git.clone().or(p.scope.as_ref().map(|s| format!("Reservoir {s}"))).unwrap_or_else(|| "ConanCenter".into());
                 say!("├── {} {ver}{c}  \x1b[2m{src}{}\x1b[0m", p.name, p.subdir.as_ref().map(|s| format!(" /{s}")).unwrap_or_default());
+            }
+        }
+        // --bin 裝的執行檔（機器上的，不是專案依賴）
+        let bins: Vec<&Locked> = l.packages.iter().filter(|p| p.bins.is_some()).collect();
+        if !bins.is_empty() {
+            any = true;
+            say!("\x1b[1mlean（執行檔）\x1b[0m（rupm.lock；rupm list 看細節）");
+            for p in bins {
+                let c = p.commit.as_deref().map(|c| format!(" {}", short(c))).unwrap_or_default();
+                let exes = p.bins.clone().unwrap_or_default().join("、");
+                say!("├── {} {}{c}  \x1b[2m{}：{exes}\x1b[0m", p.name, p.rev.clone().unwrap_or_default(), p.dir.as_deref().unwrap_or("?"));
             }
         }
     }

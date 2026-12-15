@@ -4,6 +4,7 @@
 mod i18n;
 mod app;
 mod audit;
+mod clean;
 mod langs;
 mod sync;
 mod template;
@@ -11,6 +12,7 @@ mod ghpkg;
 mod git;
 mod hf;
 mod lean;
+mod leanbin;
 mod lock;
 mod manifest;
 mod net;
@@ -36,6 +38,8 @@ const HELP: &str = "rupm — 軟體套件、應用、硬體專案與 AI 模型�
   rupm info <套件>                          套件的詳細資料與安裝方式
   rupm install <套件>[@版本]... [--no-sync] 安裝（寫進專案的 manifest 與 rupm.lock，再呼叫 lake / conan / cargo / npm / pip）
   rupm install                              照 rupm.lock 安裝（clone 專案後用這個，版本跟 lock 一樣）
+  rupm install lean:<套件> --bin [名稱]      把 Lean 套件的執行檔（lean_exe）建置後裝到 ~/.local/bin（--to <資料夾> 換位置；寫名稱只裝那一個）
+  rupm remove lean:<套件> --bin              移除 --bin 裝的執行檔
   rupm remove <套件>... [--no-sync]         移除
   rupm list                                 列出目前專案的依賴與已安裝的應用
   rupm outdated                             列出有新版的依賴
@@ -45,6 +49,9 @@ const HELP: &str = "rupm — 軟體套件、應用、硬體專案與 AI 模型�
   rupm update [套件...]                     升級（全部或指定的套件），並更新 rupm.lock
   rupm tree                                 依賴樹（rupm.lock 與 lake 的間接依賴）
   rupm doctor                               檢查需要的工具（lake、cmake、conan、npm、rucloud…）有沒有裝
+  rupm clean [語言...] [--dry-run] [--yes]  清快取：沒在用的 Lean toolchain、elan 下載暫存、cargo / npm / pip 的快取、
+                                            rupm 的原始碼與下載快取（先列出要刪什麼、問過才刪；不指定語言就問要清哪幾種；
+                                            --dry-run 只列、--yes 不問）
   rupm new lean <名稱> [--toolchain v4.x.0]  用最新的 Lean 正式版建立專案
   rupm new lean-c <名稱>                    範本：Lean 呼叫 C（FFI），C 函式庫用 rupm 裝（見 rupm.toml）
   rupm new <語言> <名稱>                    描述檔語言的新專案（veryl new、zig init、go mod init…）
@@ -141,12 +148,16 @@ fn run(args: &[String]) -> Result<(), String> {
     let opt = |short: &str, long: &str| {
         rest.iter().position(|a| a == short || a == long).and_then(|i| rest.get(i + 1)).cloned()
     };
+    // --bin 後面接的如果不是套件寫法（不含 :、不是 -- 開頭），就是只要裝這個 lean_exe
+    let exe = rest.iter().position(|a| a == "--bin").and_then(|i| rest.get(i + 1)).filter(|v| !v.starts_with('-') && !v.contains(':')).cloned();
     let positional: Vec<&String> = {
         let mut v = vec![];
         let mut skip = false;
         for a in rest {
             if skip {
                 skip = false;
+            } else if a == "--bin" && exe.is_some() {
+                skip = true;
             } else if matches!(a.as_str(), "-e" | "--eco" | "-n" | "--limit" | "--to" | "--app" | "--admin" | "--name" | "--path" | "--branch" | "--repo" | "--token" | "--toolchain" | "--in" | "--area" | "--task" | "--quant" | "--port" | "--host") {
                 skip = true;
             } else if !a.starts_with("--") {
@@ -164,6 +175,8 @@ fn run(args: &[String]) -> Result<(), String> {
         wrangler: flag("--wrangler"),
         purge: flag("--purge"),
         quant: opt("--quant", "--quant"),
+        bin: flag("--bin"),
+        exe,
     };
     match cmd.as_str() {
         "-h" | "--help" | "help" => {
@@ -258,6 +271,7 @@ fn run(args: &[String]) -> Result<(), String> {
         "update" | "up" | "upgrade" => project::update(&positional.iter().map(|s| s.to_string()).collect::<Vec<_>>(), &opts),
         "tree" => project::tree(),
         "doctor" => project::doctor(),
+        "clean" | "gc" => clean::clean(&positional.iter().map(|s| s.to_string()).collect::<Vec<_>>(), flag("--dry-run"), flag("--yes")),
         "audit" => audit::audit(),
         "sync" => crate::sync::sync(&opts),
         "langs" | "languages" => {
@@ -663,12 +677,15 @@ pub(crate) fn tool_in(dir: Option<&Path>, prog: &str, args: &[&str]) -> Result<(
     if status.success() { Ok(()) } else { Err(format!("{prog} 結束碼 {}", status.code().unwrap_or(-1))) }
 }
 
-fn python() -> String {
+pub(crate) fn python() -> String {
     env::var("RUPM_PYTHON").unwrap_or_else(|_| "python3".into())
 }
 
 pub(crate) fn cmd_install(spec: &Spec, opts: &app::AppOpts) -> Result<(), String> {
     let sync = opts.sync;
+    if opts.bin && spec.eco != "lean" {
+        return Err(format!("--bin 只適用於 Lean 套件，{}:{} 不是", spec.eco, spec.name));
+    }
     // 2.6：rust:、npm:、pip: 後面是 owner/repo → GitHub 上還沒發佈的套件
     if ghpkg::is_github_name(&spec.eco, &spec.name) {
         return ghpkg::install(&spec.eco, &spec.name, spec.version.as_deref(), sync, &python());
@@ -690,6 +707,7 @@ pub(crate) fn cmd_install(spec: &Spec, opts: &app::AppOpts) -> Result<(), String
             }
             Ok(())
         }
+        "lean" if opts.bin => leanbin::install(&fetch_pkg(spec)?, spec.version.as_deref(), opts.to.as_deref(), opts.exe.as_deref()),
         "lean" => project::install_lean(&fetch_pkg(spec)?, sync, spec.version.as_deref()),
         "cpp" => project::install_cpp(&fetch_pkg(spec)?, sync, spec.version.as_deref()),
         other => {
@@ -718,6 +736,9 @@ fn with_version(name: &str, v: Option<&str>, sep: &str) -> String {
 fn cmd_remove(spec: &Spec, opts: &app::AppOpts) -> Result<(), String> {
     if spec.eco == "hf" || spec.eco == "dataset" {
         return hf::remove(hf::Kind::of(&spec.eco), &spec.name);
+    }
+    if spec.eco == "lean" && opts.bin {
+        return leanbin::remove(&spec.name);
     }
     cmd_remove_manifest(spec, opts)?;
     if indexed_eco(&spec.eco) {
@@ -829,6 +850,16 @@ fn cmd_list() -> Result<(), String> {
             for p in apps {
                 let c = p.commit.as_deref().map(|c| &c[..12.min(c.len())]).unwrap_or("?");
                 say!("  {} @ {}（{c}）  資料夾 {}  部署名稱 {}", p.name, p.rev.as_deref().unwrap_or("?"), p.dir.as_deref().unwrap_or(&p.name), p.app.as_deref().unwrap_or(&p.name));
+            }
+        }
+        // Lean 的執行檔（rupm install lean:<套件> --bin）
+        let bins: Vec<_> = l.packages.iter().filter(|p| p.eco == "lean" && p.bins.is_some()).collect();
+        if !bins.is_empty() {
+            any = true;
+            say!("\x1b[1mlean\x1b[0m（rupm.lock，{} 個 --bin 裝的執行檔）", bins.len());
+            for p in bins {
+                let c = p.commit.as_deref().map(|c| &c[..12.min(c.len())]).unwrap_or("?");
+                say!("  {} @ {}（{c}）  {}  {}", p.name, p.rev.as_deref().unwrap_or("?"), p.dir.as_deref().unwrap_or("?"), p.bins.clone().unwrap_or_default().join("、"));
             }
         }
         // 描述檔的應用（iOS、Android、React…）：下載到資料夾，記在 rupm.lock

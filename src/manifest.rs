@@ -310,6 +310,52 @@ pub fn lakefile_lean_rev(text: &str, name: &str) -> Option<String> {
     after.strip_prefix('"')?.split('"').next().map(String::from)
 }
 
+/// lakefile.toml 裡 [[lean_exe]] 區塊的名稱（rupm install lean:<套件> --bin 用）
+pub fn lakefile_toml_exes(text: &str) -> Vec<String> {
+    let lines: Vec<&str> = text.lines().collect();
+    let mut out = vec![];
+    let mut i = 0;
+    while i < lines.len() {
+        if lines[i].trim() == "[[lean_exe]]" {
+            let mut j = i + 1;
+            while j < lines.len() && !lines[j].trim_start().starts_with('[') {
+                let l = lines[j].trim();
+                if let Some(v) = l.strip_prefix("name").and_then(|v| v.trim_start().strip_prefix('=')) {
+                    let name = v.trim().trim_matches('"').to_string();
+                    if !name.is_empty() && !out.contains(&name) {
+                        out.push(name);
+                    }
+                    break;
+                }
+                j += 1;
+            }
+            i = j;
+        } else {
+            i += 1;
+        }
+    }
+    out
+}
+
+/// lakefile.lean 裡 lean_exe 的名稱（`lean_exe foo`、`lean_exe «foo-bar»`）
+pub fn lakefile_lean_exes(text: &str) -> Vec<String> {
+    let mut out = vec![];
+    for l in text.lines() {
+        let Some(rest) = l.trim().strip_prefix("lean_exe") else { continue };
+        if !rest.starts_with(char::is_whitespace) {
+            continue;
+        }
+        let rest = rest.trim_start();
+        let rest = rest.strip_prefix('«').unwrap_or(rest);
+        let name: String = rest.chars().take_while(|c| !c.is_whitespace() && *c != '»').collect();
+        if name.is_empty() || matches!(name.as_str(), "where" | "root") || out.contains(&name) {
+            continue;
+        }
+        out.push(name);
+    }
+    out
+}
+
 /// conanfile.txt 裡某個套件的完整 reference
 pub fn conanfile_ref(text: &str, name: &str) -> Option<String> {
     conan_requires(text).into_iter().map(|(_, r)| r).find(|r| conan_name(r).eq_ignore_ascii_case(name))
@@ -545,6 +591,15 @@ mod tests {
         let x = cmakelists_include(cm).unwrap();
         assert_eq!(x, "cmake_minimum_required(VERSION 3.20)\nproject(demo\n  LANGUAGES CXX)\ninclude(cmake/rupm-deps.cmake)\nadd_executable(demo main.cpp)\n");
         assert!(cmakelists_include(&x).is_none());
+    }
+
+    #[test]
+    fn exe_targets() {
+        let t = "name = \"demo\"\n\n[[lean_lib]]\nname = \"Demo\"\n\n[[lean_exe]]\nname = \"demo-cli\"\nroot = \"Main\"\n\n[[lean_exe]]\nname = \"other\"\n";
+        assert_eq!(lakefile_toml_exes(t), ["demo-cli", "other"]);
+        let l = "import Lake\nopen Lake DSL\n\npackage demo\n\n@[default_target]\nlean_exe «hello-ffi» where\n  root := `Main\n\nlean_exe plain\n-- lean_exe commented\n";
+        assert_eq!(lakefile_lean_exes(l), ["hello-ffi", "plain"]);
+        assert!(lakefile_lean_exes("package demo\nlean_exe where\n").is_empty());
     }
 
     #[test]

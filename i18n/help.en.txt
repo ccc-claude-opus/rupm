@@ -10,6 +10,8 @@ Usage:
   rupm install <package>[@version]... [--no-sync]
                                             Install (writes the project manifest and rupm.lock, then runs lake / conan / cargo / npm / pip)
   rupm install                              Install from rupm.lock (use this after cloning a project; same versions as the lock)
+  rupm install lean:<package> --bin [name]  Build a Lean package's executables (lean_exe) and install them into ~/.local/bin (--to <dir> picks another folder; a name installs just that one)
+  rupm remove lean:<package> --bin          Remove executables installed with --bin
   rupm remove <package>... [--no-sync]      Remove
   rupm list                                 List the project's dependencies and installed apps
   rupm outdated                             List dependencies with newer versions
@@ -19,6 +21,9 @@ Usage:
   rupm update [package...]                  Upgrade (everything or the given packages) and update rupm.lock
   rupm tree                                 Dependency tree (rupm.lock and lake's indirect dependencies)
   rupm doctor                               Check that the needed tools (lake, cmake, conan, npm, rucloud…) are installed
+  rupm clean [lang...] [--dry-run] [--yes]  Free up space: unused Lean toolchains, elan download leftovers, cargo / npm / pip caches,
+                                            rupm's source and download caches (lists what it will delete and asks first; without
+                                            languages it asks which ones; --dry-run only lists, --yes skips the question)
   rupm new lean <name> [--toolchain v4.x.0] Create a project with the latest stable Lean
   rupm new lean-c <name>                    Template: Lean calling C (FFI), with C libraries installed by rupm (see rupm.toml)
   rupm new <language> <name>                New project for a descriptor language (veryl new, zig init, go mod init…)

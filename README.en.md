@@ -95,6 +95,8 @@ rupm outdated         # List dependencies with newer versions (check for newer s
 rupm update           # Upgrade all dependencies and update rupm.lock; rupm update cpp:fmt upgrades only one
 rupm tree             # Show rupm.lock dependencies plus Lake's transitive dependencies
 rupm doctor           # Check whether git, elan, lake, cmake, conan, node, rucloud, and other tools are installed, and show installation instructions for missing ones
+rupm clean            # List all caches (Lean toolchains, elan leftovers, cargo / npm / pip, rupm download cache); delete only after you confirm
+rupm clean lean npm   # Clean only the named languages; --dry-run lists, --yes skips the question (without languages it asks which ones)
 ```
 
 ### Lean Version Compatibility
@@ -114,6 +116,19 @@ cd myproj && rupm install lean:batteries # → batteries @ v4.x (same as lean-to
 ```
 
 The website's Lean package pages also list the toolchain used by each version (`GET /api/lean/versions/<name>`).
+
+### Installing Lean Packages as Executables (`--bin`)
+
+Lean has no `cargo install`; rupm adds one. `--bin` clones the source, builds the lakefile's `lean_exe` targets with the package's own `lean-toolchain`, and installs the binaries into `~/.local/bin` (`--to` picks another folder; `--bin <name>` installs just that one). No current project is needed, and elan installs the matching toolchain automatically.
+
+```bash
+rupm install lean:<package> --bin          # into ~/.local/bin
+rupm install lean:<package> --bin --to ~/.cargo/bin
+rupm install lean:leanai --bin clidemo   # just clidemo (leanai has many executables; some need native backends built separately)
+rupm remove lean:<package> --bin           # delete the executables (and the source cache)
+```
+
+Only packages that define `lean_exe` (`[[lean_exe]]` in lakefile.toml, `lean_exe` in lakefile.lean) have executables; pure libraries say so. Sources live in `$RUPM_HOME/lean-src/`, and the same commit is not cloned twice. `rupm list` / `rupm tree` show installed executables, and `rupm install` (from the lock) rebuilds them when the files are gone.
 
 ### Multi-language projects: rupm.toml and rupm sync
 

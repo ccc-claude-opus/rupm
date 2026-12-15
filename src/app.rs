@@ -20,6 +20,10 @@ pub struct AppOpts {
     pub purge: bool,
     /// GGUF 模型的量化版本（--quant，例如 Q8_0）
     pub quant: Option<String>,
+    /// Lean 套件裝成執行檔（--bin，例如 rupm install lean:xxx --bin）
+    pub bin: bool,
+    /// --bin 只裝這一個 lean_exe（--bin 名稱）；None 表示全部
+    pub exe: Option<String>,
 }
 
 /// GitHub 上的位置：owner/repo、分支、子資料夾

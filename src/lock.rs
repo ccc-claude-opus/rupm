@@ -38,6 +38,9 @@ pub struct Locked {
     pub dir: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub app: Option<String>,
+    /// Lean 的執行檔安裝（rupm install lean:<套件> --bin）：裝了哪些 lean_exe
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bins: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
