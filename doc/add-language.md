@@ -49,7 +49,7 @@ pattern = '^\s*name\s*=\s*"([A-Za-z_][\w-]*)"'
 |---|---|---|
 | `toml` | 在 manifest 的 `[table]` 加一行 `<名稱> = <entry>`，保留原本的排版 | `table`、`entry`、`entry_git`（不在 GitHub 上的套件）、`after`（加完執行，`--no-sync` 時不執行） |
 | `command` | 執行指令 | `command`、`command_latest`（沒指定版本時）、`latest`（沒指定版本時 `{version}` 換成什麼）、`remove_command` 或 `remove = "zon"` |
-| `vendor` | 把套件下載到資料夾，HDL 之類的檔案列進檔案清單 | `dir`、`filelist`、`files`（副檔名）、`skip_dirs` |
+| `vendor` | 把套件下載到資料夾，HDL 之類的檔案列進檔案清單 | `dir`、`filelist`、`files`（副檔名）、`skip_dirs`、`unzip`（下載後解壓資料夾裡的 `.zip` 並刪掉壓縮檔，資料集用；先用 `unzip`，沒有再用 `python3 -m zipfile`） |
 | `app` | 應用（2.1）：整個（子）資料夾下載到 `./<名稱>`，不改專案檔；`manifest = ""`；移除時資料夾保留 | `dir`、`setup`（在資料夾裡執行，例如 `["npm", "install"]`）、`hints`（印出的提示，`{dir}`、`{open}`）、`hints_if`（有某個檔案才印，例如 `{ Podfile = "…pod install" }`）、`open`（要開啟的檔案，例如 `["*.xcworkspace", "*.xcodeproj"]`） |
 
 指令與 `entry` 裡可以用：

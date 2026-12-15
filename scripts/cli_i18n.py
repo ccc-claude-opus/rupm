@@ -116,7 +116,11 @@ def save(lang, d):
     DICTS.mkdir(exist_ok=True)
     keys = fragments()
     d = {k: d[k] for k in sorted(d, key=lambda s: (-len(s), s))}
-    (DICTS / f'{lang}.json').write_text(json.dumps(d, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
+    path = DICTS / f'{lang}.json'
+    # 沿用檔案原本的縮排（en.json 兩格、zh-CN.json 一格），避免整個檔案都變成 diff
+    old = path.read_text(encoding='utf-8').split('\n', 2) if path.exists() else []
+    indent = len(old[1]) - len(old[1].lstrip(' ')) if len(old) > 1 and old[1].strip() else 1
+    path.write_text(json.dumps(d, ensure_ascii=False, indent=indent) + '\n', encoding='utf-8')
 
 
 def zh_cn():

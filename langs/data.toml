@@ -1,4 +1,5 @@
-# 資料集（csv / json / text ...）：下載到 data/<名稱>，資料卡 DATASET.md 說明欄位、來源與授權
+# 資料集（csv / json / text / 影像 ...）：下載到 data/<名稱>，資料卡 DATASET.md 說明欄位、來源與授權。
+# 支援 zip：上傳壓縮包（如 MNIST 100 筆），下載後 rupm 自動解壓。
 id = "data"
 label = "資料集"
 aliases = ["dataset-file", "csv"]
@@ -13,5 +14,6 @@ markers = ["DATASET.md"]             # 資料卡（欄位說明、來源、授�
 [install]
 style = "vendor"
 dir = "data/{name}"
-files = ["csv", "tsv", "json", "jsonl", "txt", "md", "parquet", "arrow", "xlsx"]
+unzip = true                         # 下載後解壓資料夾裡的 .zip
+files = ["csv", "tsv", "json", "jsonl", "txt", "md", "parquet", "arrow", "xlsx", "zip", "png"]
 skip_dirs = []

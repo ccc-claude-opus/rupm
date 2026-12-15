@@ -368,7 +368,7 @@ pub(crate) fn check_eco(e: &str) -> Result<String, String> {
         "apps" | "worker" | "workers" | "cloudflare" | "cf" | "rucloud" | "wrangler" => "app",
         "huggingface" | "hugging-face" => "hf",
         "model" | "models" | "weights" | "ai" => "model",
-        "datasets" | "hf-dataset" | "data" => "dataset",
+        "datasets" | "hf-dataset" => "dataset",
         e => e,
     };
     if ECOS.contains(&e) {

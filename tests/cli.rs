@@ -99,6 +99,7 @@ fn route(path: &str) -> (&'static str, String) {
             "install":{"git": format!("file://{}", upg_repo().display()),"branch":"main","path":"","app":"upg"}})),
         "/api/pkg/veryl/vlib" => ok(serde_json::json!({"eco":"veryl","name":"vlib","repo":"x/vlib","install":{"git": format!("file://{}", hdl_repo("vlib").display())}})),
         "/api/pkg/verilog/uart" => ok(serde_json::json!({"eco":"verilog","name":"uart","repo":"x/uart","install":{"git": format!("file://{}", hdl_repo("uart").display())}})),
+        "/api/pkg/data/mnist" => ok(serde_json::json!({"eco":"data","name":"mnist","repo":"x/data-mnist","install":{"git": format!("file://{}", hdl_repo("data-mnist").display())}})),
         "/api/pkg/react/webapp" => ok(serde_json::json!({"eco":"react","name":"webapp","repo":"x/webapp","install":{"git": format!("file://{}", hdl_repo("uart").display())}})),
         "/api/pkg/zig/zl" => ok(serde_json::json!({"eco":"zig","name":"zl","repo":"x/zl","install":{"git": format!("file://{}", hdl_repo("uart").display())}})),
         "/api/pkg/toy/vlib" => ok(serde_json::json!({"eco":"toy","name":"vlib","repo":"x/vlib","install":{"git": format!("file://{}", hdl_repo("vlib").display())}})),
@@ -621,6 +622,17 @@ fn make_hdl_repos() {
     assert!(Command::new("git").args(["init", "-q", "-b", "main"]).current_dir(&u).status().unwrap().success());
     commit(&u, "v1");
     assert!(Command::new("git").args(["tag", "v1.0"]).current_dir(&u).status().unwrap().success());
+    // 資料集：DATASET.md + 壓縮包（images/ + labels.csv），zip 由 python3 -m zipfile 產生
+    let m = hdl_repo("data-mnist");
+    let _ = fs::remove_dir_all(&m);
+    fs::create_dir_all(m.join("images")).unwrap();
+    fs::write(m.join("DATASET.md"), "# mnist\n").unwrap();
+    fs::write(m.join("images/0000.png"), "png-bytes").unwrap();
+    fs::write(m.join("labels.csv"), "file,label\nimages/0000.png,7\n").unwrap();
+    assert!(Command::new("git").args(["init", "-q", "-b", "main"]).current_dir(&m).status().unwrap().success());
+    let st = Command::new("python3").args(["-m", "zipfile", "-c", "mnist-100.zip", "images", "labels.csv", "DATASET.md"]).current_dir(&m).output().unwrap();
+    assert!(st.status.success(), "{}", String::from_utf8_lossy(&st.stderr));
+    commit(&m, "data");
 }
 
 #[test]
@@ -659,6 +671,14 @@ fn descriptor_languages() {
     // Zig：--no-sync 只印出 zig fetch 指令
     let (ok, out) = rupm_env(&d, &reg, &["install", "zig:zl", "--no-sync"], &env);
     assert!(ok && out.contains(&format!("zig fetch --save=zl git+file://{}#", hdl_repo("uart").display())), "{out}");
+
+    // 資料集（vendor + unzip）：下載到 data/mnist，zip 自動解壓並移除
+    let (ok, out) = rupm_env(&d, &reg, &["install", "data:mnist"], &env);
+    assert!(ok, "{out}");
+    assert!(d.join("data/mnist/images/0000.png").exists() && d.join("data/mnist/labels.csv").exists() && d.join("data/mnist/DATASET.md").exists(), "{out}");
+    assert!(!d.join("data/mnist/mnist-100.zip").exists());
+    let (ok, out) = rupm_env(&d, &reg, &["remove", "data:mnist"], &env);
+    assert!(ok && !d.join("data/mnist").exists(), "{out}");
 
     // 應用（2.1，style = "app"）：整個 repo 下載到 ./webapp，不改專案檔；--no-sync 只印出 npm install；remove 保留資料夾
     let (ok, out) = rupm_env(&d, &reg, &["install", "react:webapp", "--no-sync"], &env);

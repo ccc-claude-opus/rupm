@@ -87,6 +87,9 @@ pub struct Install {
     pub remove_command: Vec<String>,
     pub dir: Option<String>,
     pub filelist: Option<String>,
+    /// vendor：下載後把資料夾裡的 .zip 解壓（資料集壓縮包：上傳 zip、下載自動解開）
+    #[serde(default)]
+    pub unzip: bool,
     #[serde(default)]
     pub files: Vec<String>,
     #[serde(default)]
@@ -512,7 +515,7 @@ pub fn install(l: &Lang, name: &str, pkg: Option<&Value>, want: Option<&str>, sy
         .flatten()
         .and_then(|t| name_in(l, &t));
     let dep = own.unwrap_or_else(|| name.rsplit('/').next().unwrap_or(&name).to_string());
-    let mut lock_dir: Option<String> = None;
+    let lock_dir: Option<String> = None;
     let vars = [("name", dep.as_str()), ("repo", repo), ("git", git_url.as_str()), ("version", label.as_str()), ("rev", label.as_str()), ("commit", commit.as_str()), ("subdir", subdir.as_str())];
     match i.style.as_str() {
         "toml" => {
@@ -520,7 +523,7 @@ pub fn install(l: &Lang, name: &str, pkg: Option<&Value>, want: Option<&str>, sy
             let on_github = !repo.is_empty() && git_url.starts_with("https://github.com/");
             let mut entry = if on_github { i.entry.as_deref() } else { i.entry_git.as_deref().or(i.entry.as_deref()) }.ok_or("描述檔缺少 install.entry")?;
             let mut vars: Vec<(&str, &str)> = vars.to_vec();
-            let mut src_s = String::new();
+            let src_s: String;
             if !subdir.is_empty() {
                 // 這個語言的 git 依賴多半不支援子資料夾（veryl 同 cargo、npm）：
                 // 把子資料夾抓進 rupm 的快取，用本機路徑當依賴（rupm.lock 記下 git + commit，rupm install 會重新取得）
@@ -608,6 +611,17 @@ pub fn install(l: &Lang, name: &str, pkg: Option<&Value>, want: Option<&str>, sy
             }
             crate::app::fetch_dir(&git_url, &commit, &subdir, dest)?;
             let _ = std::fs::remove_dir_all(dest.join(".git"));
+            if i.unzip {
+                // 壓縮包（上傳 zip、下載自動解開）：解壓後移除 zip 本體
+                let zips: Vec<std::path::PathBuf> = std::fs::read_dir(dest).map(|rd| {
+                    rd.flatten().map(|e| e.path()).filter(|p| p.extension().map(|x| x == "zip").unwrap_or(false)).collect()
+                }).unwrap_or_default();
+                for z in zips {
+                    unzip_to(&z, dest)?;
+                    let _ = std::fs::remove_file(&z);
+                    say!("已解壓 {}", z.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default());
+                }
+            }
             if let Some(fl) = &i.filelist {
                 let (files, incdirs) = hdl_files(dest, &i.files, &i.skip_dirs);
                 let (b, e) = block_markers(&dep);
@@ -630,6 +644,25 @@ pub fn install(l: &Lang, name: &str, pkg: Option<&Value>, want: Option<&str>, sy
         s => return Err(format!("不認得的 install.style {s}")),
     }
     lock_it(l, &name, &git_url, &label, &commit, &subdir, lock_dir.as_deref())
+}
+
+/// 解壓 zip：先用 unzip，沒有再用 python3 -m zipfile
+fn unzip_to(zip: &Path, dest: &Path) -> Result<(), String> {
+    let z = zip.to_string_lossy().to_string();
+    let d = dest.to_string_lossy().to_string();
+    let mut last = String::new();
+    let py = crate::python();
+    for cmd in [
+        ("unzip", vec!["-o".to_string(), "-q".to_string(), z.clone(), "-d".to_string(), d.clone()]),
+        (py.as_str(), vec!["-m".to_string(), "zipfile".to_string(), "-e".to_string(), z, d]),
+    ] {
+        match std::process::Command::new(cmd.0).args(&cmd.1).output() {
+            Ok(o) if o.status.success() => return Ok(()),
+            Ok(o) => last = String::from_utf8_lossy(&o.stderr).trim().to_string(),
+            Err(e) => last = e.to_string(),
+        }
+    }
+    Err(format!("解壓 {} 失敗：需要 unzip（或 python3）：{last}", zip.display()))
 }
 
 fn lock_it(l: &Lang, name: &str, git_url: &str, label: &str, commit: &str, subdir: &str, dir: Option<&str>) -> Result<(), String> {
