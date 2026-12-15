@@ -11,3 +11,5 @@
 | [npm-hello](npm-hello/) | Node.js | `rupm install npm:ccc-claude-opus/rupm/examples/npm-hello`（同上，npm install 本機資料夾） |
 | [pip-hello](pip-hello/) | Python | `rupm install pip:ccc-claude-opus/rupm/examples/pip-hello`（pip 原生支援 `#subdirectory=`） |
 | [cloudflare-hello](cloudflare-hello/) | Cloudflare | `rupm publish` → `rupm install app:cloudflare-hello`（`--wrangler` 部署到 Cloudflare） |
+| [veryl_hello](veryl_hello/) | Veryl | `rupm publish` → `rupm install veryl:veryl_hello@main`（veryl 的 git 依賴不支援子資料夾，rupm 抓進快取再用本機路徑） |
+| [verilog-hello](verilog-hello/) | Verilog / SystemVerilog | `rupm publish` → `rupm install verilog:verilog-hello@main`（下載到 `ip/`，列進 `ip/rupm.f`） |

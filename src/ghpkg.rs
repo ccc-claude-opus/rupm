@@ -149,7 +149,7 @@ fn manifest_name(eco: &str, src: &std::path::Path) -> String {
 }
 
 /// 子資料夾套件：抓進 $RUPM_HOME/cache/git/<owner>--<repo>/<commit> 的子資料夾，再用本機路徑安裝
-fn install_subdir(eco: &str, full: &str, repo: &str, sub: &str, pkg: &str, commit: &str, sync: bool, python: &str) -> Result<(), String> {
+fn install_subdir(eco: &str, full: &str, repo: &str, sub: &str, _pkg: &str, commit: &str, sync: bool, python: &str) -> Result<(), String> {
     let short = &commit[..commit.len().min(12)];
     let home = crate::publish::rupm_home().ok_or("找不到 rupm 的資料夾（HOME 沒有設定）")?;
     // fetch_dir 會把「子資料夾的內容」放進 dest

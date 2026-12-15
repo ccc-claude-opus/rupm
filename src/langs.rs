@@ -69,6 +69,8 @@ pub struct Install {
     pub table: Option<String>,
     pub entry: Option<String>,
     pub entry_git: Option<String>,
+    /// 有子資料夾時的依賴寫法（git 依賴不支援子資料夾的語言，如 veryl：抓進快取後用 {src} 本機路徑）
+    pub entry_subdir: Option<String>,
     /// 版本從哪裡來：tag（預設）或 veryl-pub
     pub versions: Option<String>,
     #[serde(default)]
@@ -405,7 +407,7 @@ fn hdl_files(root: &Path, exts: &[String], skip: &[String]) -> (Vec<String>, Vec
 }
 
 fn block_markers(name: &str) -> (String, String) {
-    (format!("# >>> rupm {name}"), format!("# <<< rupm {name}"))
+    (format!("// >>> rupm {name}"), format!("// <<< rupm {name}"))
 }
 
 /// 檔案清單裡刪掉 name 的區塊
@@ -459,6 +461,12 @@ fn resolve(l: &Lang, git_url: &str, subdir: &str, want: Option<&str>) -> Result<
             return Ok(r.clone());
         }
         if let Some(w) = want {
+            // 不是版本範圍的（分支、tag 名）：直接用 git ref 解析
+            if !git::is_req(w) {
+                if let Some(r) = remote.resolve(Some(w), false) {
+                    return Ok((r.label, r.commit));
+                }
+            }
             return Err(format!("{git_url} 的 Veryl.pub 沒有版本 {w}（有：{}）", rels.iter().map(|r| r.0.as_str()).collect::<Vec<_>>().join("、")));
         }
         // 還沒用 veryl publish 發佈：用最新的 tag
@@ -504,12 +512,33 @@ pub fn install(l: &Lang, name: &str, pkg: Option<&Value>, want: Option<&str>, sy
         .flatten()
         .and_then(|t| name_in(l, &t));
     let dep = own.unwrap_or_else(|| name.rsplit('/').next().unwrap_or(&name).to_string());
+    let mut lock_dir: Option<String> = None;
     let vars = [("name", dep.as_str()), ("repo", repo), ("git", git_url.as_str()), ("version", label.as_str()), ("rev", label.as_str()), ("commit", commit.as_str()), ("subdir", subdir.as_str())];
     match i.style.as_str() {
         "toml" => {
             let table = i.table.as_deref().unwrap_or("dependencies");
             let on_github = !repo.is_empty() && git_url.starts_with("https://github.com/");
-            let entry = if on_github { i.entry.as_deref() } else { i.entry_git.as_deref().or(i.entry.as_deref()) }.ok_or("描述檔缺少 install.entry")?;
+            let mut entry = if on_github { i.entry.as_deref() } else { i.entry_git.as_deref().or(i.entry.as_deref()) }.ok_or("描述檔缺少 install.entry")?;
+            let mut vars: Vec<(&str, &str)> = vars.to_vec();
+            let mut src_s = String::new();
+            if !subdir.is_empty() {
+                // 這個語言的 git 依賴多半不支援子資料夾（veryl 同 cargo、npm）：
+                // 把子資料夾抓進 rupm 的快取，用本機路徑當依賴（rupm.lock 記下 git + commit，rupm install 會重新取得）
+                match i.entry_subdir.as_deref() {
+                    Some(es) => {
+                        let home = crate::publish::rupm_home().ok_or("找不到 rupm 的資料夾（HOME 沒有設定）")?;
+                        let owner_repo = git_url.trim_start_matches("https://github.com/").trim_end_matches(".git");
+                        let src = home.join("cache").join("git").join(owner_repo.replace('/', "--")).join(format!("{short}-{}", subdir.replace('/', "__")));
+                        if !src.is_dir() {
+                            crate::app::fetch_dir(git_url.as_str(), commit.as_str(), subdir.as_str(), src.as_path())?;
+                        }
+                        src_s = src.to_string_lossy().to_string();
+                        vars.push(("src", src_s.as_str()));
+                        entry = es;
+                    }
+                    None => return Err(format!("{} 的 git 依賴不支援子資料夾（描述檔沒有 entry_subdir）", l.label)),
+                }
+            }
             let text = read(&l.manifest).ok_or_else(|| format!("目前目錄沒有 {}", l.manifest))?;
             match toml_set(&text, table, &dep, &fill(entry, &vars), replace) {
                 Some(t) => {
@@ -527,7 +556,7 @@ pub fn install(l: &Lang, name: &str, pkg: Option<&Value>, want: Option<&str>, sy
                 remove_manifest(l, &dep, false)?;
             } else if list(l).contains(&dep) {
                 say!("{} 已經有 {dep}", l.manifest);
-                lock_it(l, &name, &git_url, &label, &commit, &subdir)?;
+                lock_it(l, &name, &git_url, &label, &commit, &subdir, None)?;
                 return Ok(());
             }
             let cmd: Vec<String> = i.command.iter().map(|c| fill(c, &vars)).collect();
@@ -572,7 +601,7 @@ pub fn install(l: &Lang, name: &str, pkg: Option<&Value>, want: Option<&str>, sy
             if dest.exists() {
                 if !replace {
                     say!("{dir} 已經存在");
-                    lock_it(l, &name, &git_url, &label, &commit, &subdir)?;
+                    lock_it(l, &name, &git_url, &label, &commit, &subdir, None)?;
                     return Ok(());
                 }
                 std::fs::remove_dir_all(dest).map_err(|e| format!("刪除 {dir} 失敗：{e}"))?;
@@ -600,18 +629,20 @@ pub fn install(l: &Lang, name: &str, pkg: Option<&Value>, want: Option<&str>, sy
         }
         s => return Err(format!("不認得的 install.style {s}")),
     }
-    lock_it(l, &name, &git_url, &label, &commit, &subdir)
+    lock_it(l, &name, &git_url, &label, &commit, &subdir, lock_dir.as_deref())
 }
 
-fn lock_it(l: &Lang, name: &str, git_url: &str, label: &str, commit: &str, subdir: &str) -> Result<(), String> {
+fn lock_it(l: &Lang, name: &str, git_url: &str, label: &str, commit: &str, subdir: &str, dir: Option<&str>) -> Result<(), String> {
     lock::record(Locked {
         eco: l.id.clone(),
         name: name.to_string(),
-        source: "git".into(),
+        // 有 dir 的（子資料夾 + 本機路徑安裝）記成 github，restore 時快取不見了會重新取得
+        source: if dir.is_some() { "github".into() } else { "git".into() },
         git: Some(git_url.to_string()),
         rev: Some(label.to_string()),
         commit: Some(commit.to_string()),
         subdir: Some(subdir.to_string()).filter(|s| !s.is_empty()),
+        dir: dir.map(String::from),
         ..Default::default()
     })
 }
