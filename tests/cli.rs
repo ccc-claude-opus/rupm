@@ -162,7 +162,8 @@ fn add_release(tag: &str) {
     fs::write(d.join("VERSION"), tag).unwrap();
     tagged_git(&["add", "."]);
     tagged_git(&["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", tag]);
-    tagged_git(&["tag", "-a", tag, "-m", tag]);
+    // CI runner 沒設 git 身分，annotated tag 要帶 -c
+    tagged_git(&["-c", "user.name=t", "-c", "user.email=t@t", "tag", "-a", tag, "-m", tag]);
 }
 
 fn make_tagged_repo() {
