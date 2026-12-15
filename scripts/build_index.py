@@ -197,8 +197,15 @@ def build_lean():
         if not r:
             log(f"  找不到 extra：{full}")
             continue
+        key = full.lower()
+        if key in pkgs:
+            # Reservoir 收錄的：keywords 來自 lakefile，不含 GitHub 的 topics；把 topics 併進來（搜尋會比對）
+            p = pkgs[key]
+            p["topics"] = sorted(set(p["topics"]) | set(r.get("topics") or []))
+            p["stars"] = max(p["stars"], r.get("stargazers_count", 0))
+            p["description"] = p["description"] or (r.get("description") or "").strip()
         from_github(r, force=True)
-        extras.append(full.lower())
+        extras.append(key)
     ranked = sorted(pkgs.values(), key=lambda p: -p["stars"])
     top = ranked[:TOP]
     have = {p["repo"].lower() for p in top}
