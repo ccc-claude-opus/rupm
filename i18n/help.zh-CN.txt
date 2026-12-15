@@ -29,8 +29,9 @@ rupm — 软件包、应用、硬件项目与 AI 模型的管理器（Lean、C/C
                                             默认用免 sudo 的官方 script，--sudo 才代跑需要 root 的系统安装；
                                             --dry-run 只列、--yes 不问、--upgrade 已装的也更新
   rupm new lean <名称> [--toolchain v4.x.0]  创建 Lean 项目：默认用本机已经装的版本（--toolchain latest 用网络上最新的正式版）
-  rupm lean use-local [--write | --unset]   项目钉的 Lean 版本本机没有时，改用本机的版本，不再下载
-                                            （默认用 elan override，只在这台电脑生效；--write 改写 lean-toolchain；--unset 还原）
+  rupm lean use-local [--write | --unset]   项目钉的 Lean 版本本机没有时，改用本机的版本，不再下载，并检查依赖有没有兼容的版本
+                                            （默认用 elan override，只在这台电脑生效、只列出依赖的建议；
+                                            --write 改写 lean-toolchain 与 lakefile 的依赖版本；--unset 还原）
   rupm new lean-c <名称>                    范本：Lean 调用 C（FFI），C 函数库用 rupm 装（见 rupm.toml）
   rupm new <语言> <名称>                    描述档语言的新项目（veryl new、zig init、go mod init…）
   rupm sync                                 依 rupm.toml 安装各语言的依赖（有 rupm.lock 就照 lock 的版本）

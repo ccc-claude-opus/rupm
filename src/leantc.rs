@@ -135,8 +135,97 @@ pub fn check_before_lake(dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// 檢查 lakefile 的依賴跟 target 相容的版本；apply 時改寫 lakefile（與 rupm.lock），sync 時接著 lake update
+pub fn check_deps(target: &str, apply: bool, sync: bool) -> Result<(), String> {
+    use crate::lean::Pick;
+    let (file, toml) = if Path::new("lakefile.toml").exists() {
+        ("lakefile.toml", true)
+    } else if Path::new("lakefile.lean").exists() {
+        ("lakefile.lean", false)
+    } else {
+        return Ok(());
+    };
+    let mut text = crate::read(file).ok_or_else(|| format!("讀不到 {file}"))?;
+    let reqs = crate::manifest::lakefile_requires(&text, toml);
+    if reqs.is_empty() {
+        return Ok(());
+    }
+    let ts = crate::lean::tc_short(target).to_string();
+    say!("檢查依賴有沒有跟 {ts} 相容的版本：");
+    let mut changes: Vec<(String, crate::git::Resolved)> = vec![];
+    for r in &reqs {
+        let name = &r.name;
+        let Some(rev) = r.rev.clone() else {
+            say!("  {name}：沒有釘版本，由 lake update 決定");
+            continue;
+        };
+        if crate::git::version_key(&rev).is_none() {
+            say!("  {name}：跟著分支 {rev}，由 lake update 決定");
+            continue;
+        }
+        let from_index = || crate::net::info("lean", name).ok().flatten().and_then(|p| p["install"]["git"].as_str().map(String::from));
+        let Some(url) = r.git.clone().or_else(from_index) else {
+            say!("  {name}：查不到 git 位址，請自己確認版本");
+            continue;
+        };
+        let remote = match crate::git::ls_remote(&url) {
+            Ok(x) => x,
+            Err(e) => {
+                say!("  {name}：{e}");
+                continue;
+            }
+        };
+        match crate::lean::pick(&url, &remote, r.sub_dir.as_deref(), target) {
+            Pick::Exact(c) | Pick::Older(c) if c.version.label == rev => say!("  {name}：{rev} 可以用"),
+            Pick::Exact(c) => {
+                say!("  {name}：{rev} → {}", c.version.label);
+                changes.push((name.clone(), c.version));
+            }
+            Pick::Older(c) => {
+                say!(
+                    "  {name}：{rev} → {}（沒有用 {ts} 的版本，這個用 {}，比較舊，多半能用）",
+                    c.version.label,
+                    c.toolchain.as_deref().map(crate::lean::tc_short).unwrap_or("?")
+                );
+                changes.push((name.clone(), c.version));
+            }
+            Pick::None { .. } => say!("  {name}：沒有跟 {ts} 相容的版本，留在 {rev}（可能編不過）"),
+        }
+    }
+    if changes.is_empty() {
+        return Ok(());
+    }
+    if !apply {
+        say!("要一起改 lakefile 的依賴版本：rupm lean use-local --write");
+        return Ok(());
+    }
+    let mut lock = crate::lock::Lock::load()?;
+    for (name, v) in &changes {
+        if let Some(t) = crate::manifest::lakefile_set_rev(&text, toml, name, &v.label) {
+            text = t;
+        }
+        if let Some(p) = lock.as_mut().and_then(|l| l.packages.iter_mut().find(|p| p.eco == "lean" && p.name.eq_ignore_ascii_case(name))) {
+            p.rev = Some(v.label.clone());
+            p.commit = Some(v.commit.clone());
+        }
+    }
+    crate::write(file, &text)?;
+    if let Some(l) = &lock {
+        l.save()?;
+    }
+    say!("已更新 {file} 的 {} 個依賴版本", changes.len());
+    if sync {
+        let mut args = vec!["update"];
+        args.extend(changes.iter().map(|(n, _)| n.as_str()));
+        crate::tool("lake", &args)?;
+    } else {
+        say!("接著執行 lake update");
+    }
+    Ok(())
+}
+
 /// rupm lean use-local [--write | --unset]
-pub fn use_local(write: bool, unset: bool) -> Result<(), String> {
+pub fn use_local(write: bool, unset: bool, sync: bool) -> Result<(), String> {
     let tc = crate::lean::project_toolchain().ok_or("這裡沒有 lean-toolchain（請在 Lean 專案的根目錄執行）")?;
     let elan = elan_home().ok_or("找不到 elan（~/.elan）：先執行 rupm setup lean")?;
     if unset {
@@ -163,9 +252,8 @@ pub fn use_local(write: bool, unset: bool) -> Result<(), String> {
         crate::tool("elan", &["override", "set", &d])?;
         say!("這個資料夾改用本機的 {ds}（只在這台電腦生效，lean-toolchain 還是 {p}）\n要還原：rupm lean use-local --unset");
     }
-    if std::path::Path::new("lake-manifest.json").exists() {
-        say!("\x1b[2m依賴（mathlib、batteries…）是照 {p} 挑的版本，用 {ds} 可能編不過；編不過就 rupm lean use-local --unset，再 elan toolchain install {tc}\x1b[0m");
-    }
+    check_deps(&d, write, sync)?;
+    say!("\x1b[2m還是編不過的話：rupm lean use-local --unset，再 elan toolchain install {tc}\x1b[0m");
     Ok(())
 }
 

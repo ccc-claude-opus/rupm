@@ -123,16 +123,19 @@ Every Lean project pins a version in `lean-toolchain`. If that version is not in
 - `rupm new lean` uses the local default version (elan's `stable` resolves to the newest release installed locally) without asking the network.
 - Before `rupm install`, `rupm remove` and `rupm sync` run `lake`, rupm warns if the pinned version is not installed; in a terminal it asks whether to download (the default is no).
 - `rupm lean use-local` switches the project to the local default version. By default it uses `elan override set`, which affects only this machine and leaves `lean-toolchain` unchanged (good for other people's projects); `--write` rewrites `lean-toolchain` (good for your own projects); `--unset` undoes it.
+- It also checks every dependency in the lakefile (2.12): for those pinned to a tag (such as mathlib's `rev = "v4.36.0"`), it looks for a tag compatible with the local version (mathlib has `v4.37.0`). By default it only lists suggestions; `--write` also updates the dependency versions in the lakefile and `rupm.lock`, then runs `lake update` (not with `--no-sync`). Dependencies that follow a branch are left to `lake update`.
+- Once an override is set, `rupm install`, `rupm update` and `rupm outdated` pick dependencies compatible with the local version too.
 - For `rupm install lean:<package> --bin`, see the next section.
 - rupm checks versions by reading the `~/.elan` folders and `settings.toml`, never by running elan in the project, so checking never triggers a download.
 
 ```bash
-cd lean-minilib            # lean-toolchain pins v4.36.0; only v4.37.0 is installed
-rupm lean use-local        # → elan override set leanprover/lean4:v4.37.0
-lake build                 # uses v4.37.0, no download
+cd minimath                  # lean-toolchain pins v4.36.0; only v4.37.0 is installed; the lakefile has mathlib v4.36.0
+rupm lean use-local          # → elan override set leanprover/lean4:v4.37.0; suggests mathlib: v4.36.0 → v4.37.0
+rupm lean use-local --write  # updates lean-toolchain and mathlib's version, then runs lake update mathlib
+lake build                   # uses v4.37.0, no download
 ```
 
-Dependencies (mathlib, batteries…) were chosen for the pinned version and may not build with the local one; if they don't, run `rupm lean use-local --unset`, then `elan toolchain install <version>`.
+If it still doesn't build (for example, a dependency has no compatible version), run `rupm lean use-local --unset`, then `elan toolchain install <version>`.
 
 The website's Lean package pages also list the toolchain used by each version (`GET /api/lean/versions/<name>`).
 

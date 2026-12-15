@@ -29,8 +29,10 @@ Usage:
                                             languages it asks which ones; uses sudo-free official scripts by default (--sudo
                                             runs root installs); --dry-run only lists, --yes skips the question, --upgrade updates
   rupm new lean <name> [--toolchain v4.x.0] Create a Lean project with the locally installed version (--toolchain latest: newest release online)
-  rupm lean use-local [--write | --unset]   Use the local Lean when the project pins a version that is not installed (no download)
-                                            (default: elan override, this machine only; --write rewrites lean-toolchain; --unset undoes it)
+  rupm lean use-local [--write | --unset]   Use the local Lean when the project pins a version that is not installed (no download),
+                                            and check the dependencies for compatible versions
+                                            (default: elan override, this machine only, and only suggests dependency versions;
+                                            --write rewrites lean-toolchain and the dependency versions in the lakefile; --unset undoes it)
   rupm new lean-c <name>                    Template: Lean calling C (FFI), with C libraries installed by rupm (see rupm.toml)
   rupm new <language> <name>                New project for a descriptor language (veryl new, zig init, go mod init…)
   rupm sync                                 Install every language's dependencies from rupm.toml (using rupm.lock versions if present)

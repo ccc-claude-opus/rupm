@@ -310,6 +310,89 @@ pub fn lakefile_lean_rev(text: &str, name: &str) -> Option<String> {
     after.strip_prefix('"')?.split('"').next().map(String::from)
 }
 
+/// lakefile 裡的一個 require（rupm lean use-local 檢查依賴用）
+#[derive(Debug, PartialEq)]
+pub struct Require {
+    pub name: String,
+    /// 直接寫在 lakefile 的 git 位址；Reservoir 的（scope）沒有，要查索引
+    pub git: Option<String>,
+    pub rev: Option<String>,
+    pub sub_dir: Option<String>,
+}
+
+fn toml_field(lines: &[&str], key: &str) -> Option<String> {
+    lines.iter().find_map(|l| {
+        let v = l.trim().strip_prefix(key)?.trim_start().strip_prefix('=')?;
+        Some(v.trim().trim_matches('"').to_string())
+    })
+}
+
+/// lakefile 的所有 require
+pub fn lakefile_requires(text: &str, toml: bool) -> Vec<Require> {
+    let lines: Vec<&str> = text.lines().collect();
+    if toml {
+        return toml_require_names(text)
+            .into_iter()
+            .map(|(s, e, name)| {
+                let b = &lines[s..e];
+                Require { git: toml_field(b, "git"), rev: toml_field(b, "rev"), sub_dir: toml_field(b, "subDir"), name }
+            })
+            .collect();
+    }
+    lean_requires(text)
+        .into_iter()
+        .map(|(s, e, name)| {
+            let block = lines[s..e].join("\n");
+            let git = block.split_once("from git").and_then(|(_, r)| r.trim_start().strip_prefix('"')?.split('"').next().map(String::from));
+            let sub_dir = block.split_once('@').and_then(|(_, r)| {
+                let r = r.trim_start();
+                let r = r.strip_prefix("git ").map(str::trim_start).unwrap_or(r);
+                let after = r.strip_prefix('"')?.split_once('"')?.1.trim_start();
+                after.strip_prefix('/')?.trim_start().strip_prefix('"')?.split('"').next().map(String::from)
+            });
+            Require { rev: lakefile_lean_rev(text, &name), git, sub_dir, name }
+        })
+        .collect()
+}
+
+/// 把某個 require 的 rev 改成 new（只改有寫 rev 的；保留其他排版）
+pub fn lakefile_set_rev(text: &str, toml: bool, name: &str, new: &str) -> Option<String> {
+    let (s, e) = if toml {
+        toml_require_names(text).into_iter().find(|(_, _, n)| n.eq_ignore_ascii_case(name)).map(|(s, e, _)| (s, e))?
+    } else {
+        lean_requires(text).into_iter().find(|(_, _, n)| n.eq_ignore_ascii_case(name)).map(|(s, e, _)| (s, e))?
+    };
+    let old = if toml { lakefile_toml_rev(text, name)? } else { lakefile_lean_rev(text, name)? };
+    let mut lines: Vec<String> = text.lines().map(String::from).collect();
+    let mut done = false;
+    for l in lines[s..e].iter_mut() {
+        if toml {
+            let t = l.trim_start();
+            if t.strip_prefix("rev").is_some_and(|v| v.trim_start().starts_with('=')) {
+                let indent = &l[..l.len() - t.len()];
+                *l = format!("{indent}rev = \"{new}\"");
+                done = true;
+                break;
+            }
+        } else if let Some(i) = l.find('@') {
+            let q = format!("\"{old}\"");
+            if let Some(j) = l[i..].find(&q) {
+                l.replace_range(i + j..i + j + q.len(), &format!("\"{new}\""));
+                done = true;
+                break;
+            }
+        }
+    }
+    if !done {
+        return None;
+    }
+    let mut out = lines.join("\n");
+    if text.ends_with('\n') {
+        out.push('\n');
+    }
+    Some(out)
+}
+
 /// lakefile.toml 裡 [[lean_exe]] 區塊的名稱（rupm install lean:<套件> --bin 用）
 pub fn lakefile_toml_exes(text: &str) -> Vec<String> {
     let lines: Vec<&str> = text.lines().collect();
@@ -496,6 +579,26 @@ pub fn requirements_remove(text: &str, name: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn requires_and_set_rev() {
+        let t = "name = \"demo\"\n\n[[require]]\nname = \"mathlib\"\nscope = \"leanprover-community\"\nrev = \"v4.36.0\"\n\n[[require]]\nname = \"foo\"\ngit = \"https://github.com/a/foo\"\nrev = \"main\"\nsubDir = \"lib\"\n";
+        let r = lakefile_requires(t, true);
+        assert_eq!(r[0], Require { name: "mathlib".into(), git: None, rev: Some("v4.36.0".into()), sub_dir: None });
+        assert_eq!(r[1], Require { name: "foo".into(), git: Some("https://github.com/a/foo".into()), rev: Some("main".into()), sub_dir: Some("lib".into()) });
+        let n = lakefile_set_rev(t, true, "mathlib", "v4.37.0").unwrap();
+        assert_eq!(n, t.replace("rev = \"v4.36.0\"", "rev = \"v4.37.0\""));
+        assert_eq!(lakefile_set_rev(t, true, "nope", "x"), None);
+
+        let l = "import Lake\nopen Lake DSL\n\nrequire \"leanprover-community\" / \"mathlib\" @ git \"v4.36.0\"\nrequire foo from git\n  \"https://github.com/a/foo\" @ \"v1.0\" / \"lib\"\n\npackage demo\n";
+        let r = lakefile_requires(l, false);
+        assert_eq!(r[0], Require { name: "mathlib".into(), git: None, rev: Some("v4.36.0".into()), sub_dir: None });
+        assert_eq!(r[1], Require { name: "foo".into(), git: Some("https://github.com/a/foo".into()), rev: Some("v1.0".into()), sub_dir: Some("lib".into()) });
+        let n = lakefile_set_rev(l, false, "mathlib", "v4.37.0").unwrap();
+        assert_eq!(n, l.replace("git \"v4.36.0\"", "git \"v4.37.0\""));
+        let n = lakefile_set_rev(l, false, "foo", "v2.0").unwrap();
+        assert!(n.contains("@ \"v2.0\" / \"lib\""), "{n}");
+    }
 
     fn git(name: &str) -> LeanDep {
         LeanDep::Git { name: name.into(), git: format!("https://github.com/x/{name}"), rev: "main".into(), sub_dir: None }

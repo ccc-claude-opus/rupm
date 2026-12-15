@@ -125,16 +125,19 @@ cd myproj && rupm install lean:batteries # → batteries @ v4.x（跟 lean-toolc
 - `rupm new lean` 預設用本機的預設版本（elan 的 `stable` 解析成本機裝好的最新正式版），不連網查最新版。
 - `rupm install`、`rupm remove`、`rupm sync` 執行 `lake` 前，專案釘的版本本機沒有就先提醒；在終端機上會問要不要下載（預設不下載）。
 - `rupm lean use-local`：專案改用本機的預設版本。預設用 `elan override set`，只在這台電腦生效，`lean-toolchain` 不變，適合別人的專案；`--write` 直接改寫 `lean-toolchain`，適合自己的專案；`--unset` 還原。
+- 換版本時一併檢查 lakefile 的每個依賴（2.12）：釘在 tag 上的（例如 mathlib 的 `rev = "v4.36.0"`），找跟本機版本相容的 tag（mathlib 有 `v4.37.0`）。預設只列出建議；`--write` 會連 lakefile 的依賴版本與 `rupm.lock` 一起改，再執行 `lake update`（`--no-sync` 不執行）。跟著分支的依賴交給 `lake update`。
+- 設了 override 之後，`rupm install`、`rupm update`、`rupm outdated` 也照本機版本挑相容的依賴。
 - `rupm install lean:<套件> --bin` 見下一節。
 - rupm 判斷版本時只看 `~/.elan` 的資料夾與 `settings.toml`，不在專案裡執行 elan，所以查詢本身不會觸發下載。
 
 ```bash
-cd lean-minilib            # lean-toolchain 釘 v4.36.0，本機只有 v4.37.0
-rupm lean use-local        # → elan override set leanprover/lean4:v4.37.0
+cd minimath                # lean-toolchain 釘 v4.36.0，本機只有 v4.37.0；lakefile 的 mathlib 是 v4.36.0
+rupm lean use-local        # → elan override set leanprover/lean4:v4.37.0；列出 mathlib：v4.36.0 → v4.37.0
+rupm lean use-local --write  # 改 lean-toolchain 與 mathlib 的版本，接著 lake update mathlib
 lake build                 # 用 v4.37.0，不下載
 ```
 
-依賴（mathlib、batteries…）是照專案釘的版本挑的，換成本機版本可能編不過；編不過就 `rupm lean use-local --unset`，再 `elan toolchain install <版本>`。
+還是編不過（例如依賴沒有相容的版本）就 `rupm lean use-local --unset`，再 `elan toolchain install <版本>`。
 
 ### 把 Lean 套件裝成執行檔（`--bin`）
 

@@ -60,8 +60,9 @@ const HELP: &str = "rupm — 軟體套件、應用、硬體專案與 AI 模型�
                                             預設用免 sudo 的官方 script，--sudo 才代跑需要 root 的系統安裝；
                                             --dry-run 只列、--yes 不問、--upgrade 已裝的也更新
   rupm new lean <名稱> [--toolchain v4.x.0]  建立 Lean 專案：預設用本機已經裝的版本（--toolchain latest 用網路上最新的正式版）
-  rupm lean use-local [--write | --unset]   專案釘的 Lean 版本本機沒有時，改用本機的版本，不再下載
-                                            （預設用 elan override，只在這台電腦生效；--write 改寫 lean-toolchain；--unset 還原）
+  rupm lean use-local [--write | --unset]   專案釘的 Lean 版本本機沒有時，改用本機的版本，不再下載，並檢查依賴有沒有相容的版本
+                                            （預設用 elan override，只在這台電腦生效、只列出依賴的建議；
+                                            --write 改寫 lean-toolchain 與 lakefile 的依賴版本；--unset 還原）
   rupm new lean-c <名稱>                    範本：Lean 呼叫 C（FFI），C 函式庫用 rupm 裝（見 rupm.toml）
   rupm new <語言> <名稱>                    描述檔語言的新專案（veryl new、zig init、go mod init…）
   rupm sync                                 依 rupm.toml 安裝各語言的依賴（有 rupm.lock 就照 lock 的版本）
@@ -292,7 +293,7 @@ fn run(args: &[String]) -> Result<(), String> {
         "update" | "up" | "upgrade" => project::update(&positional.iter().map(|s| s.to_string()).collect::<Vec<_>>(), &opts),
         "tree" => project::tree(),
         "lean" => match positional.as_slice() {
-            [s] if s.as_str() == "use-local" => leantc::use_local(flag("--write"), flag("--unset")),
+            [s] if s.as_str() == "use-local" => leantc::use_local(flag("--write"), flag("--unset"), !flag("--no-sync")),
             _ => Err("用法：rupm lean use-local [--write | --unset]".into()),
         },
         "doctor" => project::doctor(),

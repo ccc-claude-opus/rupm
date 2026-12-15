@@ -867,3 +867,63 @@ fn lean_local_toolchain() {
     let (ok, out) = rupm_env(&d, &reg, &["lean", "use-local"], &env);
     assert!(!ok && out.contains("這裡沒有 lean-toolchain"), "{out}");
 }
+
+/// 2.12：use-local 之後依賴跟著換成跟本機版本相容的（本機 v4.2.0，專案釘 v4.1.0，依賴 tc 從 v1.0.0 換成 v1.1.0）
+#[cfg(unix)]
+#[test]
+fn lean_local_deps() {
+    use std::os::unix::fs::PermissionsExt;
+    make_tc_repo();
+    let reg = fake_registry();
+    let d = tmpdir("leandeps");
+    let elan = d.join("elan-home");
+    fs::create_dir_all(elan.join("toolchains/leanprover--lean4---v4.2.0")).unwrap();
+    fs::write(elan.join("settings.toml"), "default_toolchain = \"leanprover/lean4:stable\"\n").unwrap();
+    let bin = d.join("bin");
+    fs::create_dir_all(&bin).unwrap();
+    let log = d.join("calls.log");
+    for t in ["elan", "lake"] {
+        let f = bin.join(t);
+        fs::write(&f, format!("#!/bin/sh\necho \"{t} $*\" >> '{}'\n", log.display())).unwrap();
+        fs::set_permissions(&f, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap());
+    let elan_s = elan.to_string_lossy().to_string();
+    let env = [("ELAN_HOME", elan_s.as_str()), ("PATH", path.as_str())];
+    let p = d.join("proj");
+    fs::create_dir_all(&p).unwrap();
+    fs::write(p.join("lean-toolchain"), "leanprover/lean4:v4.1.0\n").unwrap();
+    let lakefile = format!(
+        "name = \"demo\"\n\n[[require]]\nname = \"tc\"\ngit = \"file://{}\"\nrev = \"v1.0.0\"\n\n[[require]]\nname = \"other\"\ngit = \"file:///nope\"\nrev = \"main\"\n",
+        tc_repo().display()
+    );
+    fs::write(p.join("lakefile.toml"), &lakefile).unwrap();
+
+    // 預設（override）：只列出建議，不改 lakefile
+    let (ok, out) = rupm_env(&p, &reg, &["lean", "use-local"], &env);
+    assert!(ok, "{out}");
+    assert!(out.contains("tc：v1.0.0 → v1.1.0") && out.contains("other：跟著分支 main") && out.contains("rupm lean use-local --write"), "{out}");
+    assert_eq!(fs::read_to_string(p.join("lakefile.toml")).unwrap(), lakefile);
+
+    // 有 override 之後，rupm install 照本機的 v4.2.0 挑版本
+    let canon = p.canonicalize().unwrap();
+    fs::write(elan.join("settings.toml"), format!("default_toolchain = \"leanprover/lean4:stable\"\n[overrides]\n\"{}\" = \"leanprover/lean4:v4.2.0\"\n", canon.display())).unwrap();
+    let q = d.join("proj2");
+    fs::create_dir_all(&q).unwrap();
+    fs::write(q.join("lean-toolchain"), "leanprover/lean4:v4.1.0\n").unwrap();
+    fs::write(q.join("lakefile.toml"), "name = \"demo2\"\n").unwrap();
+    let (ok, out) = rupm_env(&q, &reg, &["install", "lean:tc", "--no-sync"], &env);
+    assert!(ok && fs::read_to_string(q.join("lakefile.toml")).unwrap().contains("rev = \"v1.0.0\""), "沒有 override 照檔案：{out}");
+    fs::write(elan.join("settings.toml"), format!("default_toolchain = \"leanprover/lean4:stable\"\n[overrides]\n\"{}\" = \"leanprover/lean4:v4.2.0\"\n", q.canonicalize().unwrap().display())).unwrap();
+    let (ok, out) = rupm_env(&q, &reg, &["update", "tc", "--no-sync"], &env);
+    assert!(ok && fs::read_to_string(q.join("lakefile.toml")).unwrap().contains("rev = \"v1.1.0\""), "有 override 照本機版本：{out}");
+
+    // --write：改 lean-toolchain 與依賴版本，接著 lake update tc
+    let (ok, out) = rupm_env(&p, &reg, &["lean", "use-local", "--write"], &env);
+    assert!(ok, "{out}");
+    assert_eq!(fs::read_to_string(p.join("lean-toolchain")).unwrap(), "leanprover/lean4:v4.2.0\n");
+    let t = fs::read_to_string(p.join("lakefile.toml")).unwrap();
+    assert_eq!(t, lakefile.replace("rev = \"v1.0.0\"", "rev = \"v1.1.0\""));
+    assert!(out.contains("已更新 lakefile.toml 的 1 個依賴版本"), "{out}");
+    assert!(fs::read_to_string(&log).unwrap().contains("lake update tc"));
+}

@@ -17,6 +17,13 @@ pub fn project_toolchain() -> Option<String> {
     crate::read("lean-toolchain").map(|t| t.trim().to_string()).filter(|t| !t.is_empty())
 }
 
+/// 實際會用的 toolchain：這個資料夾設了 elan override（rupm lean use-local）就是它，否則是 lean-toolchain。
+/// 挑依賴版本、檢查相容都看這個，換成本機版本之後裝的依賴才會跟著相容。
+pub fn effective_toolchain() -> Option<String> {
+    let file = project_toolchain()?;
+    crate::leantc::elan_home().and_then(|e| crate::leantc::override_for(&e, std::path::Path::new("."))).or(Some(file))
+}
+
 /// toolchain 的版本：leanprover/lean4:v4.20.0 → ([4,20,0], 正式版)；nightly 等回傳 None
 pub fn tc_version(tc: &str) -> Option<(Vec<u64>, bool)> {
     let v = tc.rsplit(':').next().unwrap_or(tc).trim();

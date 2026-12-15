@@ -109,7 +109,7 @@ fn apply_conan(reference: &str, replace: bool) -> Result<bool, String> {
 
 /// Lean 套件要用的版本：有 lean-toolchain 時挑相容的；want 是使用者指定的版本（不檢查相容、只提醒）
 fn lean_version(url: &str, want: Option<&str>, index_rev: Option<&str>, subdir: Option<&str>) -> Result<Option<Resolved>, String> {
-    let Some(project) = crate::lean::project_toolchain() else {
+    let Some(project) = crate::lean::effective_toolchain() else {
         return match index_rev {
             Some(rev) => resolve(url, Some(want.unwrap_or(rev)), want.is_none(), want.is_some()),
             None => match want {
@@ -464,7 +464,7 @@ pub fn find_outdated(lock: &Lock, names: &[String]) -> Vec<Newer> {
         let pinned = git::version_key(&rev).is_some() && remote.tags.iter().any(|(t, _)| *t == rev);
         // Lean 專案有 lean-toolchain：只建議相容的版本
         if p.eco == "lean" && pinned {
-            if let Some(project) = crate::lean::project_toolchain() {
+            if let Some(project) = crate::lean::effective_toolchain() {
                 use crate::lean::Pick;
                 let best = match crate::lean::pick(url, &remote, p.subdir.as_deref(), &project) {
                     Pick::Exact(c) | Pick::Older(c) => Some(c),

@@ -357,7 +357,15 @@ flowchart LR
 - [x] 執行 `lake` 前（install、remove、sync…）：專案釘的版本本機沒有、也沒有 override 時提醒；終端機上問要不要下載（預設不下載），不是終端機照常繼續。
 - [x] `rupm clean` 原本在目前資料夾跑 `elan show`，在釘了未安裝版本的專案裡會觸發下載；改成看資料夾。
 - [x] `--bin` 的判斷抽成 `use_default_for_build`，補上單元測試；CLI 測試用假的 `~/.elan`、elan、lake。
-- 之後：依賴（mathlib 等）跟著換到本機版本相容的版本（現在只提醒可能編不過）。
+- 依賴跟著換：見 2.12。
+
+## 2.12：換成本機版本時，依賴也跟著換 ✓
+
+- [x] `rupm lean use-local` 檢查 lakefile（toml、lean）的每個 `require`：釘在 tag 上的，用 `lean::pick` 找跟本機版本相容的 tag（mathlib 這類用 toolchain 當 tag 的會先直接看同名的 tag）；git 位址沒寫在 lakefile 的（Reservoir 的 `scope`）查 rupm 索引。跟著分支或沒釘版本的交給 `lake update`。
+- [x] 預設只列出建議（override 模式承諾不改檔案）；`--write` 一起改 lakefile 的 `rev`（保留原本排版）與 `rupm.lock`，再 `lake update <依賴>`。
+- [x] 「實際會用的 toolchain」（`lean::effective_toolchain`）：有 override 就看 override，`rupm install`、`update`、`outdated` 挑相容版本都用它。
+- 實際試過：minimath（mathlib `v4.36.0`）在本機 v4.37.0 下建議 `v4.36.0 → v4.37.0`。
+- 之後：間接依賴（lake-manifest.json 裡 `inherited` 的）不另外處理，跟著直接依賴的新版本由 lake update 決定。
 
 ## 暫時不做
 
