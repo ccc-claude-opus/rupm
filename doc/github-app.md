@@ -48,3 +48,12 @@ rupm 不需要 App 的 private key：webhook 已經帶了需要的資料，缺�
 | `ADMIN_TOKEN` | 管理者看 / 清除回報 |
 
 本機開發時寫在 `site/.dev.vars`（已經在 .gitignore 裡）。
+
+rupm.rucloud.cc 的 secrets 存在維護者電腦的 `~/.config/rupm/server-secrets.env`（一行一個 `NAME=值`，不要放進 repo），用 rucloud repo 的腳本設到主機上（自動重新載入，不必重新部署）：
+
+```bash
+../rucloud/deploy/put-secrets.sh rupm ~/.config/rupm/server-secrets.env               # 全部
+../rucloud/deploy/put-secrets.sh rupm ~/.config/rupm/server-secrets.env GITHUB_TOKEN  # 只設一個
+```
+
+`GITHUB_TOKEN` 用 fine-grained token 就好：<https://github.com/settings/personal-access-tokens/new>，Repository access 選 **Public repositories**，不必給任何權限（只讀公開資料）。沒有 token 時搜尋 API 每分鐘 10 次、其他 API 每小時 60 次；有 token 是 30 次與 5000 次。
