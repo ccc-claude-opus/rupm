@@ -10,3 +10,4 @@
 | [rust-hello](rust-hello/) | Rust | `rupm install rust:ccc-claude-opus/rupm/examples/rust-hello`（cargo 的 git 依賴不支援子資料夾，rupm 抓進快取再用本機路徑） |
 | [npm-hello](npm-hello/) | Node.js | `rupm install npm:ccc-claude-opus/rupm/examples/npm-hello`（同上，npm install 本機資料夾） |
 | [pip-hello](pip-hello/) | Python | `rupm install pip:ccc-claude-opus/rupm/examples/pip-hello`（pip 原生支援 `#subdirectory=`） |
+| [cloudflare-hello](cloudflare-hello/) | Cloudflare | `rupm publish` → `rupm install app:cloudflare-hello`（`--wrangler` 部署到 Cloudflare） |
