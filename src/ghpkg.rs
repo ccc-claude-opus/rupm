@@ -131,15 +131,34 @@ pub fn install(eco: &str, full: &str, rref: Option<&str>, sync: bool, python: &s
     Ok(())
 }
 
+/// 子資料夾的套件名稱：讀抓下來的 manifest（Cargo.toml / package.json / pyproject.toml）
+fn manifest_name(eco: &str, src: &std::path::Path) -> String {
+    let read = |f: &str| std::fs::read_to_string(src.join(f)).unwrap_or_default();
+    match eco {
+        "rust" => read("Cargo.toml").lines().find_map(|l| {
+            let t = l.trim();
+            t.strip_prefix("name").and_then(|r| r.trim().strip_prefix('=')).map(|v| v.trim().trim_matches('"').to_string())
+        }),
+        "npm" => serde_json::from_str::<serde_json::Value>(&read("package.json")).ok().and_then(|v| v["name"].as_str().map(String::from)),
+        _ => read("pyproject.toml").lines().find_map(|l| {
+            let t = l.trim();
+            t.strip_prefix("name").and_then(|r| r.trim().strip_prefix('=')).map(|v| v.trim().trim_matches('"').to_string())
+        }),
+    }
+    .unwrap_or_else(|| src.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default())
+}
+
 /// 子資料夾套件：抓進 $RUPM_HOME/cache/git/<owner>--<repo>/<commit> 的子資料夾，再用本機路徑安裝
 fn install_subdir(eco: &str, full: &str, repo: &str, sub: &str, pkg: &str, commit: &str, sync: bool, python: &str) -> Result<(), String> {
     let short = &commit[..commit.len().min(12)];
     let home = crate::publish::rupm_home().ok_or("找不到 rupm 的資料夾（HOME 沒有設定）")?;
-    let dest = home.join("cache").join("git").join(repo.replace('/', "--")).join(short);
-    let src = dest.join(sub);
+    // fetch_dir 會把「子資料夾的內容」放進 dest
+    let src = home.join("cache").join("git").join(repo.replace('/', "--")).join(format!("{short}-{}", sub.replace('/', "__")));
     if !src.is_dir() {
-        crate::app::fetch_dir(&format!("https://github.com/{repo}"), commit, sub, &dest)?;
+        crate::app::fetch_dir(&format!("https://github.com/{repo}"), commit, sub, &src)?;
     }
+    // 真正的套件名稱以子資料夾的 manifest 為準（lookup 只查得到 repo）
+    let pkg = &manifest_name(eco, &src);
     match eco {
         "rust" => {
             if !sync {
