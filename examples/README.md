@@ -13,3 +13,4 @@
 | [cloudflare-hello](cloudflare-hello/) | Cloudflare | `rupm publish` → `rupm install app:cloudflare-hello`（`--wrangler` 部署到 Cloudflare） |
 | [veryl_hello](veryl_hello/) | Veryl | `rupm publish` → `rupm install veryl:veryl_hello@main`（veryl 的 git 依賴不支援子資料夾，rupm 抓進快取再用本機路徑） |
 | [verilog-hello](verilog-hello/) | Verilog / SystemVerilog | `rupm publish` → `rupm install verilog:verilog-hello@main`（下載到 `ip/`，列進 `ip/rupm.f`） |
+| [models/irnn-gpt](models/irnn-gpt/) | AI 模型 | `rupm publish` → `rupm install model:irnn-gpt@main`（下載到 `models/`；推論用 leanai 的 `lake exe irnngpt --load`） |

@@ -1,0 +1,17 @@
+# AI 模型（本機/自架模型庫）：下載到 models/<名稱>，模型檔與模型卡一起
+id = "model"
+label = "AI 模型（模型庫）"
+aliases = ["weights"]
+kind = "indexed"
+category = "science"
+area = "ai"
+manifest = ""
+tool = ""
+languages = []
+markers = ["{folder}.bin", "{folder}.gguf", "{folder}.safetensors", "{folder}.onnx"]
+
+[install]
+style = "vendor"
+dir = "models/{name}"
+files = ["bin", "gguf", "safetensors", "onnx", "json", "txt", "md"]
+skip_dirs = []

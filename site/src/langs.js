@@ -555,6 +555,36 @@ export const LANGS = [
     "watch": null
   },
   {
+    "id": "model",
+    "label": "AI 模型（模型庫）",
+    "kind": "indexed",
+    "aliases": [
+      "weights"
+    ],
+    "manifest": "",
+    "tool": "",
+    "category": "science",
+    "area": "ai",
+    "source": "rupm 索引（GitHub）",
+    "languages": [],
+    "markers": [
+      "{folder}.bin",
+      "{folder}.gguf",
+      "{folder}.safetensors",
+      "{folder}.onnx"
+    ],
+    "exclude_markers": [],
+    "marker_match": [],
+    "marker_reject": [],
+    "name": "",
+    "install": {
+      "style": "vendor",
+      "dir": "models/{name}"
+    },
+    "search": null,
+    "watch": null
+  },
+  {
     "id": "php",
     "label": "PHP",
     "kind": "adapter",
