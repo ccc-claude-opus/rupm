@@ -28,7 +28,9 @@ Usage:
                                             Install language environments (elan, rustup, node, python, cmake, conan...); without
                                             languages it asks which ones; uses sudo-free official scripts by default (--sudo
                                             runs root installs); --dry-run only lists, --yes skips the question, --upgrade updates
-  rupm new lean <name> [--toolchain v4.x.0] Create a project with the latest stable Lean
+  rupm new lean <name> [--toolchain v4.x.0] Create a Lean project with the locally installed version (--toolchain latest: newest release online)
+  rupm lean use-local [--write | --unset]   Use the local Lean when the project pins a version that is not installed (no download)
+                                            (default: elan override, this machine only; --write rewrites lean-toolchain; --unset undoes it)
   rupm new lean-c <name>                    Template: Lean calling C (FFI), with C libraries installed by rupm (see rupm.toml)
   rupm new <language> <name>                New project for a descriptor language (veryl new, zig init, go mod init…)
   rupm sync                                 Install every language's dependencies from rupm.toml (using rupm.lock versions if present)
@@ -39,6 +41,7 @@ Usage:
 Lean version compatibility: when the project has a lean-toolchain, only versions with the same toolchain are installed (otherwise
       the latest version older than the project, with a warning; if all are newer, rupm says which toolchain to switch to);
       it also warns when shared dependencies such as mathlib or batteries disagree on versions.
+      Before running lake, rupm warns if the project pins a version that is not installed (a 1–2 GB download).
 Versions: Lean and C/C++ install the latest stable tag by default (the default branch if there are no tags), written to the manifest
       with the commit recorded in rupm.lock; C/C++ FetchContent uses the commit directly (GIT_TAG <SHA>), so upstream changes don't matter.
       lean:batteries@v4.15.0, cpp:fmt@11.0.2, app:friendbook@main, rust:serde@1.0, pip:requests@2.32.3

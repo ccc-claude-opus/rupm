@@ -13,6 +13,7 @@ mod git;
 mod hf;
 mod lean;
 mod leanbin;
+mod leantc;
 mod lock;
 mod manifest;
 mod net;
@@ -58,7 +59,9 @@ const HELP: &str = "rupm — 軟體套件、應用、硬體專案與 AI 模型�
                                             安裝語言環境（elan、rustup、node、python、cmake、conan…）；不指定語言就問要裝哪些；
                                             預設用免 sudo 的官方 script，--sudo 才代跑需要 root 的系統安裝；
                                             --dry-run 只列、--yes 不問、--upgrade 已裝的也更新
-  rupm new lean <名稱> [--toolchain v4.x.0]  用最新的 Lean 正式版建立專案
+  rupm new lean <名稱> [--toolchain v4.x.0]  建立 Lean 專案：預設用本機已經裝的版本（--toolchain latest 用網路上最新的正式版）
+  rupm lean use-local [--write | --unset]   專案釘的 Lean 版本本機沒有時，改用本機的版本，不再下載
+                                            （預設用 elan override，只在這台電腦生效；--write 改寫 lean-toolchain；--unset 還原）
   rupm new lean-c <名稱>                    範本：Lean 呼叫 C（FFI），C 函式庫用 rupm 裝（見 rupm.toml）
   rupm new <語言> <名稱>                    描述檔語言的新專案（veryl new、zig init、go mod init…）
   rupm sync                                 依 rupm.toml 安裝各語言的依賴（有 rupm.lock 就照 lock 的版本）
@@ -68,6 +71,7 @@ const HELP: &str = "rupm — 軟體套件、應用、硬體專案與 AI 模型�
 
 Lean 版本相容：專案有 lean-toolchain 時，只裝 toolchain 相同的版本（沒有就用比專案舊的最新版並提醒，
       全都比專案新就說明要換哪個 toolchain）；也會提醒 mathlib、batteries 等共同依賴的版本不一致。
+      執行 lake 前，專案釘的版本本機沒有（會下載 1～2 GB）時先提醒。
 版本：Lean、C/C++ 預設裝最新的穩定版 tag（沒有 tag 就用預設分支），寫進 manifest 的同時把 commit 記在 rupm.lock；
       C/C++ 的 FetchContent 直接用 commit（GIT_TAG <SHA>），之後上游改了也不影響。
       lean:batteries@v4.15.0、cpp:fmt@11.0.2、app:friendbook@main、rust:serde@1.0、pip:requests@2.32.3
@@ -287,6 +291,10 @@ fn run(args: &[String]) -> Result<(), String> {
         }
         "update" | "up" | "upgrade" => project::update(&positional.iter().map(|s| s.to_string()).collect::<Vec<_>>(), &opts),
         "tree" => project::tree(),
+        "lean" => match positional.as_slice() {
+            [s] if s.as_str() == "use-local" => leantc::use_local(flag("--write"), flag("--unset")),
+            _ => Err("用法：rupm lean use-local [--write | --unset]".into()),
+        },
         "doctor" => project::doctor(),
         "clean" | "gc" => clean::clean(&positional.iter().map(|s| s.to_string()).collect::<Vec<_>>(), flag("--dry-run"), flag("--yes")),
         "setup" | "env" => setup::setup(
@@ -688,6 +696,10 @@ pub(crate) fn tool(prog: &str, args: &[&str]) -> Result<(), String> {
 
 /// 在指定資料夾執行外部工具
 pub(crate) fn tool_in(dir: Option<&Path>, prog: &str, args: &[&str]) -> Result<(), String> {
+    if prog == "lake" {
+        // 專案釘的 Lean 版本本機沒有：lake 會先下載它，先提醒（終端機上會問要不要繼續）
+        leantc::check_before_lake(dir.unwrap_or(Path::new(".")))?;
+    }
     let at = dir.map(|d| format!("（在 {}）", d.display())).unwrap_or_default();
     say!("\x1b[2m→ {prog} {}{at}\x1b[0m", args.join(" "));
     let mut cmd = Command::new(prog);

@@ -708,7 +708,7 @@ pub fn doctor() -> Result<(), String> {
 
 // ---------------------------------------------------------------- new
 
-/// rupm new lean <名稱>：用最新的 Lean 正式版建立專案（lakefile.toml、lean-toolchain、一個 lean_lib）
+/// rupm new lean <名稱>：建立 Lean 專案（預設用本機的 Lean 版本，見 leantc::for_new_project）（lakefile.toml、lean-toolchain、一個 lean_lib）
 pub fn new_project(eco: &str, name: &str, toolchain: Option<String>) -> Result<(), String> {
     if eco != "lean" {
         return Err(format!("rupm new 目前只支援 lean（收到 {eco}）"));
@@ -720,11 +720,7 @@ pub fn new_project(eco: &str, name: &str, toolchain: Option<String>) -> Result<(
     if dir.exists() {
         return Err(format!("{name} 已經存在"));
     }
-    let tc = match toolchain {
-        Some(t) if t.contains(':') => t,
-        Some(t) => format!("leanprover/lean4:{t}"),
-        None => crate::lean::latest_toolchain().ok_or("查不到最新的 Lean 版本（可以用 --toolchain v4.x.0 指定）")?,
-    };
+    let tc = crate::leantc::for_new_project(toolchain)?;
     let lib: String = name.split(['-', '_']).filter(|s| !s.is_empty()).map(|s| s[..1].to_uppercase() + &s[1..]).collect();
     let files = [
         ("lean-toolchain", format!("{tc}\n")),

@@ -341,6 +341,24 @@ flowchart LR
 - [x] CI：`scripts/cli_i18n.py --check` 檢查字典不缺、格式參數一致。
 - 之後：其他語言（日、韓、法、德、西）照網站的字典流程加；網站 API 回給 CLI 的文字（例如手動安裝的註解）還是中文。
 
+## 2.8～2.10：Lean 套件裝成執行檔 ✓
+
+- [x] 2.8：`rupm install lean:<套件> --bin` 建置 `lean_exe` 裝到 `~/.local/bin`；`rupm clean` 清沒在用的 toolchain 與快取。
+- [x] 2.9：`rupm setup` 安裝語言環境（elan、rustup、node、python、cmake…）；2.9.1 `--bin` 優先用本機已有的 toolchain。
+- [x] 2.10：`--bin` 釘的版本本機沒有時，移開快取副本的 `lean-toolchain`，用本機預設版本編譯；一次裝多個執行檔。
+
+## 2.11：盡量用本機的 Lean 版本 ✓
+
+問題：每個 Lean 專案都用 `lean-toolchain` 釘版本，本機沒有那個版本時，在專案裡執行 `lake`、`lean`，甚至 `elan show`，都會先下載 1～2 GB。
+
+- [x] 查詢不觸發下載（`src/leantc.rs`）：本機有哪些版本、預設版本、有沒有 override，都看 `~/.elan/toolchains` 與 `settings.toml`，不在專案裡執行 elan。`stable` 這種頻道名稱解析成本機裝好的最新正式版；下載中斷留下的 `.lock` 不算裝好。
+- [x] `rupm new lean`（和 Lean 範本）預設用本機的預設版本；`--toolchain latest` 才查網路上最新的。
+- [x] `rupm lean use-local`：預設 `elan override set`（只在這台電腦生效，實測 override 的優先順序高於 `lean-toolchain`）；`--write` 改寫 `lean-toolchain`；`--unset` 還原。
+- [x] 執行 `lake` 前（install、remove、sync…）：專案釘的版本本機沒有、也沒有 override 時提醒；終端機上問要不要下載（預設不下載），不是終端機照常繼續。
+- [x] `rupm clean` 原本在目前資料夾跑 `elan show`，在釘了未安裝版本的專案裡會觸發下載；改成看資料夾。
+- [x] `--bin` 的判斷抽成 `use_default_for_build`，補上單元測試；CLI 測試用假的 `~/.elan`、elan、lake。
+- 之後：依賴（mathlib 等）跟著換到本機版本相容的版本（現在只提醒可能編不過）。
+
 ## 暫時不做
 
 - **不自己託管套件內容**：程式碼一律留在 GitHub（或各語言官方的 registry），rupm 只做索引與安裝。

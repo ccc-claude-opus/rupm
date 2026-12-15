@@ -122,7 +122,14 @@ def save(lang, d):
 def zh_cn():
     from opencc import OpenCC
     cc = OpenCC('tw2sp')
-    conv = lambda s: cc.convert(s.replace('軟體套件', '軟體包')).replace('套件', '软件包').replace('缺省', '默认')
+    # OpenCC 各版本的詞彙表不同：常見的幾個詞固定成大陸慣用的說法
+    fix = {'缺省': '默认', '运行档': '可执行文件', '原代码': '源代码'}
+
+    def conv(s):
+        s = cc.convert(s.replace('軟體套件', '軟體包')).replace('套件', '软件包')
+        for a, b in fix.items():
+            s = s.replace(a, b)
+        return s
     save('zh-CN', {k: conv(k) for k in fragments()})
     (DICTS / 'help.zh-CN.txt').write_text(conv(help_text()), encoding='utf-8')
 

@@ -112,15 +112,33 @@ Lean dependencies generally need to use the same toolchain as the project to com
 - Reservoir packages (`scope`) also receive a `rev` entry (such as `rev = "v4.20.0"`), so Lake no longer resolves the version itself.
 
 ```bash
-rupm new lean myproj                     # Create a project using the latest stable Lean release (specify a version with --toolchain v4.20.0)
+rupm new lean myproj                     # Create a project with the locally installed Lean (--toolchain v4.20.0 to choose, --toolchain latest for the newest release)
 cd myproj && rupm install lean:batteries # → batteries @ v4.x (same as lean-toolchain)
 ```
+
+### Using the Local Lean When Possible
+
+Every Lean project pins a version in `lean-toolchain`. If that version is not installed, running `lake` (or even `elan show`) in the project first downloads 1–2 GB. rupm tries to reuse the versions you already have:
+
+- `rupm new lean` uses the local default version (elan's `stable` resolves to the newest release installed locally) without asking the network.
+- Before `rupm install`, `rupm remove` and `rupm sync` run `lake`, rupm warns if the pinned version is not installed; in a terminal it asks whether to download (the default is no).
+- `rupm lean use-local` switches the project to the local default version. By default it uses `elan override set`, which affects only this machine and leaves `lean-toolchain` unchanged (good for other people's projects); `--write` rewrites `lean-toolchain` (good for your own projects); `--unset` undoes it.
+- For `rupm install lean:<package> --bin`, see the next section.
+- rupm checks versions by reading the `~/.elan` folders and `settings.toml`, never by running elan in the project, so checking never triggers a download.
+
+```bash
+cd lean-minilib            # lean-toolchain pins v4.36.0; only v4.37.0 is installed
+rupm lean use-local        # → elan override set leanprover/lean4:v4.37.0
+lake build                 # uses v4.37.0, no download
+```
+
+Dependencies (mathlib, batteries…) were chosen for the pinned version and may not build with the local one; if they don't, run `rupm lean use-local --unset`, then `elan toolchain install <version>`.
 
 The website's Lean package pages also list the toolchain used by each version (`GET /api/lean/versions/<name>`).
 
 ### Installing Lean Packages as Executables (`--bin`)
 
-Lean has no `cargo install`; rupm adds one. `--bin` clones the source, builds the lakefile's `lean_exe` targets with the package's own `lean-toolchain`, and installs the binaries into `~/.local/bin` (`--to` picks another folder; `--bin <name>` installs just that one). No current project is needed, and elan installs the matching toolchain automatically.
+Lean has no `cargo install`; rupm adds one. `--bin` clones the source, builds the lakefile's `lean_exe` targets, and installs the binaries into `~/.local/bin` (`--to` picks another folder; `--bin <name>` installs just that one). No current project is needed. If the toolchain pinned by the package is not installed, rupm moves the `lean-toolchain` out of the **cached copy** and builds with the local default toolchain instead of downloading the pinned version (if the pinned version is installed, it is used; if the build fails, the file is restored and rupm explains how to install the pinned version with `elan toolchain install`).
 
 ```bash
 rupm install lean:<package> --bin          # into ~/.local/bin

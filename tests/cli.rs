@@ -784,3 +784,66 @@ brew = ["brew", "install", "demo"]
     let (ok, out) = run(&["setup", "demo", "--yes"]);
     assert!(ok && !out.contains("brew install demo"), "{out}");
 }
+
+/// 2.11：盡量用本機的 Lean toolchain（假的 ~/.elan，假的 elan / lake 只記下被呼叫的參數）
+#[cfg(unix)]
+#[test]
+fn lean_local_toolchain() {
+    use std::os::unix::fs::PermissionsExt;
+    let reg = fake_registry();
+    let d = tmpdir("leantc");
+    let elan = d.join("elan-home");
+    fs::create_dir_all(elan.join("toolchains/leanprover--lean4---v4.37.0")).unwrap();
+    fs::write(elan.join("toolchains/leanprover--lean4---v4.36.lock"), "1").unwrap();
+    let settings = elan.join("settings.toml");
+    fs::write(&settings, "default_toolchain = \"leanprover/lean4:stable\"\n").unwrap();
+    let bin = d.join("bin");
+    fs::create_dir_all(&bin).unwrap();
+    let log = d.join("calls.log");
+    for t in ["elan", "lake"] {
+        let f = bin.join(t);
+        fs::write(&f, format!("#!/bin/sh\necho \"{t} $*\" >> '{}'\n", log.display())).unwrap();
+        fs::set_permissions(&f, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap());
+    let elan_s = elan.to_string_lossy().to_string();
+    let env = [("ELAN_HOME", elan_s.as_str()), ("PATH", path.as_str())];
+    let calls = || fs::read_to_string(&log).unwrap_or_default();
+
+    // rupm new lean：預設用本機的 v4.37.0（不連網查最新版）
+    let (ok, out) = rupm_env(&d, &reg, &["new", "lean", "demo"], &env);
+    assert!(ok && out.contains("用本機的 Lean v4.37.0"), "{out}");
+    let p = d.join("demo");
+    assert_eq!(fs::read_to_string(p.join("lean-toolchain")).unwrap(), "leanprover/lean4:v4.37.0\n");
+
+    // 釘的版本本機沒有（.lock 不算裝好）：執行 lake 前提醒；不是終端機就照常繼續
+    fs::write(p.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n").unwrap();
+    let (ok, out) = rupm_env(&p, &reg, &["install", "lean:leanai"], &env);
+    assert!(ok, "{out}");
+    assert!(out.contains("專案釘的 Lean v4.36.0 本機沒有") && out.contains("rupm lean use-local"), "{out}");
+    assert!(calls().contains("lake update"), "{}", calls());
+
+    // use-local：elan override set 本機的版本，lean-toolchain 不變
+    let (ok, out) = rupm_env(&p, &reg, &["lean", "use-local"], &env);
+    assert!(ok && out.contains("lean-toolchain 還是 v4.36.0"), "{out}");
+    assert!(calls().contains("elan override set leanprover/lean4:v4.37.0"), "{}", calls());
+    assert_eq!(fs::read_to_string(p.join("lean-toolchain")).unwrap(), "leanprover/lean4:v4.36.0\n");
+
+    // 有 override 之後（假的 elan 不會寫 settings.toml，這裡代寫）就不再提醒
+    let canon = p.canonicalize().unwrap();
+    fs::write(&settings, format!("default_toolchain = \"leanprover/lean4:stable\"\n[overrides]\n\"{}\" = \"leanprover/lean4:v4.37.0\"\n", canon.display())).unwrap();
+    let (ok, out) = rupm_env(&p, &reg, &["remove", "leanai"], &env);
+    assert!(ok && !out.contains("本機沒有"), "{out}");
+
+    // --write：改寫 lean-toolchain，並取消 override
+    let (ok, out) = rupm_env(&p, &reg, &["lean", "use-local", "--write"], &env);
+    assert!(ok && out.contains("從 v4.36.0 改成 v4.37.0"), "{out}");
+    assert_eq!(fs::read_to_string(p.join("lean-toolchain")).unwrap(), "leanprover/lean4:v4.37.0\n");
+    assert!(calls().contains("elan override unset"), "{}", calls());
+    let (ok, out) = rupm_env(&p, &reg, &["lean", "use-local"], &env);
+    assert!(ok && out.contains("不必改"), "{out}");
+
+    // 不是 Lean 專案的根目錄
+    let (ok, out) = rupm_env(&d, &reg, &["lean", "use-local"], &env);
+    assert!(!ok && out.contains("這裡沒有 lean-toolchain"), "{out}");
+}

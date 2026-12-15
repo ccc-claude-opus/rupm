@@ -135,15 +135,9 @@ fn used_toolchains(elan: &Path) -> (HashSet<String>, Vec<PathBuf>) {
             }
         }
     }
-    // elan show：（resolved from default 'leanprover/lean4:stable'）→ 實際版本
-    if let Ok(out) = Command::new("elan").arg("show").output() {
-        for line in String::from_utf8_lossy(&out.stdout).lines() {
-            if line.contains("resolved from default") {
-                if let Some(tc) = line.split_whitespace().next() {
-                    add(&mut used, tc);
-                }
-            }
-        }
+    // 預設的 stable → 實際版本（看資料夾；不在專案裡跑 elan show，那會觸發下載專案釘的版本）
+    if let Some(tc) = crate::leantc::local_default(elan) {
+        add(&mut used, &tc);
     }
     // ~/.elan/known-projects：elan 執行過的專案
     if let Ok(t) = fs::read_to_string(elan.join("known-projects")) {

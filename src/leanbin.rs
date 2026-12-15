@@ -37,30 +37,6 @@ fn in_path(dir: &Path) -> bool {
     std::env::var_os("PATH").map(|p| std::env::split_paths(&p).any(|d| d == dir)).unwrap_or(false)
 }
 
-fn elan_home() -> Option<PathBuf> {
-    std::env::var_os("ELAN_HOME").map(PathBuf::from).or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".elan"))).filter(|p| p.is_dir())
-}
-
-/// toolchain 名稱 → ~/.elan/toolchains 裡的資料夾（elan 把 / 換成 --、: 換成 ---）
-fn tc_dir(elan: &Path, tc: &str) -> PathBuf {
-    elan.join("toolchains").join(tc.replace('/', "--").replace(':', "---"))
-}
-
-fn tc_installed(elan: &Path, tc: &str) -> bool {
-    tc_dir(elan, tc).is_dir()
-}
-
-/// 預設 toolchain 的實際版本（在沒有 lean-toolchain 的資料夾執行 elan show：預設的一定已經裝了，不會觸發下載）
-fn resolved_default() -> Option<String> {
-    let out = Command::new("elan").arg("show").current_dir(std::env::temp_dir()).output().ok()?;
-    if !out.status.success() {
-        return None;
-    }
-    let line = String::from_utf8_lossy(&out.stdout).lines().next()?.trim().to_string();
-    let first = line.split_whitespace().next()?.to_string();
-    (first.contains('/') && first.contains(':')).then_some(first)
-}
-
 /// lake build（在沒有 lean-toolchain 的目錄跑，用本機預設的 toolchain）
 fn build_exes(dir: &Path, exes: &[String]) -> Result<(), String> {
     for exe in exes {
@@ -125,15 +101,15 @@ pub fn install(p: &Value, want: Option<&str>, to: Option<&str>, only: &[String])
     // 用本機預設的版本編譯（不下載幾 GB 的指定版本，之後執行檔在這個目錄跑 lake 也沿用本機版本）。
     // 編不過就還原檔案並說明怎麼照指定版本手動建置。本機有釘的版本時不動檔案，照釘的編。
     let pinned = crate::lean::toolchain_at(git_url, &r.commit, subdir.as_deref());
-    let elan = elan_home();
+    let elan = crate::leantc::elan_home();
     let tc_file = build.join("lean-toolchain");
     let local_pinned = std::fs::read_to_string(&tc_file).ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
     let pinned = pinned.or(local_pinned);
-    let default_tc = resolved_default();
-    let use_default = pinned.as_ref().map(|tc| {
-        elan.as_ref().map(|e| !tc_installed(e, tc)).unwrap_or(false)
-    }).unwrap_or(false)
-        && default_tc.as_ref().map(|d| elan.as_ref().map(|e| tc_installed(e, d)).unwrap_or(false) && pinned.as_deref() != Some(d.as_str())).unwrap_or(false);
+    let default_tc = elan.as_deref().and_then(crate::leantc::local_default);
+    let use_default = match &elan {
+        Some(e) => crate::leantc::use_default_for_build(pinned.as_deref(), default_tc.as_deref(), |t| crate::leantc::installed(e, t)),
+        None => false,
+    };
     let mut moved: Option<PathBuf> = None;
     if use_default {
         let bak = tc_file.with_extension("rupm-bak");

@@ -40,11 +40,7 @@ pub fn create(t: &Template, name: &str, toolchain: Option<String>) -> Result<(),
     }
     let mut files: Vec<(String, String)> = t.files.iter().map(|(f, c)| (f.to_string(), c.replace("{{name}}", name))).collect();
     if t.lean {
-        let tc = match toolchain {
-            Some(t) if t.contains(':') => t,
-            Some(t) => format!("leanprover/lean4:{t}"),
-            None => crate::lean::latest_toolchain().ok_or("查不到最新的 Lean 版本（可以用 --toolchain v4.x.0 指定）")?,
-        };
+        let tc = crate::leantc::for_new_project(toolchain)?;
         files.push(("lean-toolchain".into(), format!("{tc}\n")));
     }
     for (f, text) in &files {
