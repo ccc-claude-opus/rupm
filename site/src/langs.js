@@ -910,7 +910,9 @@ export const LANGS = [
       "Verilog",
       "SystemVerilog"
     ],
-    "markers": [],
+    "markers": [
+      "{folder}.core"
+    ],
     "exclude_markers": [
       "Veryl.toml"
     ],

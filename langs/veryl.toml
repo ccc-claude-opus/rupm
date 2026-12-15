@@ -8,6 +8,7 @@ area = "hw"
 manifest = "Veryl.toml"
 tool = "veryl"
 languages = ["Veryl"]
+markers = ["Veryl.toml"]             # 子資料夾發佈時用這個檔案確認
 
 # 收錄時從 manifest 讀套件名稱（多行模式；第一個括號是名稱）
 [name]
@@ -18,6 +19,7 @@ style = "toml"                       # 在 manifest 的 table 裡加一行
 table = "dependencies"
 entry = '{ github = "{repo}", version = "{version}" }'
 entry_git = '{ git = "{git}", version = "{version}" }'   # 不在 GitHub 上的
+entry_subdir = '{ path = "{src}" }'  # 子資料夾：veryl 的 git 依賴不支援子資料夾，rupm 抓進快取再用本機路徑
 versions = "veryl-pub"               # Veryl.pub 的 releases；沒有就用 tag
 after = ["veryl", "update"]
 

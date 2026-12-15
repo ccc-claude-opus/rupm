@@ -1,0 +1,7 @@
+/// rupm 的 Veryl 範例套件：8 bit 資料直通
+pub module passthrough (
+    i_data: input  logic<8>,
+    o_data: output logic<8>,
+) {
+    assign o_data = i_data;
+}

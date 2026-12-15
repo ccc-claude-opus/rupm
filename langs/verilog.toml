@@ -7,7 +7,7 @@ category = "hardware"
 area = "hw"
 manifest = "ip/rupm.f"
 languages = ["Verilog", "SystemVerilog"]
-markers = []                         # 收錄時看 repo 的語言（Verilog / SystemVerilog）；名稱用資料夾或 repo 名稱
+markers = ["{folder}.core"]          # 子資料夾發佈時用 IP 的 fusesoc core 檔確認（repo 直接收錄看 GitHub 語言）
 exclude_markers = ["Veryl.toml"]     # 有 Veryl.toml 的算 Veryl
 
 [install]

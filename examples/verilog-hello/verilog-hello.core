@@ -1,0 +1,11 @@
+CAPI=2:
+name: "rupm:verilog-hello:0.1.0"
+description: "rupm 的 Verilog 範例 IP：8 位元計數器"
+filesets:
+  rtl:
+    files:
+      - verilog-hello.v
+    file_type: systemVerilogSource
+targets:
+  default:
+    filesets: [rtl]
