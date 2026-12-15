@@ -358,7 +358,8 @@ pub(crate) fn check_eco(e: &str) -> Result<String, String> {
         "node" | "js" => "npm",
         "python" | "py" | "pypi" => "pip",
         "apps" | "worker" | "workers" | "cloudflare" | "cf" | "rucloud" | "wrangler" => "app",
-        "huggingface" | "hugging-face" | "model" | "models" | "ai" => "hf",
+        "huggingface" | "hugging-face" => "hf",
+        "model" | "models" | "weights" | "ai" => "model",
         "datasets" | "hf-dataset" | "data" => "dataset",
         e => e,
     };
