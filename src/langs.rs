@@ -422,7 +422,7 @@ pub fn filelist_remove(text: &str, name: &str) -> Option<String> {
 }
 
 pub fn filelist_names(text: &str) -> Vec<String> {
-    text.lines().filter_map(|l| l.strip_prefix("# >>> rupm ").and_then(|s| s.split_whitespace().next()).map(String::from)).collect()
+    text.lines().filter_map(|l| l.strip_prefix("// >>> rupm ").and_then(|s| s.split_whitespace().next()).map(String::from)).collect()
 }
 
 // ---------------------------------------------------------------- 版本
