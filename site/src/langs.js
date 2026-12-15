@@ -568,10 +568,7 @@ export const LANGS = [
     "source": "rupm 索引（GitHub）",
     "languages": [],
     "markers": [
-      "{folder}.bin",
-      "{folder}.gguf",
-      "{folder}.safetensors",
-      "{folder}.onnx"
+      "MODEL_CARD.md"
     ],
     "exclude_markers": [],
     "marker_match": [],

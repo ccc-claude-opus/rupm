@@ -8,7 +8,7 @@ area = "ai"
 manifest = ""
 tool = ""
 languages = []
-markers = ["{folder}.bin", "{folder}.gguf", "{folder}.safetensors", "{folder}.onnx"]
+markers = ["MODEL_CARD.md"]    # 模型卡（Hugging Face 慣例）；模型檔本體是二進位，讀不出文字
 
 [install]
 style = "vendor"
