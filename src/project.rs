@@ -356,6 +356,19 @@ pub fn restore(opts: &crate::app::AppOpts) -> Result<(), String> {
                     }
                 }
             }
+            ("rust" | "npm" | "pip", "github") => {
+                // 子資料夾套件（cargo / npm 的 git 依賴不支援子資料夾）：
+                // 快取不見了就重新取得，Cargo.toml / package.json 的本機路徑指向這裡
+                let git = p.git.clone().ok_or_else(|| format!("rupm.lock 的 {id} 缺少 git"))?;
+                let commit = p.commit.clone().or(p.rev.clone()).ok_or_else(|| format!("rupm.lock 的 {id} 缺少 commit"))?;
+                let sub = p.subdir.clone().unwrap_or_default();
+                let dir = p.dir.clone().ok_or_else(|| format!("rupm.lock 的 {id} 缺少 dir"))?;
+                if !Path::new(&dir).is_dir() {
+                    crate::app::fetch_dir(&git, &commit, &sub, Path::new(&dir))?;
+                    say!("已重新取得 {id}（{git} @ {}）", short(&commit));
+                    added += 1;
+                }
+            }
             ("hf" | "dataset", _) => {
                 if crate::hf::restore(p, opts.sync)? {
                     added += 1;

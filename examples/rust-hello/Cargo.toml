@@ -1,0 +1,6 @@
+[package]
+name = "rust-hello"
+version = "0.1.0"
+edition = "2021"
+description = "rupm 的 Rust 範例套件（放在 rupm repo 的 examples/ 子資料夾）"
+license = "MIT"

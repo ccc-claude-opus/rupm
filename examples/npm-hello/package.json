@@ -1,0 +1,7 @@
+{
+  "name": "npm-hello",
+  "version": "1.0.0",
+  "description": "rupm 的 npm 範例套件（放在 rupm repo 的 examples/ 子資料夾）",
+  "main": "index.js",
+  "license": "MIT"
+}

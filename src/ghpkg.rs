@@ -8,13 +8,25 @@
 //! 套件名稱問 rupm 網站（它讀 repo 的 Cargo.toml、package.json、pyproject.toml）；commit 用 git ls-remote 查。
 use std::process::Command;
 
-/// rust / npm / pip 的 owner/repo（npm 的 @scope/name 是一般的套件名稱）
+/// rust / npm / pip 的 owner/repo（npm 的 @scope/name 是一般的套件名稱）。
+/// 允許 repo 之後的子資料夾：owner/repo/subdir/...（套件在 repo 的子資料夾裡）
 pub fn is_github_name(eco: &str, name: &str) -> bool {
     if !matches!(eco, "rust" | "npm" | "pip") || name.starts_with('@') {
         return false;
     }
     let parts: Vec<&str> = name.split('/').collect();
-    parts.len() == 2 && parts.iter().all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c)))
+    parts.len() >= 2 && parts.iter().all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c)))
+}
+
+/// owner/repo 與子資料夾（第三段之後全是子資料夾路徑）
+pub fn split_repo(full: &str) -> (&str, Option<&str>) {
+    match full.split_once('/') {
+        Some((owner, rest)) => match rest.split_once('/') {
+            Some((repo, sub)) if !sub.is_empty() => (&full[..owner.len() + 1 + repo.len()], Some(sub)),
+            _ => (full, None),
+        },
+        _ => (full, None),
+    }
 }
 
 /// 套件名稱與是否已發佈：問 rupm 網站；網站連不上或找不到就用 repo 名稱（是否已發佈不知道）
@@ -60,9 +72,14 @@ pub fn resolve_commit(full: &str, rref: Option<&str>) -> Result<String, String> 
     pick_commit(&String::from_utf8_lossy(&out.stdout)).ok_or_else(|| format!("{full} 沒有 {want} 這個分支或 tag"))
 }
 
-/// requirements.txt 的一行
+/// requirements.txt 的一行（有子資料夾時加 #subdirectory=）
 pub fn requirement(pkg: &str, full: &str, commit: &str) -> String {
-    format!("{pkg} @ git+https://github.com/{full}@{commit}")
+    let (repo, subdir) = split_repo(full);
+    let base = format!("{pkg} @ git+https://github.com/{repo}@{commit}");
+    match subdir {
+        Some(s) => format!("{base}#subdirectory={s}"),
+        None => base,
+    }
 }
 
 /// 安裝指令（程式、參數）
@@ -76,9 +93,15 @@ pub fn install_command(eco: &str, full: &str, pkg: &str, commit: &str, python: &
 }
 
 pub fn install(eco: &str, full: &str, rref: Option<&str>, sync: bool, python: &str) -> Result<(), String> {
-    let (pkg, unpublished) = lookup(eco, full);
-    let commit = resolve_commit(full, rref)?;
+    let (repo, subdir) = split_repo(full);
+    let (pkg, unpublished) = lookup(eco, repo);
+    let commit = resolve_commit(repo, rref)?;
     let short = &commit[..commit.len().min(12)];
+    // 有子資料夾：cargo / npm 的 git 依賴不支援子資料夾，
+    // 把子資料夾抓進 rupm 的快取，再用本機路徑安裝（rupm.lock 記下 git + commit，rupm install 會重新取得）
+    if let Some(sub) = subdir {
+        return install_subdir(eco, full, repo, sub, &pkg, &commit, sync, python);
+    }
     let (prog, args) = install_command(eco, full, &pkg, &commit, python);
     if eco != "pip" || sync {
         let a: Vec<&str> = args.iter().map(String::as_str).collect();
@@ -108,6 +131,61 @@ pub fn install(eco: &str, full: &str, rref: Option<&str>, sync: bool, python: &s
     Ok(())
 }
 
+/// 子資料夾套件：抓進 $RUPM_HOME/cache/git/<owner>--<repo>/<commit> 的子資料夾，再用本機路徑安裝
+fn install_subdir(eco: &str, full: &str, repo: &str, sub: &str, pkg: &str, commit: &str, sync: bool, python: &str) -> Result<(), String> {
+    let short = &commit[..commit.len().min(12)];
+    let home = crate::publish::rupm_home().ok_or("找不到 rupm 的資料夾（HOME 沒有設定）")?;
+    let dest = home.join("cache").join("git").join(repo.replace('/', "--")).join(short);
+    let src = dest.join(sub);
+    if !src.is_dir() {
+        crate::app::fetch_dir(&format!("https://github.com/{repo}"), commit, sub, &dest)?;
+    }
+    match eco {
+        "rust" => {
+            if !sync {
+                esay!("--no-sync：只抓原始碼到 {}（未加入 Cargo.toml）", src.display());
+                return Ok(());
+            }
+            crate::tool("cargo", &["add", "--path", src.to_string_lossy().as_ref()])?;
+        }
+        "npm" => {
+            if !sync {
+                esay!("--no-sync：只抓原始碼到 {}（未 npm install）", src.display());
+                return Ok(());
+            }
+            crate::tool("npm", &["install", src.to_string_lossy().as_ref()])?;
+        }
+        _ => {
+            // pip 原生支援子資料夾，不需要快取
+            let line = requirement(pkg, full, commit);
+            if sync {
+                crate::tool(python, &["-m", "pip", "install", &line])?;
+            }
+            let text = std::fs::read_to_string("requirements.txt").unwrap_or_default();
+            let text = crate::manifest::requirements_remove(&text, pkg).unwrap_or(text);
+            if let Some(t) = crate::manifest::requirements_add(&text, &line) {
+                std::fs::write("requirements.txt", t).map_err(|e| format!("寫入 requirements.txt 失敗：{e}"))?;
+                say!("已加到 requirements.txt：{line}");
+            }
+            say!("已從 GitHub 安裝 {eco}:{full}（套件 {pkg}，commit {short}）");
+            return Ok(());
+        }
+    }
+    crate::lock::record(crate::lock::Locked {
+        eco: eco.into(),
+        name: full.into(),
+        source: "github".into(),
+        git: Some(format!("https://github.com/{repo}")),
+        rev: Some(commit.to_string()),
+        commit: Some(commit.to_string()),
+        subdir: Some(sub.into()),
+        dir: Some(src.to_string_lossy().to_string()),
+        ..Default::default()
+    })?;
+    say!("已從 GitHub 安裝 {eco}:{full}（套件 {pkg}，commit {short}；原始碼在 {}，rupm.lock 有記錄，rupm install 會重新取得）", src.display());
+    Ok(())
+}
+
 pub fn registry_name(eco: &str) -> &'static str {
     match eco {
         "rust" => "crates.io",
@@ -127,7 +205,7 @@ mod tests {
         assert!(!is_github_name("npm", "@types/node"));
         assert!(!is_github_name("npm", "react"));
         assert!(!is_github_name("lean", "leanprover/std"));
-        assert!(!is_github_name("pip", "a/b/c"));
+        assert!(is_github_name("pip", "a/b/c"));
     }
 
     #[test]
