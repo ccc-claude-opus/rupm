@@ -14,3 +14,6 @@
 | [veryl_hello](veryl_hello/) | Veryl | `rupm publish` → `rupm install veryl:veryl_hello@main`（veryl 的 git 依賴不支援子資料夾，rupm 抓進快取再用本機路徑） |
 | [verilog-hello](verilog-hello/) | Verilog / SystemVerilog | `rupm publish` → `rupm install verilog:verilog-hello@main`（下載到 `ip/`，列進 `ip/rupm.f`） |
 | [models/irnn-gpt](models/irnn-gpt/) | AI 模型 | `rupm publish` → `rupm install model:irnn-gpt@main`（下載到 `models/`；推論用 leanai 的 `lake exe irnngpt --load`） |
+| [data-titanic](data-titanic/) | 資料集（csv） | `rupm publish` → `rupm install data:data-titanic`（下載到 `data/`） |
+| [data-quotes](data-quotes/) | 資料集（json） | `rupm publish` → `rupm install data:data-quotes` |
+| [data-notes](data-notes/) | 資料集（text） | `rupm publish` → `rupm install data:data-notes` |

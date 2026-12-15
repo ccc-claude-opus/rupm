@@ -805,7 +805,7 @@ mod tests {
         assert_eq!(get("pub").unwrap().id, "dart");
         for l in all() {
             assert!(l.category.is_some(), "{} 沒有 category", l.id);
-            assert!(["lib", "app", "hw", "ai"].contains(&l.area()), "{} 的 area 不對", l.id);
+            assert!(["lib", "app", "hw", "ai", "data"].contains(&l.area()), "{} 的 area 不對", l.id);
         }
         // 2.0：硬體描述語言在 hw；沒寫 area 的等於 lib
         assert_eq!(get("verilog").unwrap().area(), "hw");

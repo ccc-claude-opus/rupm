@@ -192,6 +192,34 @@ export const LANGS = [
     "watch": null
   },
   {
+    "id": "data",
+    "label": "資料集",
+    "kind": "indexed",
+    "aliases": [
+      "dataset-file",
+      "csv"
+    ],
+    "manifest": "",
+    "tool": "",
+    "category": "general",
+    "area": "data",
+    "source": "rupm 索引（GitHub）",
+    "languages": [],
+    "markers": [
+      "DATASET.md"
+    ],
+    "exclude_markers": [],
+    "marker_match": [],
+    "marker_reject": [],
+    "name": "",
+    "install": {
+      "style": "vendor",
+      "dir": "data/{name}"
+    },
+    "search": null,
+    "watch": null
+  },
+  {
     "id": "deno",
     "label": "Deno (JSR)",
     "kind": "adapter",

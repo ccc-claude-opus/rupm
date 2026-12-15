@@ -11,7 +11,7 @@
   for (const id of Object.keys(ECO)) ECO[id].area = id === 'app' ? 'app' : 'lib';
   const INDEXED = ['lean', 'cpp', 'app']; // /api/ecosystems 回來後補上描述檔的語言
   // 領域（2.0）：最上面的領域選單；每個領域的語言列只放常用的，其他放在「更多語言」選單（依類別分組）與語言目錄（#langs）
-  const AREAS = [['lib', '軟體套件'], ['app', '應用'], ['hw', '硬體專案'], ['ai', 'AI 模型']];
+  const AREAS = [['lib', '軟體套件'], ['app', '應用'], ['hw', '硬體專案'], ['ai', 'AI 模型'], ['data', '資料集']];
   const AREA_LABEL = Object.fromEntries(AREAS);
   const HOT = { lib: '熱門套件', app: '熱門應用', hw: '熱門套件', ai: '熱門模型' };
   const PRIMARY = { lib: ['lean', 'cpp'], app: ['app', 'react', 'vue', 'html', 'flutter', 'ios', 'android'], hw: ['arduino', 'platformio', 'verilog', 'veryl'], ai: ['hf', 'dataset'] };

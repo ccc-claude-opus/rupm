@@ -373,8 +373,8 @@ pub(crate) fn check_eco(e: &str) -> Result<String, String> {
 }
 
 /// 所有語言：內建的加上描述檔（langs/*.toml）的
-/// 領域（2.0）：lib 軟體套件、app 應用、hw 硬體專案、ai AI 模型
-pub(crate) const AREAS: [(&str, &str); 4] = [("lib", "軟體套件"), ("app", "應用"), ("hw", "硬體專案"), ("ai", "AI 模型")];
+/// 領域（2.0）：lib 軟體套件、app 應用、hw 硬體專案、ai AI 模型、data 資料集
+pub(crate) const AREAS: [(&str, &str); 5] = [("lib", "軟體套件"), ("app", "應用"), ("hw", "硬體專案"), ("ai", "AI 模型"), ("data", "資料集")];
 
 /// 語言屬於哪個領域
 pub(crate) fn eco_area(eco: &str) -> &'static str {
@@ -385,6 +385,7 @@ pub(crate) fn eco_area(eco: &str) -> &'static str {
             Some("app") => "app",
             Some("hw") => "hw",
             Some("ai") => "ai",
+            Some("data") => "data",
             _ => "lib",
         },
     }

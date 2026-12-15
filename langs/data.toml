@@ -1,0 +1,17 @@
+# 資料集（csv / json / text ...）：下載到 data/<名稱>，資料卡 DATASET.md 說明欄位、來源與授權
+id = "data"
+label = "資料集"
+aliases = ["dataset-file", "csv"]
+kind = "indexed"
+category = "general"
+area = "data"
+manifest = ""
+tool = ""
+languages = []
+markers = ["DATASET.md"]             # 資料卡（欄位說明、來源、授權）
+
+[install]
+style = "vendor"
+dir = "data/{name}"
+files = ["csv", "tsv", "json", "jsonl", "txt", "md", "parquet", "arrow", "xlsx"]
+skip_dirs = []

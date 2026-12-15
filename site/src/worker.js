@@ -29,7 +29,7 @@ import * as unpub from './unpub.js';
 import { TASKS, validTask, searchHF, topHF, infoHF, searchHFData, topHFData, infoHFData } from './hf.js';
 
 // 領域（2.0）：lib 軟體套件、app 應用、hw 硬體專案、ai AI 模型
-export const AREAS = ['lib', 'app', 'hw', 'ai'];
+export const AREAS = ['lib', 'app', 'hw', 'ai', 'data'];
 const ECOSYSTEMS = [
   { id: 'lean', label: 'Lean', tool: 'lake', manifest: 'lakefile.toml', source: 'rupm 索引（Reservoir + GitHub）', indexed: true, category: 'proof', area: 'lib' },
   { id: 'cpp', label: 'C/C++', tool: 'conan / CMake', manifest: 'conanfile.txt', source: 'rupm 索引（GitHub + ConanCenter）', indexed: true, category: 'systems', area: 'lib' },

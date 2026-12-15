@@ -1,0 +1,12 @@
+[
+  { "id": 1, "author": "Ada Lovelace", "text": "那部分析機編織出代數的圖樣，就像賈卡織機編織出花朵與葉子。", "lang": "zh" },
+  { "id": 2, "author": "Alan Turing", "text": "我們只能往前看，看到很短的距離；但我們能看到，那裡有太多值得做的事。", "lang": "zh" },
+  { "id": 3, "author": "Grace Hopper", "text": "語言中最危險的一句話是：我們一直都是這樣做的。", "lang": "zh" },
+  { "id": 4, "author": "Donald Knuth", "text": "程式是給人讀的，只是碰巧能讓機器執行。", "lang": "zh" },
+  { "id": 5, "author": "Linus Torvalds", "text": " talk is cheap. Show me the code.", "lang": "en" },
+  { "id": 6, "author": "Edsger Dijkstra", "text": "測試只能證明錯誤存在，不能證明錯誤不存在。", "lang": "zh" },
+  { "id": 7, "author": "Kent Beck", "text": "我不是個偉大的程式設計師，我只是個有著好習慣的普通程式設計師。", "lang": "zh" },
+  { "id": 8, "author": "Martin Fowler", "text": "任何傻瓜都能寫出電腦看得懂的程式；好的程式設計師寫出人看得懂的程式。", "lang": "zh" },
+  { "id": 9, "author": "Bjarne Stroustrup", "text": "我們的文明是靠軟體跑的，所以能寫出可靠軟體的人是文明的基石。", "lang": "zh" },
+  { "id": 10, "author": "Ken Thompson", "text": "當你懷疑時，用窮舉法。", "lang": "zh" }
+]
