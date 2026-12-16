@@ -927,3 +927,54 @@ fn lean_local_deps() {
     assert!(out.contains("已更新 lakefile.toml 的 1 個依賴版本"), "{out}");
     assert!(fs::read_to_string(&log).unwrap().contains("lake update tc"));
 }
+
+/// 2.13：rupm run（[scripts]、lean_exe、專案的執行檔資料夾、結束碼）與 rupm run hf:… 改成 rupm chat 的提醒
+#[cfg(unix)]
+#[test]
+fn run_command() {
+    use std::os::unix::fs::PermissionsExt;
+    let reg = fake_registry();
+    let d = tmpdir("run");
+    let bin = d.join("fakebin");
+    fs::create_dir_all(&bin).unwrap();
+    let log = d.join("calls.log");
+    let exe = |f: &PathBuf, body: &str| {
+        fs::write(f, body).unwrap();
+        fs::set_permissions(f, fs::Permissions::from_mode(0o755)).unwrap();
+    };
+    exe(&bin.join("lake"), &format!("#!/bin/sh\necho \"lake $*\" >> '{}'\n", log.display()));
+    let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap());
+    let env = [("PATH", path.as_str())];
+    let p = d.join("proj");
+    fs::create_dir_all(p.join(".lake/build/bin")).unwrap();
+    fs::write(p.join("rupm.toml"), "[scripts]\nhello = \"echo hi\"\nfail = \"exit 3\"\n").unwrap();
+    fs::write(p.join("lakefile.toml"), "name = \"demo\"\n\n[[lean_exe]]\nname = \"gpt\"\nroot = \"Main\"\n").unwrap();
+    exe(&p.join(".lake/build/bin/mytool"), "#!/bin/sh\necho \"mytool $1\"\n");
+
+    // 不帶名稱：列出可以執行的
+    let (ok, out) = rupm_env(&p, &reg, &["run"], &env);
+    assert!(ok && out.contains("hello") && out.contains("echo hi") && out.contains("gpt"), "{out}");
+    // [scripts]：多的參數接在後面（保留空白）
+    let (ok, out) = rupm_env(&p, &reg, &["run", "hello", "a b", "--flag"], &env);
+    assert!(ok && out.contains("hi a b --flag"), "{out}");
+    // 結束碼照程式的
+    let st = Command::new(env!("CARGO_BIN_EXE_rupm")).args(["run", "--no-sync", "fail"]).current_dir(&p).env("RUPM_LANG", "zh-TW").env("PATH", &path)
+        .env("RUPM_HOME", std::env::temp_dir().join(format!("rupm-test-home-{}", std::process::id()))).status().unwrap();
+    assert_eq!(st.code(), Some(3));
+    // lean_exe：lake exe（參數原樣，包括 --）
+    let (ok, out) = rupm_env(&p, &reg, &["run", "gpt", "--steps", "5"], &env);
+    assert!(ok, "{out}");
+    assert!(fs::read_to_string(&log).unwrap().contains("lake exe gpt --steps 5"));
+    // PATH 加上 .lake/build/bin
+    let (ok, out) = rupm_env(&p, &reg, &["run", "mytool", "x"], &env);
+    assert!(ok && out.contains("mytool x"), "{out}");
+    // 找不到
+    let (ok, out) = rupm_env(&p, &reg, &["run", "no-such-thing"], &env);
+    assert!(!ok && out.contains("找不到 no-such-thing"), "{out}");
+    // rupm 的選項只認名稱前面的；不認得的報錯
+    let (ok, out) = rupm_env(&p, &reg, &["run", "--bogus", "hello"], &env);
+    assert!(!ok && out.contains("不認得的選項 --bogus"), "{out}");
+    // 跟模型對話改名：提醒，然後照 rupm chat 執行（用不合法的模型名稱，不會真的下載或執行模型）
+    let (ok, out) = rupm_env(&p, &reg, &["run", "hf:"], &env);
+    assert!(!ok && out.contains("改成 rupm chat") && out.contains("模型要寫成 hf:owner/name"), "{out}");
+}

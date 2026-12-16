@@ -174,6 +174,34 @@ rupm new lean-c hello-ffi                        # 範本：Lean 呼叫 C（FFI�
 cd hello-ffi && rupm sync && lake build && .lake/build/bin/hello-ffi
 ```
 
+### 執行：rupm run（2.13）
+
+跟 `uv run`、`npm run`、`cargo run` 一樣，在專案的環境裡執行：
+
+```bash
+rupm run                       # 列出可以執行的；沒有 [scripts] 又只有一個 lean_exe 時直接執行它
+rupm run test                  # rupm.toml 的 [scripts]
+rupm run gpt --steps 5         # lakefile 的 lean_exe → lake exe gpt --steps 5
+rupm run dev                   # package.json 的 scripts → npm run dev
+rupm run hello.lean a b        # 單一檔案：.lean（有 lakefile 用 lake env lean --run）、.py、.js、.ts（tsx）、.sh
+rupm run pytest -q             # 其他指令：PATH 加上 node_modules/.bin、.venv/bin、.lake/build/bin
+```
+
+```toml
+# rupm.toml
+[lean]
+batteries = "*"
+
+[scripts]
+test = "lake build && lake test"
+fmt = "./format.sh"
+```
+
+- 名稱依序找：`[scripts]` → `lean_exe` → `package.json` 的 scripts → 檔案 → 指令。名稱後面的參數原樣交給程式；`[scripts]` 的指令會把它們接在後面。
+- `rupm.toml` 或 `rupm.lock` 在上次 sync 之後改過，先 `rupm sync`（記號放在 rupm 自己的資料夾，不在專案裡留檔案）；`rupm run --no-sync <名稱>` 不 sync。rupm 的選項要放在名稱前面。
+- 結束碼照程式的，可以直接用在 CI。
+- 跟模型對話改名 `rupm chat`；`rupm run hf:…` 還是可以用，會提醒改用 `rupm chat`。
+
 ### Veryl、Zig、Verilog、Arduino、PlatformIO、Go、Julia、Ruby、PHP、Dart、C#、Gleam、Deno、R（語言描述檔）
 
 這些語言由 [`langs/`](langs) 的描述檔定義，加一種語言不必改程式，見 [doc/add-language.md](doc/add-language.md)。有 `[setup]` 的語言可以用 `rupm setup <id>` 安裝工具。
@@ -254,7 +282,7 @@ rupm remove hf:Qwen/Qwen3-0.6B                   # 只從 rupm.lock 移除；模
 ```bash
 rupm install hf:Qwen/Qwen3-0.6B-GGUF             # GGUF 模型只下載一個量化版本（預設 Q4_K_M；--quant Q8_0 指定），記在 rupm.lock
 rupm serve hf:Qwen/Qwen3-0.6B-GGUF               # llama-server：OpenAI 相容的 API，http://127.0.0.1:8080/v1（--port 改埠號）
-rupm run hf:Qwen/Qwen3-0.6B-GGUF "用一句話介紹台灣"   # llama-cli：有提示詞就只回答一次，沒有就進入對話
+rupm chat hf:Qwen/Qwen3-0.6B-GGUF "用一句話介紹台灣"  # llama-cli：有提示詞就只回答一次，沒有就進入對話
 rupm serve hf:Qwen/Qwen3-0.6B                    # 沒有 GGUF 檔的模型會自動改用 <名稱>-GGUF
 rupm serve -- -c 8192 -ngl 99                    # -- 之後的參數原樣交給 llama.cpp；rupm.lock 只有一個 GGUF 模型時可以不寫模型
 ```

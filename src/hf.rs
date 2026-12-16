@@ -5,7 +5,7 @@
 //! rupm.lock 記下 commit，`rupm install` 照它下載同一個版本；`--to` 改放進專案的資料夾。
 //!
 //! GGUF 模型（repo 裡有 .gguf 檔）只下載一個量化版本（預設 Q4_K_M，`--quant` 指定），檔名記在 rupm.lock 的 `file`。
-//! `rupm serve` / `rupm run` 把那個檔案交給 llama.cpp 的 `llama-server`（OpenAI 相容的 API）或 `llama-cli`。
+//! `rupm serve` / `rupm chat` 把那個檔案交給 llama.cpp 的 `llama-server`（OpenAI 相容的 API）或 `llama-cli`。
 
 use crate::lock::{self, Locked};
 use crate::net;
@@ -254,7 +254,7 @@ pub fn install(kind: Kind, id: &str, version: Option<&str>, to: Option<&str>, sy
         say!("已把 {spec} @ {rev}（{short}）記到 rupm.lock（還沒下載）");
     }
     if gguf.is_some() {
-        say!("  本機執行：rupm serve {spec}（OpenAI 相容的 API）或 rupm run {spec}（直接對話），需要 llama.cpp");
+        say!("  本機執行：rupm serve {spec}（OpenAI 相容的 API）或 rupm chat {spec}（直接對話），需要 llama.cpp");
     } else if kind == Kind::Dataset {
         say!("  Python：from datasets import load_dataset; load_dataset(\"{id}\", revision=\"{sha}\")");
     } else if to.is_none() {
@@ -409,7 +409,7 @@ pub fn serve(id: Option<&str>, quant: Option<&str>, host: &str, port: &str, extr
     llama("llama-server", &args)
 }
 
-/// rupm run：llama-cli 在終端機對話；有 prompt 就只回答一次
+/// rupm chat：llama-cli 在終端機對話；有 prompt 就只回答一次
 pub fn run(id: Option<&str>, quant: Option<&str>, prompt: Option<&str>, extra: &[String]) -> Result<(), String> {
     let (_, path) = local_model(id, quant)?;
     let mut args: Vec<String> = vec!["-m".into(), path.to_string_lossy().into()];

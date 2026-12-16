@@ -17,8 +17,11 @@ rupm — 软件包、应用、硬件项目与 AI 模型的管理器（Lean、C/C
   rupm outdated                             列出有新版的依赖
   rupm serve [hf:模型] [--port 8080] [--quant Q4_K_M] [-- llama-server 的参数]
                                             用 llama.cpp 在本机提供 OpenAI 兼容的 API（http://127.0.0.1:8080/v1）
-  rupm run [hf:模型] [提示词] [-- llama-cli 的参数]   在终端机和模型对话；有提示词就只回答一次
+  rupm chat [hf:模型] [提示词] [-- llama-cli 的参数]  在终端机和模型对话；有提示词就只回答一次（以前叫 rupm run hf:…）
   rupm update [软件包...]                     升级（全部或指定的软件包），并更新 rupm.lock
+  rupm run <名称或文件> [参数...]           在项目的环境里运行：rupm.toml 的 [scripts]、lean_exe（lake exe）、
+                                            package.json 的 scripts、文件（.lean、.py、.js…）或指令；
+                                            rupm.toml 改过会先 rupm sync（--no-sync 不要，放在名称前面）；不带名称就列出可以运行的
   rupm tree                                 依赖树（rupm.lock 与 lake 的间接依赖）
   rupm doctor                               检查需要的工具（lake、cmake、conan、npm、rucloud…）有没有装
   rupm clean [语言...] [--dry-run] [--yes]  清缓存：没在用的 Lean toolchain、elan 下载暂存、cargo / npm / pip 的缓存、
@@ -72,7 +75,7 @@ Cloudflare 应用（Cloudflare Workers / rucloud）：
   rupm update hf:Qwen/Qwen3-0.6B            分支有新的 commit 就重新下载
   rupm install hf:Qwen/Qwen3-0.6B-GGUF      GGUF 模型只下载一个量化版本（默认 Q4_K_M，--quant Q8_0 指定）
   rupm serve hf:Qwen/Qwen3-0.6B-GGUF        llama-server（需要 llama.cpp：brew install llama.cpp）；没有 GGUF 的模型自动找 <名称>-GGUF
-  rupm run hf:Qwen/Qwen3-0.6B-GGUF 你好     llama-cli
+  rupm chat hf:Qwen/Qwen3-0.6B-GGUF 你好    llama-cli
   rupm install dataset:rajpurkar/squad      Hugging Face 数据集（hf download --repo-type dataset）
   rupm install https://huggingface.co/Qwen/Qwen3-0.6B-GGUF   也可以直接贴 Hugging Face 的网址
     安装时自动准备资源：schema.sql 转成 D1 migrations；.dev.vars.example 列出的 secrets 逐一询问

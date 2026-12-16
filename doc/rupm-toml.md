@@ -79,3 +79,13 @@ rupm sync && lake build && .lake/build/bin/hello-ffi
 | `Main.lean` | `@[extern "…"]` 宣告並呼叫 C 函式 |
 
 需要：`elan`（Lean）、`cmake`、C 編譯器。
+
+## [scripts]：rupm run 的指令（2.13）
+
+```toml
+[scripts]
+test = "lake build && lake test"
+gpt = "lake exe gpt --steps 100"
+```
+
+`rupm run test` 用 shell 執行（Windows 是 `cmd /C`），`rupm run test -v` 把 `-v` 接在指令後面。`[scripts]` 不是依賴，`rupm sync` 會略過它。

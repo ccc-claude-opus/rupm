@@ -36,6 +36,9 @@ pub fn parse(text: &str) -> Result<Vec<Entry>, String> {
     let t: toml::Table = text.parse().map_err(|e| format!("{FILE} 格式錯誤：{e}"))?;
     let mut out = vec![];
     for (eco, deps) in &t {
+        if eco == "scripts" {
+            continue; // rupm run 的指令，不是依賴
+        }
         let eco = crate::check_eco(eco).map_err(|e| format!("{FILE}：{e}"))?;
         let deps = deps.as_table().ok_or_else(|| format!("{FILE}：[{eco}] 要是一個 table"))?;
         for (name, v) in deps {

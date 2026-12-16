@@ -17,8 +17,11 @@ Usage:
   rupm outdated                             List dependencies with newer versions
   rupm serve [hf:model] [--port 8080] [--quant Q4_K_M] [-- llama-server arguments]
                                             Serve an OpenAI-compatible API locally with llama.cpp (http://127.0.0.1:8080/v1)
-  rupm run [hf:model] [prompt] [-- llama-cli arguments]   Chat with a model in the terminal; with a prompt it answers once
+  rupm chat [hf:model] [prompt] [-- llama-cli arguments]  Chat with a model in the terminal; with a prompt it answers once (formerly rupm run hf:…)
   rupm update [package...]                  Upgrade (everything or the given packages) and update rupm.lock
+  rupm run <name or file> [args...]         Run inside the project: rupm.toml [scripts], a lean_exe (lake exe),
+                                            package.json scripts, a file (.lean, .py, .js…) or a command;
+                                            runs rupm sync first if rupm.toml changed (--no-sync before the name to skip); with no name, lists what can run
   rupm tree                                 Dependency tree (rupm.lock and lake's indirect dependencies)
   rupm doctor                               Check that the needed tools (lake, cmake, conan, npm, rucloud…) are installed
   rupm clean [lang...] [--dry-run] [--yes]  Free up space: unused Lean toolchains, elan download leftovers, cargo / npm / pip caches,
@@ -74,7 +77,7 @@ Cloudflare apps (Cloudflare Workers / rucloud) and more:
   rupm update hf:Qwen/Qwen3-0.6B            Download again when the branch has a new commit
   rupm install hf:Qwen/Qwen3-0.6B-GGUF      GGUF models download one quantization only (default Q4_K_M; --quant Q8_0 picks one)
   rupm serve hf:Qwen/Qwen3-0.6B-GGUF        llama-server (needs llama.cpp: brew install llama.cpp); models without GGUF fall back to <name>-GGUF
-  rupm run hf:Qwen/Qwen3-0.6B-GGUF hello    llama-cli
+  rupm chat hf:Qwen/Qwen3-0.6B-GGUF hello   llama-cli
   rupm install dataset:rajpurkar/squad      Hugging Face dataset (hf download --repo-type dataset)
   rupm install https://huggingface.co/Qwen/Qwen3-0.6B-GGUF   Hugging Face URLs work too
     Resources are prepared on install: schema.sql becomes D1 migrations; secrets listed in .dev.vars.example are asked for one by one

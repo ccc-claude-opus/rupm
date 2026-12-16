@@ -173,6 +173,34 @@ rupm new lean-c hello-ffi                        # template: Lean calling C via 
 cd hello-ffi && rupm sync && lake build && .lake/build/bin/hello-ffi
 ```
 
+### Running: rupm run (2.13)
+
+Like `uv run`, `npm run` and `cargo run`, this runs things inside the project:
+
+```bash
+rupm run                       # list what can run; with no [scripts] and a single lean_exe, run it
+rupm run test                  # [scripts] in rupm.toml
+rupm run gpt --steps 5         # a lean_exe in the lakefile → lake exe gpt --steps 5
+rupm run dev                   # package.json scripts → npm run dev
+rupm run hello.lean a b        # a single file: .lean (lake env lean --run with a lakefile), .py, .js, .ts (tsx), .sh
+rupm run pytest -q             # any other command, with node_modules/.bin, .venv/bin and .lake/build/bin on PATH
+```
+
+```toml
+# rupm.toml
+[lean]
+batteries = "*"
+
+[scripts]
+test = "lake build && lake test"
+fmt = "./format.sh"
+```
+
+- Names are looked up in order: `[scripts]` → `lean_exe` → `package.json` scripts → file → command. Arguments after the name go to the program unchanged; for `[scripts]` they are appended to the command.
+- If `rupm.toml` or `rupm.lock` changed since the last sync, `rupm sync` runs first (the marker lives in rupm's own folder, not in the project); `rupm run --no-sync <name>` skips it. rupm's options go before the name.
+- The exit code is the program's, so it works in CI.
+- Chatting with a model is now `rupm chat`; `rupm run hf:…` still works and reminds you to use `rupm chat`.
+
 ### Veryl, Zig, Verilog, Arduino, PlatformIO, Go, Julia, Ruby, PHP, Dart, C#, Gleam, Deno, R (Language Descriptors)
 
 These languages are defined by descriptors in [`langs/`](langs). Adding a language does not require code changes; see [doc/add-language.md](doc/add-language.md). Languages with a `[setup]` section can install their tools with `rupm setup <id>`.
@@ -253,7 +281,7 @@ rupm remove hf:Qwen/Qwen3-0.6B                   # Removes it from rupm.lock onl
 ```bash
 rupm install hf:Qwen/Qwen3-0.6B-GGUF             # GGUF models: download one quantization only (Q4_K_M by default; --quant Q8_0), recorded in rupm.lock
 rupm serve hf:Qwen/Qwen3-0.6B-GGUF               # llama-server: an OpenAI-compatible API at http://127.0.0.1:8080/v1 (--port to change)
-rupm run hf:Qwen/Qwen3-0.6B-GGUF "Introduce Taiwan in one sentence"   # llama-cli: one answer with a prompt, a chat without one
+rupm chat hf:Qwen/Qwen3-0.6B-GGUF "Introduce Taiwan in one sentence"  # llama-cli: one answer with a prompt, a chat without one
 rupm serve hf:Qwen/Qwen3-0.6B                    # Models without GGUF files fall back to <name>-GGUF
 rupm serve -- -c 8192 -ngl 99                    # Arguments after -- go to llama.cpp; the model can be omitted when rupm.lock has exactly one GGUF model
 ```

@@ -367,6 +367,14 @@ flowchart LR
 - 實際試過：minimath（mathlib `v4.36.0`）在本機 v4.37.0 下建議 `v4.36.0 → v4.37.0`。
 - 之後：間接依賴（lake-manifest.json 裡 `inherited` 的）不另外處理，跟著直接依賴的新版本由 lake update 決定。
 
+## 2.13：rupm run（像 uv run）✓
+
+- [x] `rupm run <名稱> [參數...]`：依序找 `rupm.toml` 的 `[scripts]`、lakefile 的 `lean_exe`（`lake exe`）、`package.json` 的 scripts（`npm run`）、檔案（`.lean` 用 `lake env lean --run` 或 `lean --run`，`.py`、`.js`、`.ts`、`.sh`）、指令。
+- [x] 環境：`PATH` 加上 `node_modules/.bin`、`.venv/bin`、`.lake/build/bin`；有 `.venv` 就設 `VIRTUAL_ENV`。結束碼照程式的。
+- [x] 執行前：`rupm.toml` 有依賴、而且它或 `rupm.lock` 在上次 sync 之後改過，就先 `rupm sync`（記號在 `$RUPM_HOME/run-stamps`）；`--no-sync` 不要。執行 lake 前照樣檢查 toolchain（2.11）。
+- [x] 跟模型對話改名 `rupm chat`；`rupm run hf:…` 提醒後照舊執行。
+- 之後（2.14）：`rupm x <套件>`，不安裝直接執行套件裡的程式（像 uvx）。
+
 ## 暫時不做
 
 - **不自己託管套件內容**：程式碼一律留在 GitHub（或各語言官方的 registry），rupm 只做索引與安裝。

@@ -14,6 +14,7 @@ mod hf;
 mod lean;
 mod leanbin;
 mod leantc;
+mod runcmd;
 mod lock;
 mod manifest;
 mod net;
@@ -48,8 +49,11 @@ const HELP: &str = "rupm — 軟體套件、應用、硬體專案與 AI 模型�
   rupm outdated                             列出有新版的依賴
   rupm serve [hf:模型] [--port 8080] [--quant Q4_K_M] [-- llama-server 的參數]
                                             用 llama.cpp 在本機提供 OpenAI 相容的 API（http://127.0.0.1:8080/v1）
-  rupm run [hf:模型] [提示詞] [-- llama-cli 的參數]   在終端機和模型對話；有提示詞就只回答一次
+  rupm chat [hf:模型] [提示詞] [-- llama-cli 的參數]  在終端機和模型對話；有提示詞就只回答一次（以前叫 rupm run hf:…）
   rupm update [套件...]                     升級（全部或指定的套件），並更新 rupm.lock
+  rupm run <名稱或檔案> [參數...]           在專案的環境裡執行：rupm.toml 的 [scripts]、lean_exe（lake exe）、
+                                            package.json 的 scripts、檔案（.lean、.py、.js…）或指令；
+                                            rupm.toml 改過會先 rupm sync（--no-sync 不要，放在名稱前面）；不帶名稱就列出可以執行的
   rupm tree                                 依賴樹（rupm.lock 與 lake 的間接依賴）
   rupm doctor                               檢查需要的工具（lake、cmake、conan、npm、rucloud…）有沒有裝
   rupm clean [語言...] [--dry-run] [--yes]  清快取：沒在用的 Lean toolchain、elan 下載暫存、cargo / npm / pip 的快取、
@@ -103,7 +107,7 @@ Cloudflare 應用（Cloudflare Workers / rucloud）：
   rupm update hf:Qwen/Qwen3-0.6B            分支有新的 commit 就重新下載
   rupm install hf:Qwen/Qwen3-0.6B-GGUF      GGUF 模型只下載一個量化版本（預設 Q4_K_M，--quant Q8_0 指定）
   rupm serve hf:Qwen/Qwen3-0.6B-GGUF        llama-server（需要 llama.cpp：brew install llama.cpp）；沒有 GGUF 的模型自動找 <名稱>-GGUF
-  rupm run hf:Qwen/Qwen3-0.6B-GGUF 你好     llama-cli
+  rupm chat hf:Qwen/Qwen3-0.6B-GGUF 你好    llama-cli
   rupm install dataset:rajpurkar/squad      Hugging Face 資料集（hf download --repo-type dataset）
   rupm install https://huggingface.co/Qwen/Qwen3-0.6B-GGUF   也可以直接貼 Hugging Face 的網址
     安裝時自動準備資源：schema.sql 轉成 D1 migrations；.dev.vars.example 列出的 secrets 逐一詢問
@@ -150,7 +154,23 @@ fn run(args: &[String]) -> Result<(), String> {
         print!("{}", i18n::help(HELP));
         return Ok(());
     };
-    // `--` 之後的參數原樣交給 llama.cpp（rupm serve / rupm run）
+    // rupm run：在專案的環境裡執行，名稱後面的參數原樣交給程式（不經過 rupm 的選項解析）。
+    // 跟模型對話改名 rupm chat；rupm run hf:… 還是可以用，提醒改用 rupm chat
+    if cmd == "run" {
+        let rest = &args[1..];
+        if rest.iter().find(|a| !a.starts_with('-')).is_some_and(|m| m.starts_with("hf:") || hf::parse_url(m).is_some()) {
+            esay!("提醒：跟模型對話改成 rupm chat（rupm run 改成執行專案的指令）");
+            let mut a = args.to_vec();
+            a[0] = "chat".into();
+            return run(&a);
+        }
+        let code = runcmd::run(rest)?;
+        if code != 0 {
+            std::process::exit(code);
+        }
+        return Ok(());
+    }
+    // `--` 之後的參數原樣交給 llama.cpp（rupm serve / rupm chat）
     let (rest, extra): (&[String], &[String]) = match args[1..].iter().position(|a| a == "--") {
         Some(i) => (&args[1..1 + i], &args[2 + i..]),
         None => (&args[1..], &[]),
@@ -285,7 +305,7 @@ fn run(args: &[String]) -> Result<(), String> {
             let port = opt("--port", "--port").unwrap_or_else(|| "8080".into());
             hf::serve(model.as_deref(), opt("--quant", "--quant").as_deref(), &host, &port, extra)
         }
-        "run" => {
+        "chat" => {
             let model = positional.first().map(|m| model_id(m)).transpose()?;
             let prompt = (positional.len() > 1).then(|| positional[1..].iter().map(|s| s.as_str()).collect::<Vec<_>>().join(" "));
             hf::run(model.as_deref(), opt("--quant", "--quant").as_deref(), prompt.as_deref(), extra)
@@ -644,7 +664,7 @@ fn cmd_info(spec: &Spec) -> Result<(), String> {
         row("大小", p["size"].as_u64().map(|n| if n >= 1_000_000_000 { format!("{:.1} GB", n as f64 / 1e9) } else { format!("{:.1} MB", n as f64 / 1e6) }).unwrap_or_default());
         if let Some(files) = p["gguf_files"].as_array() {
             let q: Vec<String> = files.iter().filter_map(|f| f["quant"].as_str().map(String::from)).collect();
-            row("GGUF", format!("{}（預設 {}；rupm serve / rupm run 用 llama.cpp 在本機執行）", q.join("、"), s("gguf_default")));
+            row("GGUF", format!("{}（預設 {}；rupm serve / rupm chat 用 llama.cpp 在本機執行）", q.join("、"), s("gguf_default")));
         }
     }
     if spec.eco == "dataset" {
