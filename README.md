@@ -202,6 +202,21 @@ fmt = "./format.sh"
 - 結束碼照程式的，可以直接用在 CI。
 - 跟模型對話改名 `rupm chat`；`rupm run hf:…` 還是可以用，會提醒改用 `rupm chat`。
 
+### 不安裝直接執行：rupm x（2.14）
+
+像 `uvx`、`npx`：執行套件裡的程式，不改專案、不寫 `rupm.lock`、不裝進 `PATH`。
+
+```bash
+rupm x lean:leanai leanrepl         # Lean：clone 到快取、只建置 leanrepl（建置過就直接用），再執行
+rupm x npm:cowsay@1.6.0 hello       # npx --yes cowsay@1.6.0 hello
+rupm x pip:ruff check .             # 有 uvx 就用 uvx，沒有就用快取的 venv（$RUPM_HOME/x/pip/）
+rupm x rust:ripgrep rg foo          # cargo install 到 $RUPM_HOME/x/rust/（裝過就直接用）
+rupm x --bin cowthink npm:cowsay hm # 套件有多個程式時用 --bin 指定（放在套件前面）
+```
+
+- 套件有好幾個程式時，挑法：`--bin` 指定的 → 套件後面第一個參數剛好是程式名稱 → 只有一個 → 跟套件同名的；都不是就列出全部讓你選。
+- Lean 的 toolchain 照 2.11 的規則，盡量用本機已經裝的版本。結束碼照程式的。
+
 ### Veryl、Zig、Verilog、Arduino、PlatformIO、Go、Julia、Ruby、PHP、Dart、C#、Gleam、Deno、R（語言描述檔）
 
 這些語言由 [`langs/`](langs) 的描述檔定義，加一種語言不必改程式，見 [doc/add-language.md](doc/add-language.md)。有 `[setup]` 的語言可以用 `rupm setup <id>` 安裝工具。

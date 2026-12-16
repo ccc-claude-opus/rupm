@@ -373,7 +373,16 @@ flowchart LR
 - [x] 環境：`PATH` 加上 `node_modules/.bin`、`.venv/bin`、`.lake/build/bin`；有 `.venv` 就設 `VIRTUAL_ENV`。結束碼照程式的。
 - [x] 執行前：`rupm.toml` 有依賴、而且它或 `rupm.lock` 在上次 sync 之後改過，就先 `rupm sync`（記號在 `$RUPM_HOME/run-stamps`）；`--no-sync` 不要。執行 lake 前照樣檢查 toolchain（2.11）。
 - [x] 跟模型對話改名 `rupm chat`；`rupm run hf:…` 提醒後照舊執行。
-- 之後（2.14）：`rupm x <套件>`，不安裝直接執行套件裡的程式（像 uvx）。
+- `rupm x`：見 2.14。
+
+## 2.14：rupm x（像 uvx）✓
+
+- [x] `rupm x <語言:套件>[@版本] [程式] [參數...]`：不改專案、不寫 `rupm.lock`，直接執行套件裡的程式。
+- [x] Lean：`leanbin::build` 從 `--bin` 抽出來共用（clone 到 `$RUPM_HOME/lean-src`，只建置要用的 lean_exe，建置過就直接用；toolchain 照 2.11）。
+- [x] npm：`npx --yes`（`--bin` 用 `--package`）。pip：有 `uvx` 就交給它，沒有就用快取的 venv（`$RUPM_HOME/x/pip/`）。Rust：`cargo install --root $RUPM_HOME/x/rust/<套件>`。
+- [x] 挑程式：`--bin` → 第一個參數剛好是程式名稱 → 唯一的 → 跟套件同名的；都不是就列出全部。
+- 實際試過：`rupm x lean:leanai leanrepl`（用已經建置的快取）、`rupm x npm:cowsay@1.6.0`、`rupm x pip:ruff --version`（uvx）、`rupm x pip:pyjokes`（沒有 uvx 時的 venv，第二次直接用快取）。
+- 之後：GitHub 上的套件（`npm:owner/repo` 等）；`rupm clean` 清 `$RUPM_HOME/x`。
 
 ## 暫時不做
 

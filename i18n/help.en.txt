@@ -22,6 +22,9 @@ Usage:
   rupm run <name or file> [args...]         Run inside the project: rupm.toml [scripts], a lean_exe (lake exe),
                                             package.json scripts, a file (.lean, .py, .js…) or a command;
                                             runs rupm sync first if rupm.toml changed (--no-sync before the name to skip); with no name, lists what can run
+  rupm x <eco:package>[@version] [program] [args...]  Run a package's program without installing it (like uvx, npx): Lean builds into
+                                            the cache (reused next time), npm uses npx, pip uses uvx (or a cached venv), rust cargo-installs into the cache;
+                                            if the package has several programs, name one or use --bin <program> (before the package)
   rupm tree                                 Dependency tree (rupm.lock and lake's indirect dependencies)
   rupm doctor                               Check that the needed tools (lake, cmake, conan, npm, rucloud…) are installed
   rupm clean [lang...] [--dry-run] [--yes]  Free up space: unused Lean toolchains, elan download leftovers, cargo / npm / pip caches,

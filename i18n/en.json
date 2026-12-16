@@ -443,5 +443,13 @@
   "網址": "URL",
   "轉接": "adapter",
   "首頁": "Home",
-  "是": "yes"
+  "是": "yes",
+  "用法：rupm x <語言:套件>[@版本] [程式] [參數...]（例：rupm x lean:leanai leanrepl、rupm x npm:cowsay hi）": "Usage: rupm x <eco:package>[@version] [program] [args...] (e.g. rupm x lean:leanai leanrepl, rupm x npm:cowsay hi)",
+  "{pkg} 有好幾個程式：{}；用 rupm x {pkg} <程式> 或 --bin <程式> 指定": "{pkg} has several programs: {}; choose one with rupm x {pkg} <program> or --bin <program>",
+  "rupm x 不認得的選項 {f}（rupm 的選項要放在套件前面，套件後面的都交給程式）": "rupm x does not recognize option {f} (rupm's options go before the package; everything after it goes to the program)",
+  "rupm x 目前只支援索引或官方 registry 的套件（收到 {s}）": "rupm x only supports packages from the index or an official registry for now (got {s})",
+  "rupm x 支援 lean、npm、pip、rust（收到 {e}）": "rupm x supports lean, npm, pip and rust (got {e})",
+  "{pkg} 沒有程式 {b}（可用：{}）": "{pkg} has no program {b} (available: {})",
+  "\u001b[2m已經建置過：{}\u001b[0m": "\u001b[2mAlready built: {}\u001b[0m",
+  "--bin 後面要接程式名稱": "--bin must be followed by a program name"
 }

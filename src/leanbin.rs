@@ -62,9 +62,26 @@ fn exe_targets(dir: &Path) -> Result<Vec<String>, String> {
     Err("這個套件沒有 lakefile.toml / lakefile.lean，不是 Lean 套件".into())
 }
 
-/// 安裝：p 是索引或 GitHub 的記錄（install.git）；want 是指定的版本；to 是執行檔要放的資料夾；
-/// only 只裝指定的 lean_exe（空的話就是全部）
-pub fn install(p: &Value, want: Option<&str>, to: Option<&str>, only: &[String]) -> Result<(), String> {
+/// 建置好的結果：執行檔在 bin_src（快取副本的 .lake/build/bin）
+pub struct Built {
+    pub name: String,
+    pub git_url: String,
+    pub subdir: Option<String>,
+    pub label: String,
+    pub commit: String,
+    pub bin_src: PathBuf,
+    pub exes: Vec<String>,
+}
+
+/// 執行檔的檔名：Windows 是 <名稱>.exe
+pub fn exe_file(bin_src: &Path, exe: &str) -> PathBuf {
+    let f = bin_src.join(exe);
+    if f.is_file() { f } else { bin_src.join(format!("{exe}.exe")) }
+}
+
+/// clone 到快取並建置 lean_exe（已經建置過就直接用）；rupm install --bin 與 rupm x 共用
+/// choose(套件名稱, 全部的 lean_exe) → 要建置的（只建要用的，大型套件省很多時間）
+pub fn build(p: &Value, want: Option<&str>, choose: &dyn Fn(&str, &[String]) -> Result<Vec<String>, String>) -> Result<Built, String> {
     let i = &p["install"];
     let name = i["lake"].as_str().or(p["name"].as_str()).ok_or("索引資料缺少套件名稱")?.to_string();
     let git_url = i["git"].as_str().ok_or("索引資料缺少 git 位址（--bin 要 clone 原始碼建置）")?;
@@ -85,17 +102,16 @@ pub fn install(p: &Value, want: Option<&str>, to: Option<&str>, only: &[String])
         Some(s) => src.join(s),
         None => src.clone(),
     };
-    let mut exes = exe_targets(&build)?;
-    if exes.is_empty() {
+    let all = exe_targets(&build)?;
+    if all.is_empty() {
         return Err(format!("{name} 的 lakefile 沒有 lean_exe，沒有可以安裝的執行檔（它是函式庫）"));
     }
-    if !only.is_empty() {
-        for w in only {
-            if !exes.iter().any(|e| e == w) {
-                return Err(format!("{name} 沒有 lean_exe {w}（可用：{}）", exes.join("、")));
-            }
-        }
-        exes.retain(|e| only.contains(e));
+    let exes = choose(&name, &all)?;
+    let bin_src = build.join(".lake/build/bin");
+    let done = |e: &String| exe_file(&bin_src, e).is_file();
+    if exes.iter().all(done) {
+        say!("\x1b[2m已經建置過：{}\x1b[0m", src.display());
+        return Ok(Built { name, git_url: git_url.to_string(), subdir, label: r.label, commit: r.commit, bin_src, exes });
     }
     // 套件釘的 toolchain 本機沒有、預設的有：把快取副本裡的 lean-toolchain 移開，
     // 用本機預設的版本編譯（不下載幾 GB 的指定版本，之後執行檔在這個目錄跑 lake 也沿用本機版本）。
@@ -134,17 +150,30 @@ pub fn install(p: &Value, want: Option<&str>, to: Option<&str>, only: &[String])
         }
         return Err(e);
     }
+    Ok(Built { name, git_url: git_url.to_string(), subdir, label: r.label, commit: r.commit, bin_src, exes })
+}
+
+/// 安裝：p 是索引或 GitHub 的記錄（install.git）；want 是指定的版本；to 是執行檔要放的資料夾；
+/// only 只裝指定的 lean_exe（空的話就是全部）
+pub fn install(p: &Value, want: Option<&str>, to: Option<&str>, only: &[String]) -> Result<(), String> {
+    let choose = |name: &str, all: &[String]| -> Result<Vec<String>, String> {
+        for w in only {
+            if !all.iter().any(|e| e == w) {
+                return Err(format!("{name} 沒有 lean_exe {w}（可用：{}）", all.join("、")));
+            }
+        }
+        Ok(if only.is_empty() { all.to_vec() } else { all.iter().filter(|e| only.contains(e)).cloned().collect() })
+    };
+    let Built { name, git_url, subdir, label, commit, bin_src, exes } = build(p, want, &choose)?;
     let bindir = match to {
         Some(d) => PathBuf::from(d),
         None => default_bin_dir()?,
     };
     std::fs::create_dir_all(&bindir).map_err(|e| format!("建立 {} 失敗：{e}", bindir.display()))?;
-    let bin_src = build.join(".lake/build/bin");
     let mut installed = vec![];
     for exe in &exes {
-        // Windows 是 <名稱>.exe；其他系統用原來的名稱
-        let file = if bin_src.join(exe).is_file() { exe.clone() } else { format!("{exe}.exe") };
-        let from = bin_src.join(&file);
+        let from = exe_file(&bin_src, exe);
+        let file = from.file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_else(|| exe.clone());
         if !from.is_file() {
             return Err(format!("{} 裡沒有執行檔", bin_src.display()));
         }
@@ -161,7 +190,7 @@ pub fn install(p: &Value, want: Option<&str>, to: Option<&str>, only: &[String])
     // 同一個套件、同一個版本裝到同一個資料夾：合併之前裝過的（--bin gpt 不會蓋掉 clidemo）
     let mut bins = installed.clone();
     if let Some(prev) = Lock::load()?.and_then(|l| l.get("lean", &name).cloned()) {
-        if prev.rev.as_deref() == Some(r.label.as_str()) && prev.dir.as_deref() == Some(dir_s.as_str()) {
+        if prev.rev.as_deref() == Some(label.as_str()) && prev.dir.as_deref() == Some(dir_s.as_str()) {
             for b in prev.bins.unwrap_or_default() {
                 if !bins.contains(&b) {
                     bins.push(b);
@@ -173,9 +202,9 @@ pub fn install(p: &Value, want: Option<&str>, to: Option<&str>, only: &[String])
         eco: "lean".into(),
         name: name.clone(),
         source: "git".into(),
-        git: Some(git_url.to_string()),
-        rev: Some(r.label),
-        commit: Some(r.commit),
+        git: Some(git_url),
+        rev: Some(label),
+        commit: Some(commit),
         subdir,
         bins: Some(bins),
         dir: Some(dir_s),

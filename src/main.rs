@@ -15,6 +15,7 @@ mod lean;
 mod leanbin;
 mod leantc;
 mod runcmd;
+mod xcmd;
 mod lock;
 mod manifest;
 mod net;
@@ -54,6 +55,9 @@ const HELP: &str = "rupm — 軟體套件、應用、硬體專案與 AI 模型�
   rupm run <名稱或檔案> [參數...]           在專案的環境裡執行：rupm.toml 的 [scripts]、lean_exe（lake exe）、
                                             package.json 的 scripts、檔案（.lean、.py、.js…）或指令；
                                             rupm.toml 改過會先 rupm sync（--no-sync 不要，放在名稱前面）；不帶名稱就列出可以執行的
+  rupm x <語言:套件>[@版本] [程式] [參數...]  不安裝、直接執行套件裡的程式（像 uvx、npx）：lean 建置到快取（建過就直接用）、
+                                            npm 用 npx、pip 用 uvx（沒有就用快取的 venv）、rust 用 cargo install 到快取；
+                                            套件有多個程式時寫程式名稱或 --bin <程式>（放在套件前面）
   rupm tree                                 依賴樹（rupm.lock 與 lake 的間接依賴）
   rupm doctor                               檢查需要的工具（lake、cmake、conan、npm、rucloud…）有沒有裝
   rupm clean [語言...] [--dry-run] [--yes]  清快取：沒在用的 Lean toolchain、elan 下載暫存、cargo / npm / pip 的快取、
@@ -165,6 +169,14 @@ fn run(args: &[String]) -> Result<(), String> {
             return run(&a);
         }
         let code = runcmd::run(rest)?;
+        if code != 0 {
+            std::process::exit(code);
+        }
+        return Ok(());
+    }
+    // rupm x：不安裝、直接執行套件裡的程式（像 uvx）；套件後面的參數原樣交給程式
+    if cmd == "x" {
+        let code = xcmd::x(&args[1..])?;
         if code != 0 {
             std::process::exit(code);
         }
@@ -475,7 +487,7 @@ fn guess_eco(what: &str, allowed: &[&str]) -> Result<String, String> {
     }
 }
 
-fn parse_spec(s: &str) -> Result<Spec, String> {
+pub(crate) fn parse_spec(s: &str) -> Result<Spec, String> {
     // 名稱@版本（網址裡不會有 @）
     if let Some((n, v)) = s.rsplit_once('@').filter(|(n, v)| !n.is_empty() && !v.is_empty() && !v.contains('/')) {
         let mut spec = parse_spec_name(n)?;
@@ -582,7 +594,7 @@ fn cmd_search(q: &str, ecos: &[String], limit: usize, scope: &str, task: &str, s
     Ok(())
 }
 
-fn fetch_pkg(spec: &Spec) -> Result<Value, String> {
+pub(crate) fn fetch_pkg(spec: &Spec) -> Result<Value, String> {
     if let Some(src) = &spec.app {
         return app_pkg(src);
     }

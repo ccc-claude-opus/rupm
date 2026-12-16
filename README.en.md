@@ -201,6 +201,21 @@ fmt = "./format.sh"
 - The exit code is the program's, so it works in CI.
 - Chatting with a model is now `rupm chat`; `rupm run hf:…` still works and reminds you to use `rupm chat`.
 
+### Running Without Installing: rupm x (2.14)
+
+Like `uvx` and `npx`: run a package's program without changing the project, writing `rupm.lock` or touching `PATH`.
+
+```bash
+rupm x lean:leanai leanrepl         # Lean: clone into the cache, build only leanrepl (reused next time), then run it
+rupm x npm:cowsay@1.6.0 hello       # npx --yes cowsay@1.6.0 hello
+rupm x pip:ruff check .             # uvx if available, otherwise a cached venv ($RUPM_HOME/x/pip/)
+rupm x rust:ripgrep rg foo          # cargo install into $RUPM_HOME/x/rust/ (reused next time)
+rupm x --bin cowthink npm:cowsay hm # pick a program with --bin (before the package) when there are several
+```
+
+- When a package has several programs, rupm picks: the one given with `--bin` → the first argument after the package if it names a program → the only one → the one named after the package; otherwise it lists them all.
+- Lean follows the 2.11 rules and uses the locally installed toolchain when it can. The exit code is the program's.
+
 ### Veryl, Zig, Verilog, Arduino, PlatformIO, Go, Julia, Ruby, PHP, Dart, C#, Gleam, Deno, R (Language Descriptors)
 
 These languages are defined by descriptors in [`langs/`](langs). Adding a language does not require code changes; see [doc/add-language.md](doc/add-language.md). Languages with a `[setup]` section can install their tools with `rupm setup <id>`.

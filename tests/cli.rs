@@ -978,3 +978,52 @@ fn run_command() {
     let (ok, out) = rupm_env(&p, &reg, &["run", "hf:"], &env);
     assert!(!ok && out.contains("改成 rupm chat") && out.contains("模型要寫成 hf:owner/name"), "{out}");
 }
+
+/// 2.14：rupm x（假的 cargo / npx：Rust 裝到快取後直接用、挑程式；npm 交給 npx；結束碼照程式的）
+#[cfg(unix)]
+#[test]
+fn x_command() {
+    use std::os::unix::fs::PermissionsExt;
+    let reg = fake_registry();
+    let d = tmpdir("x");
+    let bin = d.join("fakebin");
+    fs::create_dir_all(&bin).unwrap();
+    let log = d.join("calls.log");
+    let exe = |f: &PathBuf, body: &str| {
+        fs::write(f, body).unwrap();
+        fs::set_permissions(f, fs::Permissions::from_mode(0o755)).unwrap();
+    };
+    // 假的 cargo install --quiet --root <dir> <crate>：在 <dir>/bin 放兩個程式
+    exe(&bin.join("cargo"), &format!(
+        "#!/bin/sh\necho \"cargo $*\" >> '{}'\nroot=$4\nmkdir -p \"$root/bin\"\nfor p in tool helper; do printf '#!/bin/sh\\necho \"%s $*\"\\nexit 7\\n' $p > \"$root/bin/$p\"; chmod 755 \"$root/bin/$p\"; done\n",
+        log.display()
+    ));
+    exe(&bin.join("npx"), &format!("#!/bin/sh\necho \"npx $*\" >> '{}'\n", log.display()));
+    let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap());
+    let env = [("PATH", path.as_str())];
+
+    // 好幾個程式又沒有同名的：報錯並列出
+    let (ok, out) = rupm_env(&d, &reg, &["x", "rust:mytools"], &env);
+    assert!(!ok && out.contains("helper") && out.contains("tool"), "{out}");
+    assert!(fs::read_to_string(&log).unwrap().contains("cargo install --quiet --root"), "{out}");
+    // 程式名稱寫在套件後面；參數原樣交給程式；結束碼照程式的
+    let (ok, out) = rupm_env(&d, &reg, &["x", "rust:mytools", "tool", "a", "--b"], &env);
+    assert!(!ok && out.contains("tool a --b"), "{out}");
+    // 第二次不再 cargo install（快取）
+    assert_eq!(fs::read_to_string(&log).unwrap().matches("cargo install").count(), 1);
+    // --bin 放在套件前面
+    let (_, out) = rupm_env(&d, &reg, &["x", "--bin", "helper", "rust:mytools", "z"], &env);
+    assert!(out.contains("helper z"), "{out}");
+    // npm：npx --yes 套件@版本 參數；--bin 用 --package
+    let (ok, out) = rupm_env(&d, &reg, &["x", "npm:cowsay@1.6.0", "hi"], &env);
+    assert!(ok, "{out}");
+    let (ok, out) = rupm_env(&d, &reg, &["x", "--bin", "cowthink", "npm:cowsay", "hm"], &env);
+    assert!(ok, "{out}");
+    let calls = fs::read_to_string(&log).unwrap();
+    assert!(calls.contains("npx --yes cowsay@1.6.0 hi") && calls.contains("npx --yes --package cowsay cowthink hm"), "{calls}");
+    // 不支援的
+    let (ok, out) = rupm_env(&d, &reg, &["x", "cpp:fmt"], &env);
+    assert!(!ok && out.contains("rupm x 支援"), "{out}");
+    let (ok, out) = rupm_env(&d, &reg, &["x"], &env);
+    assert!(!ok && out.contains("用法：rupm x"), "{out}");
+}

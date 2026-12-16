@@ -22,6 +22,9 @@ rupm — 软件包、应用、硬件项目与 AI 模型的管理器（Lean、C/C
   rupm run <名称或文件> [参数...]           在项目的环境里运行：rupm.toml 的 [scripts]、lean_exe（lake exe）、
                                             package.json 的 scripts、文件（.lean、.py、.js…）或指令；
                                             rupm.toml 改过会先 rupm sync（--no-sync 不要，放在名称前面）；不带名称就列出可以运行的
+  rupm x <语言:软件包>[@版本] [程序] [参数...]  不安装、直接运行软件包里的程序（像 uvx、npx）：lean 建置到缓存（建过就直接用）、
+                                            npm 用 npx、pip 用 uvx（没有就用缓存的 venv）、rust 用 cargo install 到缓存；
+                                            软件包有多个程序时写程序名称或 --bin <程序>（放在软件包前面）
   rupm tree                                 依赖树（rupm.lock 与 lake 的间接依赖）
   rupm doctor                               检查需要的工具（lake、cmake、conan、npm、rucloud…）有没有装
   rupm clean [语言...] [--dry-run] [--yes]  清缓存：没在用的 Lean toolchain、elan 下载暂存、cargo / npm / pip 的缓存、
