@@ -74,6 +74,8 @@ const HELP: &str = "rupm — 軟體套件、應用、硬體專案與 AI 模型�
   rupm new lean-c <名稱>                    範本：Lean 呼叫 C（FFI），C 函式庫用 rupm 裝（見 rupm.toml）
   rupm new <語言> <名稱>                    描述檔語言的新專案（veryl new、zig init、go mod init…）
   rupm sync                                 依 rupm.toml 安裝各語言的依賴（有 rupm.lock 就照 lock 的版本）
+  rupm sync --frozen                        給 CI：只照 rupm.lock 裝，不解析新版本；rupm.toml 有、lock 沒有，或跟 lock 不一致就失敗
+  rupm init [--force]                       從目前資料夾的 lakefile、Cargo.toml、package.json、requirements.txt、rupm.lock 等產生 rupm.toml
   rupm langs                                列出支援的語言（描述檔加的 Veryl、Zig、Verilog、Go、Julia…）
   rupm audit                                用 OSV.dev 檢查依賴的已知漏洞（Cargo.lock、package-lock.json、
                                             requirements.txt、rupm.lock）；有漏洞時結束碼不是 0
@@ -339,7 +341,8 @@ fn run(args: &[String]) -> Result<(), String> {
             opt("--manager", "--manager").as_deref(),
         ),
         "audit" => audit::audit(),
-        "sync" => crate::sync::sync(&opts),
+        "sync" => crate::sync::sync(&opts, flag("--frozen")),
+        "init" => crate::sync::init(flag("--force")),
         "langs" | "languages" => {
             // 依領域分組：內建的語言在前，描述檔（langs/*.toml，也讀 ~/.rupm/langs/）在後
             let all = langs::all();

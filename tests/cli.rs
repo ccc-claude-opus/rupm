@@ -1027,3 +1027,38 @@ fn x_command() {
     let (ok, out) = rupm_env(&d, &reg, &["x"], &env);
     assert!(!ok && out.contains("用法：rupm x"), "{out}");
 }
+
+/// 2.15：rupm init（從現有的 manifest 產生 rupm.toml）與 rupm sync --frozen（只照 rupm.lock，不一致就失敗）
+#[test]
+fn init_and_frozen() {
+    let reg = fake_registry();
+    let d = tmpdir("init");
+    fs::write(d.join("package.json"), r#"{"dependencies":{"hono":"^4.6.0","@scope/x":"1.0.0"},"devDependencies":{"local":"file:../l"}}"#).unwrap();
+    fs::write(d.join("requirements.txt"), "requests==2.31.0\n# 註解\nnumpy>=1.26\nrich\n").unwrap();
+    fs::write(d.join("Cargo.toml"), "[package]\nname = \"a\"\n[dependencies]\nserde = { version = \"1\", features = [\"derive\"] }\nmine = { path = \"../mine\" }\n").unwrap();
+    // 沒有 rupm.toml 時 sync 會提示 rupm init
+    let (ok, out) = rupm(&d, &reg, &["sync"]);
+    assert!(!ok && out.contains("rupm init"), "{out}");
+    let (ok, out) = rupm(&d, &reg, &["init"]);
+    assert!(ok && out.contains("7 個依賴"), "{out}");
+    let t = fs::read_to_string(d.join("rupm.toml")).unwrap();
+    for want in ["hono = \"^4.6.0\"", "\"@scope/x\" = \"1.0.0\"", "local = \"*\"", "requests = \"==2.31.0\"", "numpy = \">=1.26\"", "rich = \"*\"", "serde = \"1\""] {
+        assert!(t.contains(want), "{want}\n{t}");
+    }
+    assert!(!t.contains("mine"), "{t}");
+    let (ok, out) = rupm(&d, &reg, &["init"]);
+    assert!(!ok && out.contains("--force"), "{out}");
+
+    // --frozen：沒有 rupm.lock 就失敗
+    let (ok, out) = rupm(&d, &reg, &["sync", "--frozen"]);
+    assert!(!ok && out.contains("需要 rupm.lock"), "{out}");
+    // npm、pip、Rust 的依賴已經在 manifest 裡：lock 沒有也算數
+    fs::write(d.join("rupm.lock"), "version = 1\n").unwrap();
+    let (ok, out) = rupm(&d, &reg, &["sync", "--frozen", "--no-sync"]);
+    assert!(ok, "{out}");
+    // rupm.toml 多了 lock 沒有的 Lean 依賴：失敗，也不去安裝
+    fs::write(d.join("rupm.toml"), format!("{t}\n[lean]\nbatteries = \"*\"\n")).unwrap();
+    let (ok, out) = rupm(&d, &reg, &["sync", "--frozen", "--no-sync"]);
+    assert!(!ok && out.contains("lean:batteries") && out.contains("不在 rupm.lock"), "{out}");
+    assert!(!d.join("lakefile.toml").exists() && !d.join("lakefile.lean").exists());
+}

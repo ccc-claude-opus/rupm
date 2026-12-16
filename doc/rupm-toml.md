@@ -58,6 +58,26 @@ friendbook = { source = "github:ccc-claude-opus/rucloud/apps/friendbook" }
 
 所以：`rupm.toml`、`rupm.lock` 與各語言的 manifest 都要 commit；別人 clone 下來執行 `rupm sync` 就得到一樣的版本。
 
+## rupm init：從現有的專案產生
+
+```bash
+cd 現有的專案 && rupm init      # 讀 lakefile、Cargo.toml、package.json、requirements.txt、conanfile.txt、rupm.lock…
+```
+
+版本照原本 manifest 寫的（lakefile 的 `rev` 是分支名稱時寫成 `"*"`）；`path`、`file:` 的本機依賴略過。已經有 `rupm.toml` 時要加 `--force` 才會覆蓋。
+
+## rupm sync --frozen：給 CI
+
+```bash
+rupm sync --frozen
+```
+
+只照 `rupm.lock` 裝，不解析新版本、不改 `rupm.lock`。下列情況會失敗（結束碼不是 0）：
+
+- `rupm.toml` 有、`rupm.lock` 沒有的依賴（npm、Rust、pip 的版本由 `package-lock.json`、`Cargo.lock` 等負責，只要已經寫在 manifest 裡就算數）；
+- 專案裡的版本跟 `rupm.lock` 不一致；
+- 沒有 `rupm.lock`。
+
 參數與 `rupm install` 相同，例如 `--no-sync`（只改 manifest，不執行 `lake update`、`npm install` 等）。
 
 ## 範本：rupm new lean-c

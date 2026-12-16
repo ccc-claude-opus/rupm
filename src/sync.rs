@@ -103,9 +103,45 @@ pub fn spec_of(e: &Entry) -> Result<Spec, String> {
     Ok(Spec { eco: e.eco.clone(), name: e.name.clone(), github: None, app: None, version: e.version.clone() })
 }
 
-pub fn sync(opts: &app::AppOpts) -> Result<(), String> {
-    let text = read(FILE).ok_or_else(|| format!("目前目錄沒有 {FILE}（用 rupm new 的範本建立，或自己寫一份：見 rupm --help）"))?;
+/// rupm.toml 的一項是不是 rupm.lock 的這一項
+fn same(e: &Entry, p: &crate::lock::Locked) -> bool {
+    p.eco == e.eco && (norm(&e.name) == norm(&p.name) || e.github.as_deref().is_some_and(|g| norm(g) == norm(&p.name)))
+}
+
+fn in_lock(e: &Entry, l: &Lock) -> bool {
+    l.packages.iter().any(|p| same(e, p))
+}
+
+/// rupm sync --frozen（給 CI）：只照 rupm.lock 裝，不解析新版本、不改 rupm.lock；
+/// rupm.toml 有、lock 沒有（npm、Rust、pip 是 manifest 沒有）的依賴，或裝好的跟 lock 不一致，就失敗
+fn frozen(entries: &[Entry], opts: &app::AppOpts) -> Result<(), String> {
+    let lock = Lock::load()?.ok_or("--frozen 需要 rupm.lock（先在本機 rupm sync，再把 rupm.lock commit 進去）")?;
+    let missing: Vec<String> = entries
+        .iter()
+        .filter(|e| !in_lock(e, &lock) && !(matches!(e.eco.as_str(), "rust" | "npm" | "pip") && installed(e, None)))
+        .map(|e| format!("{}:{}", e.eco, e.name))
+        .collect();
+    if !missing.is_empty() {
+        return Err(format!("--frozen：{FILE} 的這些依賴不在 rupm.lock 裡：{}（先在本機 rupm sync，再 commit rupm.lock）", missing.join("、")));
+    }
+    let before = read(crate::lock::LOCK_FILE);
+    let drift = crate::project::restore_n(opts)?;
+    if read(crate::lock::LOCK_FILE) != before {
+        return Err("--frozen：rupm.lock 被改了（lock 跟專案不一致；先在本機 rupm sync，再 commit rupm.lock）".into());
+    }
+    if drift > 0 {
+        return Err(format!("--frozen：{drift} 個依賴跟 rupm.lock 不一致（見上面的「注意」）"));
+    }
+    say!("--frozen：{FILE} 的 {} 個依賴都照 rupm.lock 裝好", entries.len());
+    Ok(())
+}
+
+pub fn sync(opts: &app::AppOpts, frozen_mode: bool) -> Result<(), String> {
+    let text = read(FILE).ok_or_else(|| format!("目前目錄沒有 {FILE}（用 rupm init 從現有的專案產生，或用 rupm new 的範本建立）"))?;
     let entries = parse(&text)?;
+    if frozen_mode {
+        return frozen(&entries, opts);
+    }
     if Lock::load()?.is_some() {
         say!("照 rupm.lock 補齊…");
         crate::project::restore(opts)?;
@@ -125,7 +161,7 @@ pub fn sync(opts: &app::AppOpts) -> Result<(), String> {
         let extra: Vec<String> = l
             .packages
             .iter()
-            .filter(|p| !entries.iter().any(|e| e.eco == p.eco && (norm(&e.name) == norm(&p.name) || e.github.as_deref().is_some_and(|g| norm(g) == norm(&p.name)))))
+            .filter(|p| !entries.iter().any(|e| same(e, p)))
             .map(|p| format!("{}:{}", p.eco, p.name))
             .collect();
         if !extra.is_empty() {
@@ -133,6 +169,147 @@ pub fn sync(opts: &app::AppOpts) -> Result<(), String> {
         }
     }
     say!("{FILE} 有 {} 個依賴：新裝 {added} 個，其餘已經裝好", entries.len());
+    Ok(())
+}
+
+// ---------------------------------------------------------------- rupm init
+
+/// 版本字串看起來像版本（v1.2、1.2.3、^1、>=2…）才寫進 rupm.toml，分支名稱之類的當成「最新」
+fn versionish(v: &str) -> Option<String> {
+    let v = v.trim();
+    let t = v.trim_start_matches(['^', '~', '=', '>', '<', ' ', 'v']);
+    (t.starts_with(|c: char| c.is_ascii_digit()) && !v.is_empty()).then(|| v.to_string())
+}
+
+fn github_of(git: &str) -> Option<String> {
+    let r = git.strip_prefix("https://github.com/").or_else(|| git.strip_prefix("git@github.com:"))?;
+    Some(r.trim_end_matches(".git").trim_end_matches('/').to_string())
+}
+
+/// 從目前資料夾裡各語言的 manifest（還有 rupm.lock）找出依賴
+pub fn discover() -> Vec<Entry> {
+    let mut out: Vec<Entry> = vec![];
+    let mut push = |eco: &str, name: &str, version: Option<String>, github: Option<String>| {
+        if !name.is_empty() && !out.iter().any(|e| e.eco == eco && norm(&e.name) == norm(name)) {
+            out.push(Entry { eco: eco.into(), name: name.into(), version, github, source: None });
+        }
+    };
+    for (f, toml) in [("lakefile.toml", true), ("lakefile.lean", false)] {
+        if let Some(t) = read(f) {
+            for r in lakefile_requires(&t, toml) {
+                let gh = r.git.as_deref().and_then(github_of).filter(|_| r.sub_dir.is_none());
+                push("lean", &r.name, r.rev.as_deref().and_then(versionish), gh);
+            }
+        }
+    }
+    if let Some(t) = read("conanfile.txt") {
+        for r in conanfile_list(&t) {
+            let (n, v) = r.split_once('/').unwrap_or((&r, ""));
+            push("cpp", n, versionish(v.split('@').next().unwrap_or("")), None);
+        }
+    }
+    if let Some(t) = read(DEPS_CMAKE) {
+        for n in deps_cmake_list(&t) {
+            push("cpp", n.split_whitespace().next().unwrap_or(&n), None, None);
+        }
+    }
+    if let Some(t) = read("Cargo.toml").and_then(|t| t.parse::<toml::Table>().ok()) {
+        for sec in ["dependencies", "dev-dependencies", "build-dependencies"] {
+            for (n, v) in t.get(sec).and_then(|d| d.as_table()).into_iter().flatten() {
+                let (ver, path) = match v {
+                    toml::Value::String(s) => (Some(s.clone()), false),
+                    toml::Value::Table(d) => (d.get("version").and_then(|x| x.as_str()).map(String::from), d.contains_key("path")),
+                    _ => (None, false),
+                };
+                if !path {
+                    push("rust", n, ver, None);
+                }
+            }
+        }
+    }
+    if let Some(t) = read("package.json") {
+        for d in package_json_list(&t) {
+            let (n, v) = d.rsplit_once('@').filter(|(n, _)| !n.is_empty()).unwrap_or((&d, ""));
+            push("npm", n, (!v.starts_with("file:") && !v.is_empty() && v != "*").then(|| v.to_string()), None);
+        }
+    }
+    if let Some(t) = read("requirements.txt") {
+        for r in requirements_list(&t) {
+            let r = r.split(['#', ';']).next().unwrap_or("").trim();
+            let end = r.find(|c: char| "=<>~![ ".contains(c)).unwrap_or(r.len());
+            let v = r[end..].trim();
+            push("pip", &r[..end], (!v.is_empty()).then(|| v.to_string()), None);
+        }
+    }
+    for l in langs::all() {
+        for n in langs::list(l) {
+            push(&l.id, &n, None, None);
+        }
+    }
+    if let Ok(Some(lock)) = Lock::load() {
+        for p in &lock.packages {
+            let gh = (p.source == "github").then(|| p.git.as_deref().and_then(github_of)).flatten();
+            push(&p.eco, &p.name, p.rev.as_deref().and_then(versionish), gh);
+        }
+    }
+    out
+}
+
+fn toml_str(s: &str) -> String {
+    format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
+}
+
+fn toml_key(s: &str) -> String {
+    if s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') { s.to_string() } else { toml_str(s) }
+}
+
+/// rupm.toml 的內容
+pub fn render(entries: &[Entry]) -> String {
+    let mut s = String::from("# rupm.toml：這個專案各語言的依賴（rupm sync 一次裝好；格式見 https://github.com/ccc-claude-opus/rupm/blob/main/doc/rupm-toml.md）\n");
+    if entries.is_empty() {
+        s.push_str("# 例：\n# [lean]\n# batteries = \"*\"\n# [npm]\n# hono = \"^4\"\n");
+    }
+    let mut ecos: Vec<&str> = vec![];
+    for e in entries {
+        if !ecos.contains(&e.eco.as_str()) {
+            ecos.push(&e.eco);
+        }
+    }
+    for eco in ecos {
+        s.push_str(&format!("\n[{eco}]\n"));
+        for e in entries.iter().filter(|e| e.eco == eco) {
+            let v = toml_str(e.version.as_deref().unwrap_or("*"));
+            match &e.github {
+                Some(g) => s.push_str(&format!("{} = {{ github = {}, version = {v} }}\n", toml_key(&e.name), toml_str(g))),
+                None => s.push_str(&format!("{} = {v}\n", toml_key(&e.name))),
+            }
+        }
+    }
+    s
+}
+
+/// rupm init：在目前資料夾產生 rupm.toml（從現有的 manifest 與 rupm.lock 找依賴）
+pub fn init(force: bool) -> Result<(), String> {
+    if std::path::Path::new(FILE).exists() && !force {
+        return Err(format!("{FILE} 已經存在（要重新產生請加 --force）"));
+    }
+    let entries = discover();
+    let text = render(&entries);
+    parse(&text).map_err(|e| format!("產生的 {FILE} 有問題（請回報）：{e}"))?;
+    std::fs::write(FILE, &text).map_err(|e| format!("寫入 {FILE} 失敗：{e}"))?;
+    if entries.is_empty() {
+        say!("已建立 {FILE}（沒有找到依賴，裡面是範例）");
+    } else {
+        let mut by: Vec<(String, usize)> = vec![];
+        for e in &entries {
+            match by.iter_mut().find(|(k, _)| *k == e.eco) {
+                Some((_, n)) => *n += 1,
+                None => by.push((e.eco.clone(), 1)),
+            }
+        }
+        let summary: Vec<String> = by.iter().map(|(k, n)| format!("{k} {n}")).collect();
+        say!("已建立 {FILE}：{} 個依賴（{}）\n  rupm sync    # 把 rupm.toml 有、還沒寫進 rupm.lock 的裝好", entries.len(), summary.join("、"));
+    }
     Ok(())
 }
 
@@ -156,5 +333,24 @@ mod tests {
         assert_eq!(norm("cjson/1.7.19"), "cjson");
         assert_eq!(norm("DaveGamble/cJSON"), "cjson");
         assert_eq!(norm("serde_json = \"1\""), "serde-json");
+    }
+
+    #[test]
+    fn render_roundtrip() {
+        assert_eq!(versionish("v4.37.0").as_deref(), Some("v4.37.0"));
+        assert_eq!(versionish("main"), None);
+        assert_eq!(versionish("^1.7").as_deref(), Some("^1.7"));
+        assert_eq!(github_of("https://github.com/leanprover-community/batteries.git").as_deref(), Some("leanprover-community/batteries"));
+        let e = vec![
+            Entry { eco: "lean".into(), name: "batteries".into(), version: Some("v4.37.0".into()), github: None, source: None },
+            Entry { eco: "npm".into(), name: "@scope/x".into(), version: Some("^1".into()), github: None, source: None },
+            Entry { eco: "lean".into(), name: "foo".into(), version: None, github: Some("o/foo".into()), source: None },
+        ];
+        let t = render(&e);
+        assert!(t.contains("\"@scope/x\" = \"^1\"") && t.contains("foo = { github = \"o/foo\", version = \"*\" }"), "{t}");
+        let back = parse(&t).unwrap();
+        assert_eq!(back.len(), 3);
+        assert_eq!(back.iter().find(|x| x.name == "foo").unwrap().github.as_deref(), Some("o/foo"));
+        assert!(parse(&render(&[])).unwrap().is_empty());
     }
 }

@@ -173,6 +173,9 @@ rupm new lean-c hello-ffi                        # template: Lean calling C via 
 cd hello-ffi && rupm sync && lake build && .lake/build/bin/hello-ffi
 ```
 
+- `rupm init` creates `rupm.toml` from the manifests already in the folder (lakefile, `Cargo.toml`, `package.json`, `requirements.txt`, `conanfile.txt`, …) and `rupm.lock`, so an existing project can start using `rupm sync` right away (2.15).
+- In CI, use `rupm sync --frozen`: it installs only what `rupm.lock` says and never resolves new versions; it fails if `rupm.toml` has dependencies the lock lacks, or the project disagrees with the lock (2.15).
+
 ### Running: rupm run (2.13)
 
 Like `uv run`, `npm run` and `cargo run`, this runs things inside the project:

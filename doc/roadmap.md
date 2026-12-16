@@ -384,6 +384,12 @@ flowchart LR
 - 實際試過：`rupm x lean:leanai leanrepl`（用已經建置的快取）、`rupm x npm:cowsay@1.6.0`、`rupm x pip:ruff --version`（uvx）、`rupm x pip:pyjokes`（沒有 uvx 時的 venv，第二次直接用快取）。
 - 之後：GitHub 上的套件（`npm:owner/repo` 等）；`rupm clean` 清 `$RUPM_HOME/x`。
 
+## 2.15：rupm init、rupm sync --frozen ✓
+
+- [x] `rupm init [--force]`：從目前資料夾的 lakefile（`require` 的 rev、GitHub 位址）、`conanfile.txt`、`cmake/rupm-deps.cmake`、`Cargo.toml`（略過 `path` 依賴）、`package.json`（略過 `file:`）、`requirements.txt`、描述檔語言的 manifest 與 `rupm.lock` 產生 `rupm.toml`；版本照原本寫的，分支名稱當成 `"*"`。
+- [x] `rupm sync --frozen`（給 CI）：只照 `rupm.lock` 補齊、不解析新版本、不寫 lock。`rupm.toml` 有、lock 沒有的依賴（npm、Rust、pip 看 manifest，版本交給各自的 lock 檔），或專案跟 lock 不一致（`restore` 的「注意」），或 lock 被改了，都會失敗。
+- 實際試過：rupm 自己的 `Cargo.toml`、minimath 的 `lakefile.toml`（`mathlib = "v4.36.0"`）。
+
 ## 暫時不做
 
 - **不自己託管套件內容**：程式碼一律留在 GitHub（或各語言官方的 registry），rupm 只做索引與安裝。

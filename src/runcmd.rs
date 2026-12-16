@@ -120,7 +120,7 @@ fn auto_sync() -> Result<(), String> {
         return Ok(()); // 只有 [scripts]：沒有要裝的
     }
     say!("\x1b[2m{} 改過，先 rupm sync（不要的話：rupm run --no-sync …）\x1b[0m", crate::sync::FILE);
-    crate::sync::sync(&crate::app::AppOpts { sync: true, ..Default::default() })?;
+    crate::sync::sync(&crate::app::AppOpts { sync: true, ..Default::default() }, false)?;
     if let Some(d) = st.parent() {
         let _ = std::fs::create_dir_all(d);
     }

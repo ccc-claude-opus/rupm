@@ -174,6 +174,9 @@ rupm new lean-c hello-ffi                        # 範本：Lean 呼叫 C（FFI�
 cd hello-ffi && rupm sync && lake build && .lake/build/bin/hello-ffi
 ```
 
+- `rupm init` 從目前資料夾已有的 manifest（lakefile、`Cargo.toml`、`package.json`、`requirements.txt`、`conanfile.txt` 等）與 `rupm.lock` 產生 `rupm.toml`，舊專案也能直接開始用 `rupm sync`（2.15）。
+- CI 用 `rupm sync --frozen`：只照 `rupm.lock` 裝，不解析新版本；`rupm.toml` 有、lock 沒有的依賴，或專案跟 lock 不一致，就失敗（2.15）。
+
 ### 執行：rupm run（2.13）
 
 跟 `uv run`、`npm run`、`cargo run` 一樣，在專案的環境裡執行：

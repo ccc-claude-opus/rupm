@@ -295,10 +295,15 @@ fn lean_dep_of(p: &Locked) -> Result<LeanDep, String> {
 
 /// 依 rupm.lock 安裝：manifest 缺的補上、版本不一致的提醒、應用沒下載的照 commit 下載
 pub fn restore(opts: &crate::app::AppOpts) -> Result<(), String> {
+    restore_n(opts).map(|_| ())
+}
+
+/// 照 rupm.lock 補齊；回傳跟 lock 不一致的個數
+pub fn restore_n(opts: &crate::app::AppOpts) -> Result<usize, String> {
     let lock = Lock::load()?.ok_or("目前目錄沒有 rupm.lock；要安裝套件請寫 rupm install <套件>")?;
     if lock.packages.is_empty() {
         say!("rupm.lock 沒有任何套件");
-        return Ok(());
+        return Ok(0);
     }
     let (mut added, mut drift) = (0, 0);
     let mut conan = false;
@@ -402,7 +407,7 @@ pub fn restore(opts: &crate::app::AppOpts) -> Result<(), String> {
     if opts.sync && conan && added > 0 {
         tool("conan", &["install", ".", "--build=missing"])?;
     }
-    Ok(())
+    Ok(drift)
 }
 
 // ---------------------------------------------------------------- outdated / update

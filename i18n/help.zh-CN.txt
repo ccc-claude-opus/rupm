@@ -41,6 +41,8 @@ rupm — 软件包、应用、硬件项目与 AI 模型的管理器（Lean、C/C
   rupm new lean-c <名称>                    范本：Lean 调用 C（FFI），C 函数库用 rupm 装（见 rupm.toml）
   rupm new <语言> <名称>                    描述档语言的新项目（veryl new、zig init、go mod init…）
   rupm sync                                 依 rupm.toml 安装各语言的依赖（有 rupm.lock 就照 lock 的版本）
+  rupm sync --frozen                        给 CI：只照 rupm.lock 装，不解析新版本；rupm.toml 有、lock 没有，或跟 lock 不一致就失败
+  rupm init [--force]                       从目前文件夹的 lakefile、Cargo.toml、package.json、requirements.txt、rupm.lock 等产生 rupm.toml
   rupm langs                                列出支持的语言（描述档加的 Veryl、Zig、Verilog、Go、Julia…）
   rupm audit                                用 OSV.dev 检查依赖的已知漏洞（Cargo.lock、package-lock.json、
                                             requirements.txt、rupm.lock）；有漏洞时结束码不是 0

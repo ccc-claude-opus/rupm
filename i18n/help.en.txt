@@ -42,6 +42,9 @@ Usage:
   rupm new lean-c <name>                    Template: Lean calling C (FFI), with C libraries installed by rupm (see rupm.toml)
   rupm new <language> <name>                New project for a descriptor language (veryl new, zig init, go mod init…)
   rupm sync                                 Install every language's dependencies from rupm.toml (using rupm.lock versions if present)
+  rupm sync --frozen                        For CI: install only what rupm.lock says, never resolve new versions; fail if rupm.toml
+                                            has dependencies missing from the lock, or the project disagrees with it
+  rupm init [--force]                       Create rupm.toml from this folder's lakefile, Cargo.toml, package.json, requirements.txt, rupm.lock, etc.
   rupm langs                                List supported languages (Veryl, Zig, Verilog, Go, Julia… added by descriptors)
   rupm audit                                Check dependencies for known vulnerabilities with OSV.dev (Cargo.lock, package-lock.json,
                                             requirements.txt, rupm.lock); exits non-zero when any are found
