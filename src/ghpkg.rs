@@ -245,3 +245,32 @@ mod tests {
         assert_eq!(requirement("b_py", "a/b", c), format!("b_py @ git+https://github.com/a/b@{c}"));
     }
 }
+
+/// Rust 套件裝成執行檔：rupm install rust:owner/repo --bin
+/// （cargo install --git … --rev <commit> <套件> --force）
+pub fn install_bin(eco: &str, full: &str, rref: Option<&str>, to: Option<&str>) -> Result<(), String> {
+    if eco != "rust" {
+        return Err(format!("--bin 只適用於 Lean / Rust 套件，{eco}:{full} 不是"));
+    }
+    let (repo, _subdir) = split_repo(full);
+    let (pkg, _unpublished) = lookup(eco, repo);
+    let commit = resolve_commit(repo, rref)?;
+    let mut args = vec![
+        "install".to_string(),
+        "--git".into(),
+        format!("https://github.com/{repo}"),
+        "--rev".into(),
+        commit.clone(),
+        pkg.clone(),
+        "--force".into(),
+    ];
+    if let Some(to) = to {
+        args.push("--root".into());
+        args.push(to.into());
+    }
+    let a: Vec<&str> = args.iter().map(String::as_str).collect();
+    crate::tool("cargo", &a)?;
+    let short = &commit[..commit.len().min(12)];
+    say!("已從 GitHub 安裝執行檔 rust:{full}（套件 {pkg}，commit {short}）");
+    Ok(())
+}

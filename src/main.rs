@@ -782,19 +782,33 @@ pub(crate) fn python() -> String {
 
 pub(crate) fn cmd_install(spec: &Spec, opts: &app::AppOpts) -> Result<(), String> {
     let sync = opts.sync;
-    if opts.bin && spec.eco != "lean" {
-        return Err(format!("--bin 只適用於 Lean 套件，{}:{} 不是", spec.eco, spec.name));
+    if opts.bin && spec.eco != "lean" && spec.eco != "rust" {
+        return Err(format!("--bin 只適用於 Lean / Rust 套件，{}:{} 不是", spec.eco, spec.name));
     }
     if opts.lib && spec.eco != "lean" {
         return Err(format!("--lib 只適用於 Lean 套件，{}:{} 不是", spec.eco, spec.name));
     }
     // 2.6：rust:、npm:、pip: 後面是 owner/repo → GitHub 上還沒發佈的套件
     if ghpkg::is_github_name(&spec.eco, &spec.name) {
+        if opts.bin {
+            return ghpkg::install_bin(&spec.eco, &spec.name, spec.version.as_deref(), opts.to.as_deref());
+        }
         return ghpkg::install(&spec.eco, &spec.name, spec.version.as_deref(), sync, &python());
     }
     match spec.eco.as_str() {
         "app" => app::install(&fetch_pkg(spec)?, opts, spec.version.as_deref(), None),
         "hf" | "dataset" => hf::install(hf::Kind::of(&spec.eco), &spec.name, spec.version.as_deref(), opts.to.as_deref(), sync, opts.quant.as_deref()),
+        "rust" if opts.bin => {
+            let mut args = vec!["install".to_string(), spec.name.clone(), "--force".into()];
+            if let Some(v) = spec.version.as_deref() {
+                args.push("--version".into()); args.push(v.into());
+            }
+            if let Some(to) = opts.to.as_deref() {
+                args.push("--root".into()); args.push(to.into());
+            }
+            let a: Vec<&str> = args.iter().map(String::as_str).collect();
+            tool("cargo", &a)
+        }
         "rust" => tool("cargo", &["add", &with_version(&spec.name, spec.version.as_deref(), "@")]),
         "npm" => tool("npm", &["install", &with_version(&spec.name, spec.version.as_deref(), "@")]),
         "pip" => {
