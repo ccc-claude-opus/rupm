@@ -24,6 +24,12 @@ pub struct AppOpts {
     pub bin: bool,
     /// --bin 只裝這些 lean_exe（--bin 名稱、名稱可逗號分隔或重複 --bin）；空表示全部
     pub exe: Vec<String>,
+    /// Lean 套件全域註冊（--lib，見 doc/lean-global-lib.md）
+    pub lib: bool,
+    /// --lib 只註冊這些 lean_lib；空表示全部
+    pub lib_modules: Vec<String>,
+    /// --lib 覆蓋同名模組（--force）
+    pub force: bool,
 }
 
 /// GitHub 上的位置：owner/repo、分支、子資料夾

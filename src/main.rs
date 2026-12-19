@@ -13,6 +13,7 @@ mod git;
 mod hf;
 mod lean;
 mod leanbin;
+mod leanlib;
 mod leantc;
 mod runcmd;
 mod xcmd;
@@ -45,6 +46,11 @@ const HELP: &str = "rupm — 軟體套件、應用、硬體專案與 AI 模型�
   rupm install lean:<套件> --bin [名稱]      把 Lean 套件的執行檔（lean_exe）建置後裝到 ~/.local/bin（--to <資料夾> 換位置；
                                             名稱可逗號分隔多個或重複 --bin，不寫就裝全部）
   rupm remove lean:<套件> --bin              移除 --bin 裝的執行檔
+  rupm install lean:<套件> --lib [模組]      建置後註冊到全域註冊表，任何目錄可 import（--force 覆蓋同名模組）
+  rupm remove lean:<套件> --lib              解除全域註冊
+  rupm list --lib                           列出全域註冊的 Lean 模組
+  rupm lean-path <模組...> [--all]           輸出模組的 LEAN_PATH（給 leanbook 等工具呼叫）
+  rupm lean-register <路徑> [模組...]        註冊本機 Lake 專案到全域註冊表（不經 GitHub）
   rupm remove <套件>... [--no-sync]         移除
   rupm list                                 列出目前專案的依賴與已安裝的應用
   rupm outdated                             列出有新版的依賴
@@ -196,7 +202,16 @@ fn run(args: &[String]) -> Result<(), String> {
     // --bin 後面接的如果不是套件寫法（不含 :、不是 -- 開頭），就是只裝這些 lean_exe（可逗號分隔、可重複 --bin）
     let mut exes: Vec<String> = vec![];
     let mut consumed = vec![false; rest.len()];
+    let mut lib_modules: Vec<String> = vec![];
     for (i, a) in rest.iter().enumerate() {
+        if a == "--lib" {
+            if let Some(v) = rest.get(i + 1) {
+                if !v.starts_with('-') && !v.contains(':') {
+                    lib_modules.extend(v.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()));
+                    consumed[i + 1] = true;
+                }
+            }
+        }
         if a == "--bin" {
             if let Some(v) = rest.get(i + 1) {
                 if !v.starts_with('-') && !v.contains(':') {
@@ -233,6 +248,9 @@ fn run(args: &[String]) -> Result<(), String> {
         quant: opt("--quant", "--quant"),
         bin: flag("--bin"),
         exe: exes,
+        lib: flag("--lib"),
+        lib_modules,
+        force: flag("--force"),
     };
     match cmd.as_str() {
         "-h" | "--help" | "help" => {
@@ -311,7 +329,13 @@ fn run(args: &[String]) -> Result<(), String> {
             }
             Ok(())
         }
-        "list" | "ls" => cmd_list(),
+        "list" | "ls" => if flag("--lib") { leanlib::list() } else { cmd_list() },
+        "lean-path" => leanlib::lean_path(&positional.iter().map(|s| s.to_string()).collect::<Vec<_>>(), flag("--all")),
+        "lean-register" => {
+            let dir = positional.first().ok_or("用法：rupm lean-register <本機 Lake 專案路徑> [模組...] [--force]")?;
+            let mods: Vec<String> = positional[1..].iter().flat_map(|s| s.split(',').map(|x| x.trim().to_string()).filter(|x| !x.is_empty())).collect();
+            leanlib::register_local(dir, &mods, flag("--force"), flag("--no-build"))
+        }
         "outdated" => project::outdated(),
         "serve" => {
             let model = positional.first().map(|m| model_id(m)).transpose()?;
@@ -761,6 +785,9 @@ pub(crate) fn cmd_install(spec: &Spec, opts: &app::AppOpts) -> Result<(), String
     if opts.bin && spec.eco != "lean" {
         return Err(format!("--bin 只適用於 Lean 套件，{}:{} 不是", spec.eco, spec.name));
     }
+    if opts.lib && spec.eco != "lean" {
+        return Err(format!("--lib 只適用於 Lean 套件，{}:{} 不是", spec.eco, spec.name));
+    }
     // 2.6：rust:、npm:、pip: 後面是 owner/repo → GitHub 上還沒發佈的套件
     if ghpkg::is_github_name(&spec.eco, &spec.name) {
         return ghpkg::install(&spec.eco, &spec.name, spec.version.as_deref(), sync, &python());
@@ -783,6 +810,7 @@ pub(crate) fn cmd_install(spec: &Spec, opts: &app::AppOpts) -> Result<(), String
             Ok(())
         }
         "lean" if opts.bin => leanbin::install(&fetch_pkg(spec)?, spec.version.as_deref(), opts.to.as_deref(), &opts.exe),
+        "lean" if opts.lib => leanlib::install(&fetch_pkg(spec)?, spec.version.as_deref(), &opts.lib_modules, opts.force),
         "lean" => project::install_lean(&fetch_pkg(spec)?, sync, spec.version.as_deref()),
         "cpp" => project::install_cpp(&fetch_pkg(spec)?, sync, spec.version.as_deref()),
         other => {
@@ -814,6 +842,9 @@ fn cmd_remove(spec: &Spec, opts: &app::AppOpts) -> Result<(), String> {
     }
     if spec.eco == "lean" && opts.bin {
         return leanbin::remove(&spec.name);
+    }
+    if spec.eco == "lean" && opts.lib {
+        return leanlib::remove(&spec.name);
     }
     cmd_remove_manifest(spec, opts)?;
     if indexed_eco(&spec.eco) {

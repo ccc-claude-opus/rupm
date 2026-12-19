@@ -153,6 +153,20 @@ rupm remove lean:<套件> --bin           # 刪掉執行檔（原始碼快取也
 
 只有定義 `lean_exe`（`lakefile.toml` 的 `[[lean_exe]]`、`lakefile.lean` 的 `lean_exe`）的套件才有執行檔，純函式庫會直接說明。原始碼放在 `$RUPM_HOME/lean-src/`，同一個 commit 不重複 clone；`rupm list` / `rupm tree` 會列出裝過的執行檔，`rupm install`（照 lock）發現檔案不見了會重新建置。
 
+### 把 Lean 套件註冊成全域函式庫（`--lib`）
+
+`--bin` 裝執行檔；`--lib` 建置後註冊到全域註冊表 `~/.rupm/lean-registry.toml`，任何工具可用 `rupm lean-path <模組...>` 查 LEAN_PATH，在任何目錄 import，不必指定專案 root（設計見 `doc/lean-global-lib.md`）：
+
+```bash
+rupm install lean:leanai --lib     # clone + lake build + 註冊全部 lean_lib
+rupm list --lib                    # 列出全域註冊模組
+rupm lean-path RStat RPlot         # 輸出合併 LEAN_PATH
+rupm remove lean:leanai --lib      # 解除註冊
+rupm lean-register ~/project/leanai RStat,RPlot  # 本機專案直接註冊（不經 GitHub）
+```
+
+leanbook 會自動查註冊表，所以 `rupm install lean:leanai --lib` 一次之後，任何目錄 `leanbook --file prob-stat.ipynb` 都能直接 `import RStat`。
+
 ### 跨語言專案：rupm.toml 與 rupm sync
 
 一份 `rupm.toml` 宣告各語言的依賴，`rupm sync` 一次裝好（格式見 [doc/rupm-toml.md](doc/rupm-toml.md)）：
