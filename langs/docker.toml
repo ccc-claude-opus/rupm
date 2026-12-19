@@ -1,0 +1,22 @@
+# Docker / Docker Compose 專案：rupm install docker:<名稱> 下載專案資料夾並 compose up -d
+# （安裝、移除、生命週期由 src/docker.rs 處理，這裡只負責索引、搜尋、收錄的認定）
+id = "docker"
+label = "Docker Compose"
+aliases = ["compose"]
+kind = "indexed"
+area = "app"
+category = "web"
+manifest = ""
+tool = "docker"
+source = "rupm 索引（GitHub）"
+markers = ["compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml", "Dockerfile"]
+
+[install]
+style = "app"
+dir = "{name}"
+hints = ["啟動：rupm docker up {name}", "狀態：rupm docker ps {name}"]
+versions = "tag"
+
+[watch]
+stars = 100
+queries = ["topic:docker-compose pushed:>={since}", "topic:docker pushed:>={since}"]

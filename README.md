@@ -153,6 +153,14 @@ rupm remove lean:<套件> --bin           # 刪掉執行檔（原始碼快取也
 
 只有定義 `lean_exe`（`lakefile.toml` 的 `[[lean_exe]]`、`lakefile.lean` 的 `lean_exe`）的套件才有執行檔，純函式庫會直接說明。原始碼放在 `$RUPM_HOME/lean-src/`，同一個 commit 不重複 clone；`rupm list` / `rupm tree` 會列出裝過的執行檔，`rupm install`（照 lock）發現檔案不見了會重新建置。
 
+### 把 Rust 套件裝成執行檔（`--bin`，2.17）
+
+`rupm install rust:<owner/repo>` 是把套件加進目前專案的依賴；加 `--bin` 改成裝執行檔：解析 repo 目前 commit，跑 `cargo install --git <repo> --rev <commit> <套件> --force`，裝進 `~/.cargo/bin`（`--to <資料夾>` 改裝到 `<資料夾>/bin`）。
+
+```bash
+rupm install rust:ccc-claude-opus/rubook --bin
+```
+
 ### 把 Lean 套件註冊成全域函式庫（`--lib`）
 
 `--bin` 裝執行檔；`--lib` 建置後註冊到全域註冊表 `~/.rupm/lean-registry.toml`，任何工具可用 `rupm lean-path <模組...>` 查 LEAN_PATH，在任何目錄 import，不必指定專案 root（設計見 `doc/lean-global-lib.md`）：
@@ -361,6 +369,24 @@ rupm update app:friendbook                       # 下載新版、重新部署�
 - 應用的寫法：索引名稱（`app:friendbook`）、`app:owner/repo/子資料夾`、或 GitHub 網址 `https://github.com/owner/repo/tree/分支/子資料夾`（網址有子資料夾時不必寫 `app:`）。
 - 部署到哪台 rucloud：`--admin <網址>` 或環境變數 `RUCLOUD_ADMIN`（預設 `http://127.0.0.1:8799`），token 用 `RUCLOUD_ADMIN_TOKEN`（rucloud 自己讀）。遠端主機的管理埠通常只聽 127.0.0.1，先開 SSH 通道：`ssh -N -L 8799:127.0.0.1:8799 主機`。
 - `--app` 改部署用的名稱（預設用套件名稱），`--to` 改下載的資料夾。資料夾已經存在而且是 Cloudflare 應用，就直接用它重新部署。
+
+### Docker Compose 專案（2.18）
+
+```bash
+rupm install docker:<名稱>                       # 索引裡的 compose 專案：下載到 ./<名稱>，compose up -d --build
+rupm install docker:owner/repo[/子資料夾]        # 不在索引裡的 GitHub 專案（@分支或 commit 指定版本）
+rupm install docker:<名稱> --no-sync             # 只下載，不啟動
+rupm docker up|down|ps|logs|restart|pull [名稱]  # 生命週期（不給名稱就用目前目錄的 compose 專案）
+rupm update docker:<名稱>                        # 下載新版、重新 up；volume 資料保留
+rupm remove docker:<名稱> [--purge]              # compose down；--purge 連 volume 與資料夾一起刪
+rupm publish docker                              # 收錄自己的 compose 專案到索引
+rupm search <關鍵字> -e docker                   # 搜尋索引裡的 docker 專案
+```
+
+- 專案要有 `compose.yaml` / `docker-compose.yml`（`docker-compose.vm.yml` 這種變體檔名也認，執行時自動加 `-f`）；只有 `Dockerfile` 會產生一份最小的 `compose.yaml`（build: .，port / volume 自己補）。
+- 引擎依序找 `docker compose`、`docker-compose`、`podman compose`、`podman-compose`；compose 的 project name 固定用套件名稱。
+- `.env.example` 列出的變數比照 Cloudflare 應用逐一詢問（或 `RUPM_SECRET_<名稱>`），寫進專案的 `.env`，不覆蓋已有的。
+- 版本與 commit 記在 `rupm.lock`；`rupm list` 會顯示容器執行狀態。設計見 [doc/docker.md](doc/docker.md)。
 
 - `<套件>` 可以寫 `語言:名稱`、只寫名稱（從目前目錄的 lakefile / conanfile / CMakeLists.txt / Cargo.toml / package.json / requirements.txt 判斷語言）、`github:owner/repo`，或 Lean 的 `lean:owner/name`（直接查 Reservoir）。
 - `--no-sync`：只改 manifest，不執行 `lake update` / `conan install`。

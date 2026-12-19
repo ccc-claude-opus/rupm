@@ -5,6 +5,7 @@ mod i18n;
 mod app;
 mod audit;
 mod clean;
+mod docker;
 mod langs;
 mod sync;
 mod template;
@@ -111,6 +112,10 @@ Cloudflare 應用（Cloudflare Workers / rucloud）：
   rupm install app:friendbook               下載應用資料夾，npm install / build，再 rucloud deploy
   rupm install https://github.com/ccc-claude-opus/rucloud/tree/main/apps/friendbook
   rupm remove app:friendbook                rucloud delete（--purge 連資料一起刪）
+  rupm install docker:<名稱>                下載 Docker Compose 專案，compose up -d --build（docker:owner/repo[/子資料夾] 也可）
+  rupm docker up|down|ps|logs|restart|pull [名稱]
+                                            管理 compose 專案（不給名稱就用目前目錄）
+  rupm remove docker:<名稱>                 compose down（--purge 連 volume 與資料夾一起刪）
   rupm update app:friendbook                下載新版、重新部署（D1、KV、R2 的資料保留）
   rupm search markdown -e npm --unpublished  GitHub 上還沒發佈到 npm 的套件；rupm install npm:owner/repo 直接從 GitHub 安裝
   rupm search qwen --area ai                搜尋 Hugging Face 的模型（--task text-generation 只看文字生成）
@@ -355,6 +360,10 @@ fn run(args: &[String]) -> Result<(), String> {
             _ => Err("用法：rupm lean use-local [--write | --unset]".into()),
         },
         "doctor" => project::doctor(),
+        "docker" | "compose" => match positional.as_slice() {
+            [action, rest @ ..] => docker::lifecycle(action, rest.first().map(|s| s.as_str()), &rest.iter().skip(1).map(|s| s.to_string()).collect::<Vec<_>>()),
+            _ => Err("用法：rupm docker up|down|ps|logs|restart|pull [名稱]".into()),
+        },
         "clean" | "gc" => clean::clean(&positional.iter().map(|s| s.to_string()).collect::<Vec<_>>(), flag("--dry-run"), flag("--yes")),
         "setup" | "env" => setup::setup(
             &positional.iter().map(|s| s.to_string()).collect::<Vec<_>>(),
@@ -539,6 +548,13 @@ fn parse_spec_name(s: &str) -> Result<Spec, String> {
         let eco = if k == hf::Kind::Model { "hf" } else { "dataset" };
         return Ok(Spec { eco: eco.into(), name: id, github: None, app: None, version: None });
     }
+    // docker:owner/repo/路徑 是 GitHub 上的 compose 專案（docker:<名稱> 是索引裡的）
+    if let Some(n) = s.strip_prefix("docker:").or_else(|| s.strip_prefix("compose:"))
+        && n.contains('/')
+        && let Some(src) = app::parse_source(n)
+    {
+        return Ok(Spec { eco: "docker".into(), name: n.to_string(), github: None, app: Some(src), version: None });
+    }
     // GitHub 上的子資料夾（…/tree/分支/路徑 或 github:owner/repo/路徑）一定是 Cloudflare 應用
     let is_url = s.starts_with("https://github.com/") || s.starts_with("github.com/") || s.starts_with("github:");
     if let Some(src) = s.strip_prefix("app:").map(|n| (n, true)).or(Some((s, is_url))).filter(|(_, ok)| *ok).and_then(|(n, _)| app::parse_source(n)) {
@@ -622,6 +638,13 @@ fn cmd_search(q: &str, ecos: &[String], limit: usize, scope: &str, task: &str, s
 }
 
 pub(crate) fn fetch_pkg(spec: &Spec) -> Result<Value, String> {
+    if spec.eco == "docker"
+        && let Some(src) = &spec.app
+    {
+        let mut v = app_pkg(src)?;
+        v["eco"] = Value::String("docker".into());
+        return Ok(v);
+    }
     if let Some(src) = &spec.app {
         return app_pkg(src);
     }
@@ -633,6 +656,7 @@ pub(crate) fn fetch_pkg(spec: &Spec) -> Result<Value, String> {
             "lean" => "；不在 rupm 索引裡的 Lean 套件可以用 lean:owner/name（Reservoir）或 github:owner/repo",
             "cpp" => "；不在 rupm 索引裡的 C/C++ 套件可以用 github:owner/repo",
             "app" => "；不在 rupm 索引裡的應用可以用 app:owner/repo/子資料夾 或 GitHub 網址",
+            "docker" => "；不在 rupm 索引裡的 compose 專案可以用 docker:owner/repo/子資料夾",
             _ => "",
         };
         format!("找不到套件 {}:{}{hint}", spec.eco, spec.name)
@@ -797,6 +821,7 @@ pub(crate) fn cmd_install(spec: &Spec, opts: &app::AppOpts) -> Result<(), String
     }
     match spec.eco.as_str() {
         "app" => app::install(&fetch_pkg(spec)?, opts, spec.version.as_deref(), None),
+        "docker" => docker::install(&fetch_pkg(spec)?, opts, spec.version.as_deref(), None),
         "hf" | "dataset" => hf::install(hf::Kind::of(&spec.eco), &spec.name, spec.version.as_deref(), opts.to.as_deref(), sync, opts.quant.as_deref()),
         "rust" if opts.bin => {
             let mut args = vec!["install".to_string(), spec.name.clone(), "--force".into()];
@@ -878,6 +903,7 @@ fn cmd_remove_manifest(spec: &Spec, opts: &app::AppOpts) -> Result<(), String> {
     let name = spec.github.as_deref().or(spec.app.as_ref().map(|_| spec.name.as_str())).map(|f| f.trim_end_matches('/').rsplit('/').next().unwrap_or(f)).unwrap_or(&spec.name);
     match spec.eco.as_str() {
         "app" => app::remove(&name.to_lowercase(), opts),
+        "docker" => docker::remove(&name.to_lowercase(), opts),
         "rust" => tool("cargo", &["remove", name]),
         "npm" => tool("npm", &["uninstall", name]),
         "pip" => {
@@ -982,8 +1008,19 @@ fn cmd_list() -> Result<(), String> {
                 say!("  {} @ {}（{c}）  {}  {}", p.name, p.rev.as_deref().unwrap_or("?"), p.dir.as_deref().unwrap_or("?"), p.bins.clone().unwrap_or_default().join("、"));
             }
         }
+        // Docker Compose 專案
+        let dockers: Vec<_> = l.packages.iter().filter(|p| p.eco == "docker").collect();
+        if !dockers.is_empty() {
+            any = true;
+            say!("\x1b[1mdocker\x1b[0m（rupm.lock，{} 個）", dockers.len());
+            for p in dockers {
+                let c = p.commit.as_deref().map(|c| &c[..12.min(c.len())]).unwrap_or("?");
+                let dir = p.dir.clone().unwrap_or_else(|| p.name.clone());
+                say!("  {} @ {}（{c}）  資料夾 {dir} {}", p.name, p.rev.as_deref().unwrap_or("?"), docker::status(&p.name, std::path::Path::new(&dir)));
+            }
+        }
         // 描述檔的應用（iOS、Android、React…）：下載到資料夾，記在 rupm.lock
-        for lang in langs::all().iter().filter(|x| x.install.style == "app") {
+        for lang in langs::all().iter().filter(|x| x.install.style == "app" && x.id != "docker") {
             let apps: Vec<_> = l.packages.iter().filter(|p| p.eco == lang.id).collect();
             if apps.is_empty() {
                 continue;

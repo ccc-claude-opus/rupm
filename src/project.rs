@@ -389,6 +389,16 @@ pub fn restore_n(opts: &crate::app::AppOpts) -> Result<usize, String> {
                 crate::app::install(&rec, &o, None, p.commit.as_deref())?;
                 added += 1;
             }
+            ("docker", _) => {
+                let dir = p.dir.clone().unwrap_or_else(|| p.name.clone());
+                if Path::new(&dir).exists() {
+                    continue;
+                }
+                let rec = serde_json::json!({"name": p.name, "install": {"git": p.git, "branch": p.rev, "path": p.subdir.clone().unwrap_or_default()}});
+                let o = crate::app::AppOpts { to: Some(dir), sync: opts.sync, ..crate::app::AppOpts::default() };
+                crate::docker::install(&rec, &o, None, p.commit.as_deref())?;
+                added += 1;
+            }
             (eco, _) if crate::langs::get(eco).is_some() => {
                 let l = crate::langs::get(eco).unwrap();
                 let repo = p.git.as_deref().and_then(|g| g.strip_prefix("https://github.com/")).unwrap_or("").trim_end_matches(".git");
@@ -562,6 +572,11 @@ pub fn update(names: &[String], opts: &crate::app::AppOpts) -> Result<(), String
             ("hf" | "dataset", Some(t), _) => {
                 crate::hf::upgrade(&mut p, &t.commit, sync)?;
             }
+            ("docker", Some(t), _) => {
+                crate::docker::upgrade(&p, &t.commit, opts)?;
+                p.rev = Some(t.label.clone());
+                p.commit = Some(t.commit.clone());
+            }
             ("app", Some(t), _) => {
                 crate::app::upgrade(&p, &t.commit, opts)?;
                 p.rev = Some(t.label.clone());
@@ -598,7 +613,7 @@ pub fn tree() -> Result<(), String> {
     let lock = Lock::load()?;
     let mut any = false;
     if let Some(l) = &lock {
-        for eco in ["lean", "cpp", "app"] {
+        for eco in ["lean", "cpp", "app", "docker"] {
             let ps: Vec<&Locked> = l.packages.iter().filter(|p| p.eco == eco && p.bins.is_none()).collect();
             if ps.is_empty() {
                 continue;
@@ -650,7 +665,7 @@ pub fn tree() -> Result<(), String> {
 
 // ---------------------------------------------------------------- doctor
 
-const TOOLS: [(&str, &[&str], &str, &str); 11] = [
+const TOOLS: [(&str, &[&str], &str, &str); 12] = [
     ("git", &["--version"], "all", "https://git-scm.com/downloads"),
     ("elan", &["--version"], "lean", "curl https://elan.lean-lang.org/elan-init.sh -sSf | sh"),
     ("lake", &["--version"], "lean", "裝好 elan 就有（elan default stable）"),
@@ -661,6 +676,7 @@ const TOOLS: [(&str, &[&str], &str, &str); 11] = [
     ("npm", &["--version"], "npm", "跟 node 一起安裝"),
     ("python3", &["--version"], "pip", "https://www.python.org/downloads/"),
     ("rucloud", &["--version"], "app", "cargo install rucloud"),
+    ("docker", &["compose", "version"], "docker", "安裝 Docker Desktop 或 podman"),
     ("npx", &["--version"], "app", "跟 node 一起安裝（部署到 Cloudflare 用 npx wrangler）"),
 ];
 
@@ -686,7 +702,7 @@ pub fn doctor() -> Result<(), String> {
     }
     let mut missing_needed = 0;
     for (prog, args, eco, hint) in TOOLS {
-        let needed = eco == "all" || used.contains(&eco) || (eco == "app" && has_app);
+        let needed = eco == "all" || used.contains(&eco) || (eco == "app" && has_app) || (eco == "docker" && crate::docker::has_project(Path::new(".")));
         match version_of(prog, args) {
             Some(v) => say!("  ✓ {prog:<8} {v}"),
             None if needed => {

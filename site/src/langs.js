@@ -266,6 +266,47 @@ export const LANGS = [
     "watch": null
   },
   {
+    "id": "docker",
+    "label": "Docker Compose",
+    "kind": "indexed",
+    "aliases": [
+      "compose"
+    ],
+    "manifest": "",
+    "tool": "docker",
+    "category": "web",
+    "area": "app",
+    "source": "rupm 索引（GitHub）",
+    "languages": [],
+    "markers": [
+      "compose.yaml",
+      "compose.yml",
+      "docker-compose.yaml",
+      "docker-compose.yml",
+      "Dockerfile"
+    ],
+    "exclude_markers": [],
+    "marker_match": [],
+    "marker_reject": [],
+    "name": "",
+    "install": {
+      "style": "app",
+      "dir": "{name}",
+      "hints": [
+        "啟動：rupm docker up {name}",
+        "狀態：rupm docker ps {name}"
+      ]
+    },
+    "search": null,
+    "watch": {
+      "stars": 100,
+      "queries": [
+        "topic:docker-compose pushed:>={since}",
+        "topic:docker pushed:>={since}"
+      ]
+    }
+  },
+  {
     "id": "electron",
     "label": "Electron",
     "kind": "indexed",
