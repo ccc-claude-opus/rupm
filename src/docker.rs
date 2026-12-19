@@ -63,9 +63,59 @@ pub fn generated_compose(name: &str) -> String {
     )
 }
 
-/// 確認資料夾是 compose 專案；只有 Dockerfile 就產生 compose.yaml
+/// compose 檔裡沒有 image / build / extends 的 service（overlay 檔疊在別的 compose 上，不能獨立跑）
+pub fn overlay_services(text: &str) -> Vec<String> {
+    let mut bad = vec![];
+    let mut in_services = false;
+    let mut current: Option<(String, bool)> = None;
+    let flush = |current: &mut Option<(String, bool)>, bad: &mut Vec<String>| {
+        if let Some((name, ok)) = current.take()
+            && !ok
+        {
+            bad.push(name);
+        }
+    };
+    for line in text.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+        let indent = line.len() - line.trim_start().len();
+        if indent == 0 {
+            flush(&mut current, &mut bad);
+            in_services = trimmed == "services:";
+            continue;
+        }
+        if !in_services {
+            continue;
+        }
+        if indent == 2 && trimmed.ends_with(':') && !trimmed.contains(' ') {
+            flush(&mut current, &mut bad);
+            current = Some((trimmed.trim_end_matches(':').to_string(), false));
+        } else if indent >= 4
+            && let Some((_, ok)) = &mut current
+            && (trimmed.starts_with("image:") || trimmed.starts_with("build:") || trimmed.starts_with("extends:"))
+        {
+            *ok = true;
+        }
+    }
+    flush(&mut current, &mut bad);
+    bad
+}
+
+/// 確認資料夾是 compose 專案；只有 Dockerfile 就產生 compose.yaml。
+/// overlay 檔（service 沒有 image/build）不是獨立專案，直接給清楚錯誤。
 pub fn ensure_compose(dir: &Path, name: &str) -> Result<(), String> {
-    if compose_file(dir).is_some() {
+    if let Some(f) = compose_file(dir) {
+        let text = fs::read_to_string(&f).unwrap_or_default();
+        let bad = overlay_services(&text);
+        if !bad.is_empty() {
+            return Err(format!(
+                "{} 的 service {} 沒有 image 也沒有 build，看起來是疊在別的 compose 檔上的 overlay，不能獨立啟動",
+                f.file_name().unwrap_or_default().to_string_lossy(),
+                bad.join("、")
+            ));
+        }
         return Ok(());
     }
     if dir.join("Dockerfile").is_file() {
@@ -101,6 +151,13 @@ pub fn compose_args(project: &str, action: &[&str]) -> Vec<String> {
 
 fn run_compose(dir: &Path, project: &str, action: &[&str]) -> Result<(), String> {
     let eng = engine()?;
+    // docker compose version 在 daemon 沒跑時也會成功，先檢查 daemon
+    if eng[0] == "docker" || eng[0] == "podman" {
+        let ok = Command::new(&eng[0]).arg("info").output().is_ok_and(|o| o.status.success());
+        if !ok {
+            return Err(format!("{} daemon 沒在跑，請先啟動 Docker Desktop（或 podman machine start）再試", eng[0]));
+        }
+    }
     let mut args = file_args(dir);
     args.extend(compose_args(project, action));
     let a: Vec<&str> = args.iter().map(String::as_str).collect();
@@ -343,6 +400,16 @@ mod tests {
         ensure_compose(&dir, "other").unwrap();
         assert_eq!(fs::read_to_string(dir.join("compose.yaml")).unwrap(), text);
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn overlay_detection() {
+        let overlay = "services:\n  rucloud:\n    volumes:\n      - ./x.toml:/etc/x.toml:ro\n    healthcheck:\n      test: [\"CMD\", \"true\"]\n";
+        assert_eq!(overlay_services(overlay), ["rucloud"]);
+        let normal = "services:\n  web:\n    image: nginx\n  app:\n    build: .\nvolumes:\n  data:\n";
+        assert!(overlay_services(normal).is_empty());
+        let mixed = "services:\n  web:\n    image: nginx\n  side:\n    command: sleep 1\n";
+        assert_eq!(overlay_services(mixed), ["side"]);
     }
 
     #[test]
