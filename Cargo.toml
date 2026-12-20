@@ -1,6 +1,6 @@
 [package]
 name = "rupm"
-version = "2.21.1"
+version = "2.21.2"
 edition = "2024"
 description = "Multi-language package manager: Lean (lake), C/C++ (conan / CMake FetchContent), Cloudflare Workers / rucloud apps, Veryl, Zig, Verilog IP; delegates Rust, npm, pip, Go and Julia; new languages via descriptor files"
 license = "MIT"
@@ -20,7 +20,7 @@ regex = { version = "1", default-features = false, features = ["std", "unicode-p
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1"
 toml = { version = "1.2.3", features = ["preserve_order"] }
-ureq = { version = "3", features = ["json"] }
+ureq = { version = "3", features = ["json", "platform-verifier"] }
 
 [profile.release]
 strip = true

@@ -4,13 +4,22 @@ use serde_json::Value;
 pub const DEFAULT_REGISTRY: &str = "https://rupm.rucloud.cc";
 const UA: &str = concat!("rupm/", env!("CARGO_PKG_VERSION"), " (https://rupm.rucloud.cc)");
 
+/// 共用 agent：用系統憑證庫驗證（企業 proxy / 自簽 CA 環境才連得上）
+fn agent() -> ureq::Agent {
+    ureq::Agent::config_builder()
+        .http_status_as_error(false)
+        .tls_config(ureq::tls::TlsConfig::builder().root_certs(ureq::tls::RootCerts::PlatformVerifier).build())
+        .build()
+        .into()
+}
+
 pub fn registry() -> String {
     std::env::var("RUPM_REGISTRY").unwrap_or_else(|_| DEFAULT_REGISTRY.to_string()).trim_end_matches('/').to_string()
 }
 
 /// GET 一個 JSON；404 回傳 Ok(None)。
 pub fn get_json(url: &str) -> Result<Option<Value>, String> {
-    let agent: ureq::Agent = ureq::Agent::config_builder().http_status_as_error(false).build().into();
+    let agent = agent();
     let mut res = agent
         .get(url)
         .header("User-Agent", UA)
@@ -29,7 +38,7 @@ pub fn get_json(url: &str) -> Result<Option<Value>, String> {
 }
 
 pub fn get_text(url: &str) -> Option<String> {
-    let mut res = ureq::get(url).header("User-Agent", UA).call().ok()?;
+    let mut res = agent().get(url).header("User-Agent", UA).call().ok()?;
     res.body_mut().read_to_string().ok()
 }
 
@@ -214,7 +223,7 @@ pub fn lake_name_from_github(full: &str, branch: &str) -> Option<String> {
 
 /// 帶 GitHub token 的請求（publish / unpublish / whoami）；回傳 (狀態碼, JSON)
 pub fn request(method: &str, url: &str, token: &str, body: Option<&Value>) -> Result<(u16, Value), String> {
-    let agent: ureq::Agent = ureq::Agent::config_builder().http_status_as_error(false).build().into();
+    let agent = agent();
     let auth = format!("Bearer {token}");
     let res = match (method, body) {
         ("POST", Some(b)) => agent.post(url).header("User-Agent", UA).header("Authorization", &auth).send_json(b),
@@ -237,6 +246,7 @@ pub fn github_api() -> String {
 pub fn post_json(url: &str, body: &Value, timeout: u64) -> Result<(u16, Value), String> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .http_status_as_error(false)
+        .tls_config(ureq::tls::TlsConfig::builder().root_certs(ureq::tls::RootCerts::PlatformVerifier).build())
         .timeout_global(Some(std::time::Duration::from_secs(timeout)))
         .build()
         .into();
