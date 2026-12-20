@@ -235,7 +235,17 @@ pub fn restore(p: &Locked, sync: bool) -> Result<bool, String> {
 
 /// 移除用 --bin 裝的執行檔（刪檔案、原始碼與 rupm.lock 的記錄）
 pub fn remove(name: &str) -> Result<(), String> {
-    let mut l = Lock::load()?.ok_or("目前目錄沒有 rupm.lock（用 --bin 安裝後才會有）")?;
+    // --bin 是全域安裝：目前目錄沒有 lock 時，直接刪 ~/.local/bin 裡的執行檔
+    let Some(mut l) = Lock::load()? else {
+        let exe = name.trim_end_matches('/').rsplit('/').next().unwrap_or(name);
+        let f = std::env::var("HOME").map(|h| PathBuf::from(h).join(".local/bin").join(exe)).unwrap_or_default();
+        if f.exists() {
+            std::fs::remove_file(&f).map_err(|e| format!("刪除 {} 失敗：{e}", f.display()))?;
+            say!("已移除 {}（目前目錄沒有 rupm.lock，只刪執行檔）", f.display());
+            return Ok(());
+        }
+        return Err(format!("找不到用 --bin 安裝的 {name}（{} 不存在，目前目錄也沒有 rupm.lock）", f.display()));
+    };
     let found = l.get("lean", name).filter(|p| p.bins.is_some()).cloned();
     let p = match found {
         Some(p) => p,

@@ -214,6 +214,12 @@ pub fn install(p: &Value, want: Option<&str>, only: &[String], force: bool) -> R
     }
     save(&mods)?;
     say!("已註冊全域模組（{}）：{}", name, libs.join("、"));
+    if let Some(def) = &default_tc
+        && !toolchain.is_empty()
+        && def != &toolchain
+    {
+        say!("注意：模組用 {} 編譯，import 時 lean 也要用同版本（目前預設 {}，不同版本會 incompatible header）", crate::lean::tc_short(&toolchain), crate::lean::tc_short(def));
+    }
     say!("\x1b[2m任何目錄可用：rupm lean-path {} 查 LEAN_PATH\x1b[0m", libs.first().cloned().unwrap_or_default());
     Ok(())
 }
@@ -251,6 +257,9 @@ pub fn list() -> Result<(), String> {
 
 /// 輸出模組的 LEAN_PATH（冒號分隔，去重）；查不到的模組 stderr 警告
 pub fn lean_path(modules: &[String], all: bool) -> Result<(), String> {
+    if modules.is_empty() && !all {
+        return Err("用法：rupm lean-path <模組...> 或 rupm lean-path --all（已註冊模組：rupm list --lib）".into());
+    }
     let mods = load();
     let mut dirs: Vec<String> = vec![];
     let mut missing: Vec<String> = vec![];

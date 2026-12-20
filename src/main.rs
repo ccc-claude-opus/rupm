@@ -338,7 +338,7 @@ fn run(args: &[String]) -> Result<(), String> {
         }
         "remove" | "rm" | "uninstall" => {
             if positional.is_empty() {
-                return Err("用法：rupm remove <套件>...".into());
+                return Err("用法：rupm remove <語言:套件>... [--bin|--lib]（旗標放在套件後面，例如 rupm remove lean:leanbook --lib）".into());
             }
             for p in &positional {
                 cmd_remove(&parse_spec(p)?, &opts)?;
@@ -763,8 +763,9 @@ fn cmd_info(spec: &Spec) -> Result<(), String> {
         say!("  （Reservoir 沒有收錄，用 GitHub 的 git 位址）");
     }
     if !s("snippet").is_empty() {
-        let manual = if spec.eco == "app" { "或手動下載部署".to_string() } else if spec.eco == "hf" || spec.eco == "dataset" { "或直接用 hf 下載".to_string() } else { format!("或手動加到 {}", s("manifest")) };
-        say!("\n安裝：rupm install {}:{}\n{manual}：\n{}", spec.eco, s("name"), indent(&s("snippet")));
+        let manual = if spec.eco == "app" { "或手動下載部署".to_string() } else if spec.eco == "hf" || spec.eco == "dataset" { "或直接用 hf 下載".to_string() } else if s("manifest").is_empty() { "或手動安裝".to_string() } else { format!("或手動加到 {}", s("manifest")) };
+        let snippet = s("snippet").replace("{name}", &s("name"));
+        say!("\n安裝：rupm install {}:{}\n{manual}：\n{}", spec.eco, s("name"), indent(&snippet));
     }
     Ok(())
 }
@@ -812,7 +813,30 @@ pub(crate) fn tool_in(dir: Option<&Path>, prog: &str, args: &[&str]) -> Result<(
 }
 
 pub(crate) fn python() -> String {
-    env::var("RUPM_PYTHON").unwrap_or_else(|_| "python3".into())
+    if let Ok(p) = env::var("RUPM_PYTHON") {
+        return p;
+    }
+    if let Ok(v) = env::var("VIRTUAL_ENV") {
+        let p = format!("{v}/bin/python");
+        if Path::new(&p).exists() {
+            return p;
+        }
+    }
+    if Path::new(".venv/bin/python").exists() {
+        return ".venv/bin/python".into();
+    }
+    "python3".into()
+}
+
+/// pip 安裝用的 python：沒有 venv 時自動建 .venv（PEP 668 環境系統 pip 會被擋）
+fn pip_python() -> Result<String, String> {
+    let py = python();
+    if py != "python3" {
+        return Ok(py);
+    }
+    say!("沒有 venv，建立 .venv（之後用 .venv/bin/python）");
+    tool("python3", &["-m", "venv", ".venv"])?;
+    Ok(".venv/bin/python".into())
 }
 
 pub(crate) fn cmd_install(spec: &Spec, opts: &app::AppOpts) -> Result<(), String> {
@@ -850,13 +874,12 @@ pub(crate) fn cmd_install(spec: &Spec, opts: &app::AppOpts) -> Result<(), String
         "npm" => tool("npm", &["install", &with_version(&spec.name, spec.version.as_deref(), "@")]),
         "pip" => {
             if sync {
-                tool(&python(), &["-m", "pip", "install", &pip_spec(&spec.name, spec.version.as_deref())])?;
+                tool(&pip_python()?, &["-m", "pip", "install", &pip_spec(&spec.name, spec.version.as_deref())])?;
             }
-            if let Some(t) = read("requirements.txt") {
-                if let Some(t) = requirements_add(&t, &spec.name) {
-                    write("requirements.txt", &t)?;
-                    say!("已加到 requirements.txt：{}", spec.name);
-                }
+            let t = read("requirements.txt").unwrap_or_default();
+            if let Some(t) = requirements_add(&t, &spec.name) {
+                write("requirements.txt", &t)?;
+                say!("已加到 requirements.txt：{}", spec.name);
             }
             Ok(())
         }
@@ -893,6 +916,15 @@ fn cmd_remove(spec: &Spec, opts: &app::AppOpts) -> Result<(), String> {
     }
     if spec.eco == "lean" && opts.bin {
         return leanbin::remove(&spec.name);
+    }
+    if spec.eco == "rust" && opts.bin {
+        let name = spec.name.trim_end_matches('/').rsplit('/').next().unwrap_or(&spec.name);
+        let mut args = vec!["uninstall", name];
+        if let Some(to) = opts.to.as_deref() {
+            args.push("--root");
+            args.push(to);
+        }
+        return tool("cargo", &args);
     }
     if spec.eco == "lean" && opts.lib {
         return leanlib::remove(&spec.name);
@@ -1049,7 +1081,11 @@ fn cmd_list() -> Result<(), String> {
         }
     }
     if !any {
-        say!("目前目錄沒有認得的 manifest（lakefile、conanfile.txt、Cargo.toml、package.json、requirements.txt）");
+        if Path::new("rupm.lock").exists() || Path::new(crate::sync::FILE).exists() {
+            say!("目前沒有已安裝的套件（rupm install <語言:套件> 安裝）");
+        } else {
+            say!("目前目錄沒有認得的 manifest（lakefile、conanfile.txt、Cargo.toml、package.json、requirements.txt）");
+        }
     }
     Ok(())
 }

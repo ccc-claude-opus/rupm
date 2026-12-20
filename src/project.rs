@@ -524,8 +524,75 @@ pub fn find_outdated(lock: &Lock, names: &[String]) -> Vec<Newer> {
     out
 }
 
+/// 沒有 rupm.lock 時，讀 Cargo.toml / package.json / requirements.txt 比對官方 registry 最新版
+fn outdated_manifests() -> Result<bool, String> {
+    let mut checked = 0;
+    let mut rows: Vec<String> = vec![];
+    let ver_key = |v: &str| v.trim_start_matches(['^', '~', '=', '>', '<', ' ', 'v']).split(['-', '+']).next().unwrap_or("").split('.').map(|x| x.parse::<u64>().unwrap_or(0)).collect::<Vec<_>>();
+    if let Some(text) = read("Cargo.toml") {
+        for name in cargo_list(&text) {
+            let cur = text.lines().find_map(|l| {
+                let (k, v) = l.split_once('=')?;
+                (k.trim().trim_matches('"') == name).then(|| v.trim().trim_matches(['"', '{', '}', ' ']).trim_start_matches("version").trim_start_matches(['=', ' ', '"']).trim_end_matches('"').to_string())
+            }).unwrap_or_default();
+            if let Ok(Some(d)) = crate::net::get_json(&format!("https://crates.io/api/v1/crates/{}", crate::net::enc(&name))) {
+                checked += 1;
+                let latest = d["crate"]["max_stable_version"].as_str().unwrap_or("");
+                if !latest.is_empty() && ver_key(latest) > ver_key(&cur) {
+                    rows.push(format!("rust:{name}  {cur}  →  {latest}"));
+                }
+            }
+        }
+    }
+    if let Some(text) = read("package.json") {
+        for dep in package_json_list(&text) {
+            let (name, cur) = dep.rsplit_once('@').unwrap_or((&dep, ""));
+            if let Ok(Some(d)) = crate::net::get_json(&format!("https://registry.npmjs.org/{}/latest", crate::net::enc(name))) {
+                checked += 1;
+                let latest = d["version"].as_str().unwrap_or("");
+                if !latest.is_empty() && ver_key(latest) > ver_key(cur) {
+                    rows.push(format!("npm:{name}  {cur}  →  {latest}"));
+                }
+            }
+        }
+    }
+    if let Some(text) = read("requirements.txt") {
+        for line in requirements_list(&text) {
+            let name: String = line.chars().take_while(|c| c.is_ascii_alphanumeric() || "-_.".contains(*c)).collect();
+            let cur = line.split("==").nth(1).unwrap_or("").trim();
+            if name.is_empty() {
+                continue;
+            }
+            if let Ok(Some(d)) = crate::net::get_json(&format!("https://pypi.org/pypi/{}/json", crate::net::enc(&name))) {
+                checked += 1;
+                let latest = d["info"]["version"].as_str().unwrap_or("");
+                if !latest.is_empty() && (cur.is_empty() || ver_key(latest) > ver_key(cur)) {
+                    rows.push(format!("pip:{name}  {}  →  {latest}", if cur.is_empty() { "(未釘版)" } else { cur }));
+                }
+            }
+        }
+    }
+    if checked == 0 {
+        return Ok(false);
+    }
+    if rows.is_empty() {
+        say!("manifest 的 {checked} 個依賴都是最新的");
+    } else {
+        for r in &rows {
+            say!("{r}");
+        }
+        say!("\n升級：rupm install <語言:套件>@<新版>，或各工具的 update 指令");
+    }
+    Ok(true)
+}
+
 pub fn outdated() -> Result<(), String> {
-    let lock = Lock::load()?.ok_or("目前目錄沒有 rupm.lock（用 rupm install <套件> 安裝後才會有）")?;
+    let Some(lock) = Lock::load()? else {
+        if outdated_manifests()? {
+            return Ok(());
+        }
+        return Err("目前目錄沒有 rupm.lock，也沒有 Cargo.toml / package.json / requirements.txt 可檢查".into());
+    };
     let list = find_outdated(&lock, &[]);
     if list.is_empty() {
         say!("rupm.lock 的 {} 個套件都是最新的", lock.packages.len());
@@ -702,7 +769,10 @@ const TOOLS: [(&str, &[&str], &str, &str); 12] = [
 ];
 
 pub fn version_of(prog: &str, args: &[&str]) -> Option<String> {
-    let out = Command::new(prog).args(args).output().ok()?;
+    // PATH 之外也找常見安裝位置（setup 裝的 elan/cargo 不一定在 PATH）
+    let home = std::env::var("HOME").unwrap_or_default();
+    let cands = [prog.to_string(), format!("{home}/.elan/bin/{prog}"), format!("{home}/.cargo/bin/{prog}"), format!("{home}/.local/bin/{prog}")];
+    let out = cands.iter().find_map(|c| Command::new(c).args(args).output().ok().filter(|o| o.status.success()))?;
     if !out.status.success() {
         return None;
     }
@@ -713,10 +783,14 @@ pub fn version_of(prog: &str, args: &[&str]) -> Option<String> {
 pub fn doctor() -> Result<(), String> {
     let used: Vec<&str> = crate::detect_ecos(Path::new("."));
     let has_app = Lock::load().ok().flatten().is_some_and(|l| l.packages.iter().any(|p| p.eco == "app"));
+    let mut problems = 0;
     say!("rupm {}；註冊網站 {}", env!("CARGO_PKG_VERSION"), crate::net::registry());
     match crate::net::get_json(&format!("{}/api/ecosystems", crate::net::registry())) {
         Ok(_) => say!("  ✓ 連得到註冊網站"),
-        Err(e) => say!("  ✗ 連不到註冊網站：{e}"),
+        Err(e) => {
+            problems += 1;
+            say!("  ✗ 連不到註冊網站：{e}");
+        }
     }
     if !used.is_empty() {
         say!("目前的專案：{}", used.join("、"));
@@ -749,6 +823,7 @@ pub fn doctor() -> Result<(), String> {
                     if missing.is_empty() {
                         say!("  ✓ rupm.toml 的 {} 個依賴都在 rupm.lock 裡", entries.len());
                     } else {
+                        problems += 1;
                         say!("  ✗ rupm.toml 有、rupm.lock 沒有：{}（跑 rupm sync）", missing.join("、"));
                     }
                 }
@@ -757,8 +832,14 @@ pub fn doctor() -> Result<(), String> {
                 if !dockers.is_empty() {
                     match crate::docker::daemon_ok() {
                         Some(true) => say!("  ✓ docker daemon 在跑"),
-                        Some(false) => say!("  ✗ docker daemon 沒在跑（先啟動 Docker Desktop）"),
-                        None => say!("  ✗ 找不到 docker / podman"),
+                        Some(false) => {
+                            problems += 1;
+                            say!("  ✗ {}", crate::docker::daemon_hint("docker"));
+                        }
+                        None => {
+                            problems += 1;
+                            say!("  ✗ 找不到 docker / podman");
+                        }
                     }
                     for p in dockers {
                         let dir = p.dir.clone().unwrap_or_else(|| p.name.clone());
@@ -767,12 +848,17 @@ pub fn doctor() -> Result<(), String> {
                 }
             }
             Ok(None) => {}
-            Err(e) => say!("  ✗ {e}"),
+            Err(e) => {
+                problems += 1;
+                say!("  ✗ {e}");
+            }
         }
     }
     if missing_needed > 0 {
         say!("\x1b[2m缺少的工具可以用 rupm setup <語言> 安裝（例如 rupm setup lean cpp）\x1b[0m");
         Err(format!("缺少 {missing_needed} 個這個專案需要的工具"))
+    } else if problems > 0 {
+        Err(format!("doctor 發現 {problems} 個問題（見上面的 ✗）"))
     } else {
         Ok(())
     }

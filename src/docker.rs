@@ -149,15 +149,26 @@ pub fn compose_args(project: &str, action: &[&str]) -> Vec<String> {
     v
 }
 
+pub fn daemon_hint(eng: &str) -> String {
+    if cfg!(target_os = "macos") || cfg!(target_os = "windows") {
+        format!("{eng} daemon 沒在跑，請先啟動 Docker Desktop（或 podman machine start）再試")
+    } else {
+        format!("{eng} daemon 沒在跑，請先啟動它（sudo systemctl start {eng}，或 podman machine start）再試")
+    }
+}
+
+/// 啟動前預檢：引擎與 daemon 都在才下載/寫 lock，避免裝一半失敗
+pub fn precheck() -> Result<(), String> {
+    let eng = engine()?;
+    if (eng[0] == "docker" || eng[0] == "podman") && !Command::new(&eng[0]).arg("info").output().is_ok_and(|o| o.status.success()) {
+        return Err(daemon_hint(&eng[0]));
+    }
+    Ok(())
+}
+
 fn run_compose(dir: &Path, project: &str, action: &[&str]) -> Result<(), String> {
     let eng = engine()?;
-    // docker compose version 在 daemon 沒跑時也會成功，先檢查 daemon
-    if eng[0] == "docker" || eng[0] == "podman" {
-        let ok = Command::new(&eng[0]).arg("info").output().is_ok_and(|o| o.status.success());
-        if !ok {
-            return Err(format!("{} daemon 沒在跑，請先啟動 Docker Desktop（或 podman machine start）再試", eng[0]));
-        }
-    }
+    precheck()?;
     let mut args = file_args(dir);
     args.extend(compose_args(project, action));
     let a: Vec<&str> = args.iter().map(String::as_str).collect();
@@ -318,6 +329,9 @@ pub fn install(p: &Value, o: &AppOpts, want: Option<&str>, commit: Option<&str>)
     let git_url = i["git"].as_str().ok_or("索引資料缺少 git 位址")?;
     let branch = want.unwrap_or(i["branch"].as_str().unwrap_or("main"));
     let path = i["path"].as_str().unwrap_or("");
+    if o.sync {
+        precheck()?;
+    }
     let dir = o.to.clone().unwrap_or_else(|| name.to_string());
     let dest = PathBuf::from(&dir);
     if dest.exists() {
@@ -410,7 +424,7 @@ fn container_engine() -> Result<String, String> {
 fn run_container(args: &[&str]) -> Result<(), String> {
     let eng = container_engine()?;
     if (eng == "docker" || eng == "podman") && !Command::new(&eng).arg("info").output().is_ok_and(|o| o.status.success()) {
-        return Err(format!("{eng} daemon 沒在跑，請先啟動 Docker Desktop（或 podman machine start）再試"));
+        return Err(daemon_hint(&eng));
     }
     crate::tool_in(None, &eng, args)
 }
@@ -551,6 +565,16 @@ pub fn lifecycle(action: &str, name: Option<&str>, extra: &[String]) -> Result<(
             other => Err(format!("rupm docker 的動作只能是 up、down、ps、logs、restart、pull、exec、inspect（收到 {other}）")),
         };
     }
+    if name.is_none() && action == "ps" {
+        let dockers: Vec<_> = crate::lock::Lock::load().ok().flatten().map(|l| l.packages.into_iter().filter(|p| p.eco == "docker").collect()).unwrap_or_default();
+        if !dockers.is_empty() {
+            for p in &dockers {
+                let dir = p.dir.clone().unwrap_or_else(|| p.name.clone());
+                say!("docker:{} {}", p.name, status(&p.name, Path::new(&dir)));
+            }
+            return Ok(());
+        }
+    }
     let (dir, project) = resolve(name)?;
     if !dir.is_dir() {
         return Err(format!("{} 不存在（先 rupm install docker:{}）", dir.display(), project));
@@ -616,9 +640,11 @@ pub fn remove(name: &str, o: &AppOpts) -> Result<(), String> {
         if o.purge {
             args.push("--volumes");
         }
-        // 引擎不在或容器沒在跑都不要擋住移除
+        // 引擎不在或容器沒在跑都不要擋住移除，但要誠實說沒停成功
         if let Err(e) = run_compose(&dir, &project, &args) {
-            esay!("compose down 失敗（繼續移除）：{e}");
+            esay!("警告：compose down 失敗，容器可能還在跑：{e}");
+            say!("{name} 沒有停止成功（資料夾 {} 保留；daemon 啟動後跑 rupm docker down {name}）", dir.display());
+            return Ok(());
         }
     }
     if o.purge && dir.is_dir() {
