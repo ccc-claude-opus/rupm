@@ -389,6 +389,13 @@ pub fn restore_n(opts: &crate::app::AppOpts) -> Result<usize, String> {
                 crate::app::install(&rec, &o, None, p.commit.as_deref())?;
                 added += 1;
             }
+            ("docker", "image") => {
+                // 單一 image：pull 回來（--no-sync 不啟動）
+                let reference = p.reference.clone().unwrap_or_default();
+                let o = crate::app::AppOpts { app: Some(p.name.clone()), sync: opts.sync, ports: p.ports.clone().unwrap_or_default(), volumes: p.volumes.clone().unwrap_or_default(), envs: p.envs.clone().unwrap_or_default(), ..crate::app::AppOpts::default() };
+                crate::docker::install_image(&reference, None, &o)?;
+                added += 1;
+            }
             ("docker", _) => {
                 let dir = p.dir.clone().unwrap_or_else(|| p.name.clone());
                 if Path::new(&dir).exists() {
@@ -544,7 +551,21 @@ pub fn update(names: &[String], opts: &crate::app::AppOpts) -> Result<(), String
             return Err(format!("rupm.lock 裡沒有 {n}"));
         }
     }
+    // docker image 沒有 git 版本可比：指定名稱（或全部更新）就 pull 新版重建
+    let images: Vec<_> = lock
+        .packages
+        .iter()
+        .filter(|p| p.eco == "docker" && p.source == "image")
+        .filter(|p| names.is_empty() || names.iter().any(|n| n.eq_ignore_ascii_case(&p.name) || n.eq_ignore_ascii_case(&format!("docker:{}", p.name))))
+        .cloned()
+        .collect();
+    for p in &images {
+        crate::docker::upgrade_image(p, opts)?;
+    }
     let list = find_outdated(&lock, names);
+    if list.is_empty() && !images.is_empty() {
+        return Ok(());
+    }
     if list.is_empty() {
         say!("沒有要升級的套件");
         return Ok(());
@@ -714,7 +735,37 @@ pub fn doctor() -> Result<(), String> {
     }
     if Path::new("rupm.lock").exists() {
         match Lock::load() {
-            Ok(Some(l)) => say!("  ✓ rupm.lock：{} 個套件", l.packages.len()),
+            Ok(Some(l)) => {
+                say!("  ✓ rupm.lock：{} 個套件", l.packages.len());
+                // lock 與 rupm.toml 一致性
+                if let Ok(text) = std::fs::read_to_string(crate::sync::FILE)
+                    && let Ok(entries) = crate::sync::parse(&text)
+                {
+                    let missing: Vec<String> = entries
+                        .iter()
+                        .filter(|e| !l.packages.iter().any(|p| p.eco == e.eco && p.name.eq_ignore_ascii_case(&e.name)))
+                        .map(|e| format!("{}:{}", e.eco, e.name))
+                        .collect();
+                    if missing.is_empty() {
+                        say!("  ✓ rupm.toml 的 {} 個依賴都在 rupm.lock 裡", entries.len());
+                    } else {
+                        say!("  ✗ rupm.toml 有、rupm.lock 沒有：{}（跑 rupm sync）", missing.join("、"));
+                    }
+                }
+                // docker 項目：daemon 與容器狀態
+                let dockers: Vec<_> = l.packages.iter().filter(|p| p.eco == "docker").collect();
+                if !dockers.is_empty() {
+                    match crate::docker::daemon_ok() {
+                        Some(true) => say!("  ✓ docker daemon 在跑"),
+                        Some(false) => say!("  ✗ docker daemon 沒在跑（先啟動 Docker Desktop）"),
+                        None => say!("  ✗ 找不到 docker / podman"),
+                    }
+                    for p in dockers {
+                        let dir = p.dir.clone().unwrap_or_else(|| p.name.clone());
+                        say!("    docker:{} {}", p.name, crate::docker::status(&p.name, Path::new(&dir)));
+                    }
+                }
+            }
             Ok(None) => {}
             Err(e) => say!("  ✗ {e}"),
         }

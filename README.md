@@ -161,6 +161,7 @@ rupm remove lean:<套件> --bin           # 刪掉執行檔（原始碼快取也
 rupm install rust:ccc-claude-opus/rubook --bin
 ```
 
+
 ### 把 Lean 套件註冊成全域函式庫（`--lib`）
 
 `--bin` 裝執行檔；`--lib` 建置後註冊到全域註冊表 `~/.rupm/lean-registry.toml`，任何工具可用 `rupm lean-path <模組...>` 查 LEAN_PATH，在任何目錄 import，不必指定專案 root（設計見 `doc/lean-global-lib.md`）：
@@ -370,13 +371,14 @@ rupm update app:friendbook                       # 下載新版、重新部署�
 - 部署到哪台 rucloud：`--admin <網址>` 或環境變數 `RUCLOUD_ADMIN`（預設 `http://127.0.0.1:8799`），token 用 `RUCLOUD_ADMIN_TOKEN`（rucloud 自己讀）。遠端主機的管理埠通常只聽 127.0.0.1，先開 SSH 通道：`ssh -N -L 8799:127.0.0.1:8799 主機`。
 - `--app` 改部署用的名稱（預設用套件名稱），`--to` 改下載的資料夾。資料夾已經存在而且是 Cloudflare 應用，就直接用它重新部署。
 
-### Docker Compose 專案（2.18）
+### Docker Compose 專案與單一 image（2.18–2.21）
 
 ```bash
 rupm install docker:<名稱>                       # 索引裡的 compose 專案：下載到 ./<名稱>，compose up -d --build
 rupm install docker:owner/repo[/子資料夾]        # 不在索引裡的 GitHub 專案（@分支或 commit 指定版本）
+rupm install docker:image:nginx@1.27 --port 8080:80 --volume webdata:/usr/share/nginx/html --env TZ=Asia/Taipei  # 單一 image：pull + run -d（--app 換容器名稱、--port/--volume/--env 可重複、--no-sync 只 pull）
 rupm install docker:<名稱> --no-sync             # 只下載，不啟動
-rupm docker up|down|ps|logs|restart|pull [名稱]  # 生命週期（不給名稱就用目前目錄的 compose 專案）
+rupm docker up|down|ps|logs|restart|pull|exec|inspect [名稱]  # 生命週期（不給名稱就用目前目錄的 compose 專案）
 rupm update docker:<名稱>                        # 下載新版、重新 up；volume 資料保留
 rupm remove docker:<名稱> [--purge]              # compose down；--purge 連 volume 與資料夾一起刪
 rupm publish docker                              # 收錄自己的 compose 專案到索引
@@ -387,6 +389,9 @@ rupm search <關鍵字> -e docker                   # 搜尋索引裡的 docker 
 - 引擎依序找 `docker compose`、`docker-compose`、`podman compose`、`podman-compose`；compose 的 project name 固定用套件名稱。
 - `.env.example` 列出的變數比照 Cloudflare 應用逐一詢問（或 `RUPM_SECRET_<名稱>`），寫進專案的 `.env`，不覆蓋已有的。
 - 版本與 commit 記在 `rupm.lock`；`rupm list` 會顯示容器執行狀態。設計見 [doc/docker.md](doc/docker.md)。
+- 疊在別的 compose 檔上的 overlay（service 沒有 image 也沒有 build）不能獨立啟動，rupm 會先說明；Docker daemon 沒在跑也會先提示（2.18.1）。
+- 混合型專案可在 `rupm.toml` 加 `[docker]` 段宣告 compose 依賴，`rupm sync` 一併下載並 `up -d`（2.19，格式見 [doc/rupm-toml.md](doc/rupm-toml.md)）。
+- 單一 image（2.20）：`docker:image:<image>[@tag]` pull 後 `run -d --restart unless-stopped`；生命週期（up/down/ps/logs/restart/pull）、`update`（pull 重建）、`remove`（`--purge` 連 image 刪）都走容器指令，`--port`/`--volume`/`--env` 記在 `rupm.lock`，重建時沿用。`rupm.toml` 的 `[docker]` 也可寫 image：`cache = { image = "redis@7", ports = ["6379:6379"], volumes = ["cachedata:/data"], envs = ["TZ=Asia/Taipei"] }`，`rupm sync` 一併 pull+run，`rupm init` 會從 lock 還原。密碼不要寫值：`--env PASSWORD` 或 `envs = ["PASSWORD"]` 只給名稱，值從目前環境帶入（lock 只記名稱）。
 
 - `<套件>` 可以寫 `語言:名稱`、只寫名稱（從目前目錄的 lakefile / conanfile / CMakeLists.txt / Cargo.toml / package.json / requirements.txt 判斷語言）、`github:owner/repo`，或 Lean 的 `lean:owner/name`（直接查 Reservoir）。
 - `--no-sync`：只改 manifest，不執行 `lake update` / `conan install`。
@@ -410,12 +415,12 @@ C/C++ 用 FetchContent 時，rupm 會在 `CMakeLists.txt` 的 `project(...)` 後
 
 ## 收錄自己的專案（rupm publish）
 
-已經放在 GitHub 上的 Lean、C/C++ 或 Cloudflare 應用，可以登記進 rupm 的索引；**程式碼還是在 GitHub**，rupm 只記錄位置與說明。
+已經放在 GitHub 上的 Lean、C/C++、Cloudflare 應用或 Docker Compose 專案，可以登記進 rupm 的索引；**程式碼還是在 GitHub**，rupm 只記錄位置與說明。
 
 ```bash
 rupm login                      # 有 gh 就用 gh auth token；沒有的話貼上 GitHub personal access token
 cd my-lean-lib                  # 在 repo 裡，或它的子資料夾（例如 apps/blog）
-rupm publish                    # 依 lakefile / CMakeLists.txt / wrangler 設定判斷 lean、cpp、app
+rupm publish                    # 依 lakefile / CMakeLists.txt / wrangler / compose 設定判斷 lean、cpp、app、docker
 rupm publish app --name myblog  # 指定語言、名稱
 rupm publish --github           # 用 GitHub 位址當名稱：lean:owner/repo 或 app:owner/repo/apps/blog
 rupm publish --branch v1        # 預設收錄 repo 的預設分支

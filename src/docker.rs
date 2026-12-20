@@ -164,6 +164,96 @@ fn run_compose(dir: &Path, project: &str, action: &[&str]) -> Result<(), String>
     crate::tool_in(Some(dir), &eng[0], &[&eng[1..].iter().map(String::as_str).collect::<Vec<_>>()[..], &a[..]].concat())
 }
 
+/// up 之後確認容器真的活著：exited/unhealthy 直接失敗並印 logs 尾巴；
+/// starting/created 等一下（RUPM_DOCKER_WAIT_SECS，預設 10 秒）；查不到狀態不擋
+fn wait_compose_healthy(dir: &Path, project: &str) -> Result<(), String> {
+    let wait: u64 = std::env::var("RUPM_DOCKER_WAIT_SECS").ok().and_then(|v| v.parse().ok()).unwrap_or(10);
+    for attempt in 0..=wait {
+        let states = compose_states(dir, project);
+        if states.is_empty() {
+            return Ok(());
+        }
+        if let Some(bad) = states.iter().find(|s| s.starts_with("exited") || s.starts_with("dead") || s.contains("unhealthy")) {
+            let logs = compose_logs_tail(dir, project);
+            return Err(format!("容器沒有正常啟動（狀態 {bad}）。最近的 logs：\n{logs}"));
+        }
+        if states.iter().all(|s| s.starts_with("running") || s.starts_with("Up")) {
+            return Ok(());
+        }
+        if attempt < wait {
+            std::thread::sleep(std::time::Duration::from_secs(1));
+        }
+    }
+    say!("注意：等了 {wait} 秒容器還沒完全 running（rupm docker ps {project} 看狀態）");
+    Ok(())
+}
+
+fn compose_states(dir: &Path, project: &str) -> Vec<String> {
+    let Ok(eng) = engine() else { return vec![] };
+    let mut args = file_args(dir);
+    args.extend(compose_args(project, &["ps", "--format", "json"]));
+    let out = Command::new(&eng[0]).args(&eng[1..]).args(&args).current_dir(dir).output();
+    let Ok(o) = out else { return vec![] };
+    if !o.status.success() {
+        return vec![];
+    }
+    let text = String::from_utf8_lossy(&o.stdout);
+    let mut states = vec![];
+    for line in text.lines().filter(|l| !l.trim().is_empty()) {
+        if let Ok(v) = serde_json::from_str::<Value>(line) {
+            let items: Vec<&Value> = v.as_array().map(|a| a.iter().collect()).unwrap_or_else(|| vec![&v]);
+            for it in items {
+                let st = it["State"].as_str().or_else(|| it["state"].as_str()).unwrap_or("");
+                let health = it["Health"].as_str().unwrap_or("");
+                states.push(if health.is_empty() { st.to_string() } else { format!("{st} ({health})") });
+            }
+        }
+    }
+    states
+}
+
+fn compose_logs_tail(dir: &Path, project: &str) -> String {
+    let Ok(eng) = engine() else { return String::new() };
+    let mut args = file_args(dir);
+    args.extend(compose_args(project, &["logs", "--tail", "30"]));
+    match Command::new(&eng[0]).args(&eng[1..]).args(&args).current_dir(dir).output() {
+        Ok(o) => {
+            let t = String::from_utf8_lossy(&o.stdout).to_string() + &String::from_utf8_lossy(&o.stderr);
+            t.trim().to_string()
+        }
+        Err(_) => String::new(),
+    }
+}
+
+/// 單一 image run 之後確認容器還活著（exited 直接失敗並印 logs）
+fn wait_image_healthy(name: &str) -> Result<(), String> {
+    let wait: u64 = std::env::var("RUPM_DOCKER_WAIT_SECS").ok().and_then(|v| v.parse().ok()).unwrap_or(10);
+    for attempt in 0..=wait {
+        let Ok(eng) = container_engine() else { return Ok(()) };
+        let out = Command::new(&eng)
+            .args(["inspect", "-f", "{{.State.Status}}", name])
+            .output();
+        let Ok(o) = out else { return Ok(()) };
+        if !o.status.success() {
+            return Ok(());
+        }
+        let st = String::from_utf8_lossy(&o.stdout).trim().to_string();
+        match st.as_str() {
+            "" | "running" => return Ok(()),
+            "exited" | "dead" => {
+                let logs = Command::new(&eng).args(["logs", "--tail", "30", name]).output();
+                let tail = logs
+                    .map(|o| (String::from_utf8_lossy(&o.stdout).to_string() + &String::from_utf8_lossy(&o.stderr)).trim().to_string())
+                    .unwrap_or_default();
+                return Err(format!("容器 {name} 啟動後就結束了。最近的 logs：\n{tail}"));
+            }
+            _ if attempt < wait => std::thread::sleep(std::time::Duration::from_secs(1)),
+            _ => return Ok(()),
+        }
+    }
+    Ok(())
+}
+
 /// .env.example 列出的變數：RUPM_SECRET_<名稱> 有值就用，終端機上詢問，寫進 .env（不覆蓋已有的）
 fn prepare_env(dir: &Path) {
     use std::io::{IsTerminal, Write};
@@ -205,7 +295,15 @@ fn prepare_env(dir: &Path) {
 /// 安裝：下載專案資料夾 → 準備 .env → compose up -d --build（--no-sync 只下載）
 pub fn install(p: &Value, o: &AppOpts, want: Option<&str>, commit: Option<&str>) -> Result<(), String> {
     let i = &p["install"];
-    let name = p["name"].as_str().unwrap_or("docker");
+    // --app / rupm.toml 的 [docker] 名稱可以覆蓋套件名稱（資料夾與 project name 跟著它）
+    let name_owned;
+    let name = match &o.app {
+        Some(a) => {
+            name_owned = a.clone();
+            &name_owned
+        }
+        None => p["name"].as_str().unwrap_or("docker"),
+    };
     let git_url = i["git"].as_str().ok_or("索引資料缺少 git 位址")?;
     let branch = want.unwrap_or(i["branch"].as_str().unwrap_or("main"));
     let path = i["path"].as_str().unwrap_or("");
@@ -244,6 +342,7 @@ pub fn install(p: &Value, o: &AppOpts, want: Option<&str>, commit: Option<&str>)
         return Ok(());
     }
     run_compose(&dest, name, &["up", "-d", "--build"])?;
+    wait_compose_healthy(&dest, name)?;
     say!("已啟動 {name}（狀態：rupm docker ps {name}；停止：rupm docker down {name}）");
     Ok(())
 }
@@ -277,8 +376,120 @@ pub fn upgrade(p: &crate::lock::Locked, commit: &str, o: &AppOpts) -> Result<(),
         return Ok(());
     }
     run_compose(&dest, &p.name, &["up", "-d", "--build"])?;
+    wait_compose_healthy(&dest, &p.name)?;
     say!("已升級並重新啟動 {}", p.name);
     Ok(())
+}
+
+/// 容器引擎（docker / podman 本體，不是 compose）：RUPM_DOCKER_ENGINE 指定時用它的第一個字
+fn container_engine() -> Result<String, String> {
+    if let Ok(e) = std::env::var("RUPM_DOCKER_ENGINE") {
+        if let Some(first) = e.split_whitespace().next() {
+            return Ok(first.to_string());
+        }
+    }
+    for cand in ["docker", "podman"] {
+        if Command::new(cand).arg("--version").output().is_ok_and(|o| o.status.success()) {
+            return Ok(cand.to_string());
+        }
+    }
+    Err("找不到 docker / podman，請先安裝 Docker Desktop 或 podman".into())
+}
+
+fn run_container(args: &[&str]) -> Result<(), String> {
+    let eng = container_engine()?;
+    if (eng == "docker" || eng == "podman") && !Command::new(&eng).arg("info").output().is_ok_and(|o| o.status.success()) {
+        return Err(format!("{eng} daemon 沒在跑，請先啟動 Docker Desktop（或 podman machine start）再試"));
+    }
+    crate::tool_in(None, &eng, args)
+}
+
+/// image 名稱 → 容器名稱（取最後一段、去掉 tag）
+pub fn image_container_name(image: &str) -> String {
+    let last = image.rsplit('/').next().unwrap_or(image);
+    project_name(last.split(':').next().unwrap_or(last))
+}
+
+/// 安裝單一 image：pull 後 run -d（--app 換容器名稱、--port 8080:80 可重複、--no-sync 只 pull）
+pub fn install_image(image: &str, tag: Option<&str>, o: &AppOpts) -> Result<(), String> {
+    if image.is_empty() {
+        return Err("用法：rupm install docker:image:<image>[@tag]（例如 docker:image:nginx@1.27）".into());
+    }
+    let reference = match tag {
+        Some(t) if !image.contains(':') => format!("{image}:{t}"),
+        _ => image.to_string(),
+    };
+    let name = o.app.clone().unwrap_or_else(|| image_container_name(image));
+    // --env 只給名稱（不含 =）：值從目前環境帶入，不寫進 rupm.toml/lock（密碼用這個）
+    for e in &o.envs {
+        if !e.contains('=') && std::env::var(e).is_err() {
+            say!("注意：--env {e} 只給了名稱，但目前環境沒有 {e}，容器裡會是空的（先 export {e}=…）");
+        }
+    }
+    run_container(&["pull", &reference])?;
+    crate::lock::record(crate::lock::Locked {
+        eco: "docker".into(),
+        name: name.clone(),
+        source: "image".into(),
+        reference: Some(reference.clone()),
+        rev: tag.map(String::from),
+        ports: if o.ports.is_empty() { None } else { Some(o.ports.clone()) },
+        volumes: if o.volumes.is_empty() { None } else { Some(o.volumes.clone()) },
+        envs: if o.envs.is_empty() { None } else { Some(o.envs.clone()) },
+        ..Default::default()
+    })?;
+    say!("已記錄到 rupm.lock：docker:{name}（image {reference}）");
+    if !o.sync {
+        say!("已拉取 {reference}（--no-sync：沒有啟動）\n啟動：rupm docker up {name}");
+        return Ok(());
+    }
+    start_image(&name, &reference, &o.ports, &o.volumes, &o.envs)?;
+    say!("已啟動 {name}（狀態：rupm docker ps {name}；停止：rupm docker down {name}）");
+    Ok(())
+}
+
+fn start_image(name: &str, reference: &str, ports: &[String], volumes: &[String], envs: &[String]) -> Result<(), String> {
+    // 同名舊容器先移除（重裝/升級）
+    let _ = run_container(&["rm", "-f", name]);
+    let mut args: Vec<&str> = vec!["run", "-d", "--name", name, "--restart", "unless-stopped"];
+    for p in ports {
+        args.extend(["-p", p.as_str()]);
+    }
+    for v in volumes {
+        args.extend(["-v", v.as_str()]);
+    }
+    for e in envs {
+        args.extend(["-e", e.as_str()]);
+    }
+    args.push(reference);
+    run_container(&args)?;
+    wait_image_healthy(name)
+}
+
+/// 升級 image 容器：pull 新版後重建；port 對應沿用 lock 記錄的，
+/// 這次有給 --port 就改用新的並寫回 lock
+pub fn upgrade_image(p: &crate::lock::Locked, o: &AppOpts) -> Result<(), String> {
+    let reference = p.reference.clone().ok_or("rupm.lock 缺少 image reference")?;
+    run_container(&["pull", &reference])?;
+    let ports = if o.ports.is_empty() { p.ports.clone().unwrap_or_default() } else { o.ports.clone() };
+    let volumes = if o.volumes.is_empty() { p.volumes.clone().unwrap_or_default() } else { o.volumes.clone() };
+    let envs = if o.envs.is_empty() { p.envs.clone().unwrap_or_default() } else { o.envs.clone() };
+    if !o.ports.is_empty() || !o.volumes.is_empty() || !o.envs.is_empty() {
+        let mut rec = p.clone();
+        rec.ports = Some(ports.clone());
+        rec.volumes = Some(volumes.clone());
+        rec.envs = Some(envs.clone());
+        crate::lock::record(rec)?;
+    }
+    if o.sync {
+        start_image(&p.name, &reference, &ports, &volumes, &envs)?;
+    }
+    say!("已升級 {}（{reference}）", p.name);
+    Ok(())
+}
+
+fn lock_entry(name: &str) -> Option<crate::lock::Locked> {
+    crate::lock::Lock::load().ok().flatten().and_then(|l| l.get("docker", name).cloned())
 }
 
 /// 名稱 → (資料夾, project name)：先查 rupm.lock，沒有就用 ./<名稱>
@@ -300,11 +511,55 @@ fn resolve(name: Option<&str>) -> Result<(PathBuf, String), String> {
 
 /// rupm docker up|down|ps|logs|restart|pull [名稱] [其他參數...]
 pub fn lifecycle(action: &str, name: Option<&str>, extra: &[String]) -> Result<(), String> {
+    // 單一 image 容器（lock source = image）：用容器指令，不是 compose
+    if let Some(n) = name
+        && let Some(p) = lock_entry(n)
+        && p.source == "image"
+    {
+        let reference = p.reference.clone().unwrap_or_default();
+        return match action {
+            "up" => start_image(
+                n,
+                &reference,
+                &p.ports.clone().unwrap_or_default(),
+                &p.volumes.clone().unwrap_or_default(),
+                &p.envs.clone().unwrap_or_default(),
+            ),
+            "down" => run_container(&["stop", n]),
+            "ps" => run_container(&["ps", "-a", "--filter", &format!("name=^/{n}$")]),
+            "logs" => run_container(&[&["logs", "--tail", "100", n][..], &extra.iter().map(String::as_str).collect::<Vec<_>>()[..]].concat()),
+            "restart" => run_container(&["restart", n]),
+            "pull" => upgrade_image(&p, &AppOpts { sync: true, ..Default::default() }),
+            "exec" => {
+                if extra.is_empty() {
+                    return Err(format!("用法：rupm docker exec {n} <指令...>（例如 rupm docker exec {n} sh）"));
+                }
+                run_container(&[&["exec", "-it", n][..], &extra.iter().map(String::as_str).collect::<Vec<_>>()[..]].concat())
+            }
+            "inspect" => run_container(&["inspect", n]),
+            other => Err(format!("rupm docker 的動作只能是 up、down、ps、logs、restart、pull、exec、inspect（收到 {other}）")),
+        };
+    }
     let (dir, project) = resolve(name)?;
     if !dir.is_dir() {
         return Err(format!("{} 不存在（先 rupm install docker:{}）", dir.display(), project));
     }
     ensure_compose(&dir, &project)?;
+    if action == "exec" {
+        // compose 要指定 service：rupm docker exec <名稱> <service> <指令...>
+        let Some((service, cmd)) = extra.split_first() else {
+            return Err(format!("用法：rupm docker exec {project} <service> <指令...>（service 名稱看 compose 檔）"));
+        };
+        if cmd.is_empty() {
+            return Err(format!("用法：rupm docker exec {project} {service} <指令...>（例如 sh）"));
+        }
+        let mut a: Vec<&str> = vec!["exec", service.as_str()];
+        a.extend(cmd.iter().map(String::as_str));
+        return run_compose(&dir, &project, &a);
+    }
+    if action == "inspect" {
+        return run_compose(&dir, &project, &["ps", "--format", "json"]);
+    }
     let mut args: Vec<&str> = match action {
         "up" => vec!["up", "-d", "--build"],
         "down" => vec!["down"],
@@ -312,14 +567,37 @@ pub fn lifecycle(action: &str, name: Option<&str>, extra: &[String]) -> Result<(
         "logs" => vec!["logs", "--tail", "100"],
         "restart" => vec!["restart"],
         "pull" => vec!["pull"],
-        other => return Err(format!("rupm docker 的動作只能是 up、down、ps、logs、restart、pull（收到 {other}）")),
+        other => return Err(format!("rupm docker 的動作只能是 up、down、ps、logs、restart、pull、exec、inspect（收到 {other}）")),
     };
     args.extend(extra.iter().map(String::as_str));
-    run_compose(&dir, &project, &args)
+    run_compose(&dir, &project, &args)?;
+    if action == "up" || action == "restart" {
+        wait_compose_healthy(&dir, &project)?;
+    }
+    Ok(())
 }
 
 /// 移除：compose down（資料夾與 volume 保留）；--purge 連 volume 與資料夾一起刪
 pub fn remove(name: &str, o: &AppOpts) -> Result<(), String> {
+    if let Some(p) = lock_entry(name)
+        && p.source == "image"
+    {
+        let mut args = vec!["rm", "-f"];
+        if o.purge {
+            args.push("-v");
+        }
+        args.push(name);
+        if let Err(e) = run_container(&args) {
+            esay!("移除容器失敗（繼續移除）：{e}");
+        }
+        if o.purge
+            && let Some(r) = &p.reference
+        {
+            let _ = run_container(&["rmi", r]);
+        }
+        say!("已移除容器 {name}{}", if o.purge { " 與 image" } else { "" });
+        return Ok(());
+    }
     let (dir, project) = resolve(Some(name))?;
     if dir.is_dir() && has_project(&dir) {
         ensure_compose(&dir, &project)?;
@@ -341,8 +619,43 @@ pub fn remove(name: &str, o: &AppOpts) -> Result<(), String> {
     Ok(())
 }
 
+/// doctor 用：docker/podman daemon 是否在跑（找不到引擎回 None）
+pub fn daemon_ok() -> Option<bool> {
+    let eng = container_engine().ok()?;
+    Some(Command::new(&eng).arg("info").output().is_ok_and(|o| o.status.success()))
+}
+
 /// rupm list 用：容器狀態摘要（引擎不在或查不到就標示，不失敗）
 pub fn status(name: &str, dir: &Path) -> String {
+    if let Some(p) = lock_entry(name)
+        && p.source == "image"
+    {
+        let Ok(eng) = container_engine() else {
+            return "（找不到 docker / podman）".into();
+        };
+        let out = Command::new(&eng)
+            .args(["ps", "-a", "--filter", &format!("name=^/{name}$"), "--format", "{{.Image}}\t{{.Status}}\t{{.Ports}}"])
+            .output();
+        return match out {
+            Ok(o) if o.status.success() => {
+                let s = String::from_utf8_lossy(&o.stdout).trim().to_string();
+                if s.is_empty() {
+                    "（沒有容器）".into()
+                } else {
+                    let parts: Vec<&str> = s.split('\t').collect();
+                    let mut label = parts.get(1).copied().unwrap_or("").to_string();
+                    if let Some(img) = parts.first().filter(|i| !i.is_empty()) {
+                        label = format!("{img}，{label}");
+                    }
+                    if let Some(ports) = parts.get(2).filter(|p| !p.is_empty()) {
+                        label = format!("{label}，{ports}");
+                    }
+                    format!("（{label}）")
+                }
+            }
+            _ => "（狀態未知）".into(),
+        };
+    }
     let Ok(eng) = engine() else {
         return "（找不到 Docker Compose）".into();
     };
@@ -358,6 +671,7 @@ pub fn status(name: &str, dir: &Path) -> String {
             // compose v2 每行一個 JSON；podman 可能是陣列
             let mut total = 0;
             let mut running = 0;
+            let mut unhealthy = 0;
             for line in text.lines().filter(|l| !l.trim().is_empty()) {
                 if let Ok(v) = serde_json::from_str::<Value>(line) {
                     let items: Vec<&Value> = v.as_array().map(|a| a.iter().collect()).unwrap_or_else(|| vec![&v]);
@@ -367,11 +681,16 @@ pub fn status(name: &str, dir: &Path) -> String {
                         if st.starts_with("running") || st.starts_with("Up") {
                             running += 1;
                         }
+                        if it["Health"].as_str() == Some("unhealthy") || st.contains("unhealthy") {
+                            unhealthy += 1;
+                        }
                     }
                 }
             }
             if total == 0 {
                 "（沒有容器）".into()
+            } else if unhealthy > 0 {
+                format!("（容器 {running}/{total} 執行中，{unhealthy} 個 unhealthy）")
             } else {
                 format!("（容器 {running}/{total} 執行中）")
             }

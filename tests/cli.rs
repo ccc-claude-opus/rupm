@@ -95,6 +95,8 @@ fn route(path: &str) -> (&'static str, String) {
             {"eco":"lean","name":"mathlib","version":"","stars":4809,"description":"The math library of Lean 4"}]}]})),
         "/api/pkg/app/hello" => ok(serde_json::json!({"eco":"app","name":"hello","repo":"x/monorepo","path":"apps/hello",
             "install":{"git": format!("file://{}", src_repo().display()),"branch":"main","path":"apps/hello","app":"hello"}})),
+        "/api/pkg/docker/db" => ok(serde_json::json!({"eco":"docker","name":"db","repo":"x/db",
+            "install":{"git": format!("file://{}", docker_repo().display()),"branch":"main","path":""}})),
         "/api/pkg/app/upg" => ok(serde_json::json!({"eco":"app","name":"upg","repo":"x/upg",
             "install":{"git": format!("file://{}", upg_repo().display()),"branch":"main","path":"","app":"upg"}})),
         "/api/pkg/veryl/vlib" => ok(serde_json::json!({"eco":"veryl","name":"vlib","repo":"x/vlib","install":{"git": format!("file://{}", hdl_repo("vlib").display())}})),
@@ -193,6 +195,23 @@ fn make_src_repo() {
     fs::write(d.join("apps/hello/wrangler.jsonc"), r#"{ "name": "hello", "main": "src/index.js" }"#).unwrap();
     fs::write(d.join("apps/hello/src/index.js"), "export default { fetch: () => new Response('hi') };\n").unwrap();
     fs::write(d.join("apps/other/README.md"), "other\n").unwrap();
+    let git = |args: &[&str]| assert!(Command::new("git").args(args).current_dir(&d).output().unwrap().status.success(), "git {args:?}");
+    git(&["init", "-q", "-b", "main"]);
+    git(&["add", "."]);
+    git(&["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "init"]);
+}
+
+fn docker_repo() -> PathBuf {
+    std::env::temp_dir().join(format!("rupm-test-docker-{}", std::process::id()))
+}
+
+fn make_docker_repo() {
+    let d = docker_repo();
+    if d.join(".git").exists() {
+        return;
+    }
+    fs::create_dir_all(&d).unwrap();
+    fs::write(d.join("compose.yaml"), "services:\n  db:\n    image: busybox:latest\n    command: [\"sleep\", \"3600\"]\n").unwrap();
     let git = |args: &[&str]| assert!(Command::new("git").args(args).current_dir(&d).output().unwrap().status.success(), "git {args:?}");
     git(&["init", "-q", "-b", "main"]);
     git(&["add", "."]);
@@ -742,6 +761,79 @@ fn rupm_toml_sync() {
     fs::write(d.join("rupm.toml"), "[cobol]\nx = \"1\"\n").unwrap();
     let (ok, out) = rupm_env(&d, &reg, &["sync"], &env);
     assert!(!ok && out.contains("不支援的語言"), "{out}");
+}
+
+#[test]
+#[cfg(unix)]
+fn docker_in_rupm_toml() {
+    use std::os::unix::fs::PermissionsExt;
+    make_docker_repo();
+    let reg = fake_registry();
+    let d = tmpdir("docker-sync");
+    // 假引擎：記錄收到的指令
+    let log = d.join("engine.log");
+    let engine = d.join("fake-engine.sh");
+    fs::write(&engine, format!("#!/bin/sh\necho \"$@\" >> {}\nexit 0\n", log.display())).unwrap();
+    fs::set_permissions(&engine, fs::Permissions::from_mode(0o755)).unwrap();
+    let engine_s = engine.to_string_lossy().to_string();
+    let env = [("RUPM_NO_TELEMETRY", "1"), ("RUPM_DOCKER_ENGINE", engine_s.as_str())];
+    fs::write(d.join("rupm.toml"), "[docker]\ndb = \"*\"\n").unwrap();
+    let (ok, out) = rupm_env(&d, &reg, &["sync"], &env);
+    assert!(ok && out.contains("新裝 1 個"), "{out}");
+    assert!(d.join("db/compose.yaml").exists(), "{out}");
+    assert!(fs::read_to_string(&log).unwrap().contains("--project-name db up -d --build"));
+    let lock = fs::read_to_string(d.join("rupm.lock")).unwrap();
+    assert!(lock.contains("eco = \"docker\"") && lock.contains("name = \"db\""), "{lock}");
+    // 再 sync：已裝好，不重裝
+    let (ok, out) = rupm_env(&d, &reg, &["sync"], &env);
+    assert!(ok && out.contains("新裝 0 個"), "{out}");
+    // frozen：照 lock 裝
+    let (ok, out) = rupm_env(&d, &reg, &["sync", "--frozen"], &env);
+    assert!(ok, "{out}");
+    // 資料夾不見了：sync 照 lock 補回
+    fs::remove_dir_all(d.join("db")).unwrap();
+    let (ok, out) = rupm_env(&d, &reg, &["sync"], &env);
+    assert!(ok && d.join("db/compose.yaml").exists(), "{out}");
+    // init：從 lock 產生 [docker] 段（含 source）
+    fs::remove_file(d.join("rupm.toml")).unwrap();
+    let (ok, out) = rupm_env(&d, &reg, &["init"], &env);
+    assert!(ok, "{out}");
+    let t = fs::read_to_string(d.join("rupm.toml")).unwrap();
+    assert!(t.contains("[docker]") && t.contains("db ="), "{t}");
+    // --app 覆蓋名稱：資料夾與 project name 跟著換
+    let (ok, out) = rupm_env(&d, &reg, &["install", "docker:db", "--app", "mydb"], &env);
+    assert!(ok && d.join("mydb/compose.yaml").exists(), "{out}");
+    assert!(fs::read_to_string(&log).unwrap().contains("--project-name mydb up -d --build"));
+    // remove --purge：down --volumes + 刪資料夾
+    let (ok, out) = rupm_env(&d, &reg, &["remove", "docker:mydb", "--purge"], &env);
+    assert!(ok && !d.join("mydb").exists(), "{out}");
+    assert!(fs::read_to_string(&log).unwrap().contains("--project-name mydb down --volumes"));
+    // 單一 image：pull + run -d --port，lock 記 source = image
+    let (ok, out) = rupm_env(&d, &reg, &["install", "docker:image:nginx@1.27", "--port", "8080:80", "--volume", "webdata:/usr/share/nginx/html", "--env", "TZ=Asia/Taipei"], &env);
+    assert!(ok, "{out}");
+    let calls = fs::read_to_string(&log).unwrap();
+    assert!(calls.contains("pull nginx:1.27"), "{calls}");
+    assert!(calls.contains("run -d --name nginx --restart unless-stopped -p 8080:80 -v webdata:/usr/share/nginx/html -e TZ=Asia/Taipei nginx:1.27"), "{calls}");
+    let lock = fs::read_to_string(d.join("rupm.lock")).unwrap();
+    assert!(lock.contains("source = \"image\"") && lock.contains("reference = \"nginx:1.27\""), "{lock}");
+    assert!(lock.contains("ports = [\"8080:80\"]"), "port 對應要記進 lock：{lock}");
+    assert!(lock.contains("volumes = [\"webdata:/usr/share/nginx/html\"]"), "volume 要記進 lock：{lock}");
+    assert!(lock.contains("envs = [\"TZ=Asia/Taipei\"]"), "env 要記進 lock：{lock}");
+    // pull / up 重建容器時沿用 lock 的 port（不能默默消失）
+    let (ok, out) = rupm_env(&d, &reg, &["docker", "pull", "nginx"], &env);
+    assert!(ok, "{out}");
+    let (ok, out) = rupm_env(&d, &reg, &["docker", "up", "nginx"], &env);
+    assert!(ok, "{out}");
+    let calls = fs::read_to_string(&log).unwrap();
+    assert_eq!(calls.matches("run -d --name nginx --restart unless-stopped -p 8080:80 -v webdata:/usr/share/nginx/html -e TZ=Asia/Taipei nginx:1.27").count(), 3, "install+pull+up 都要帶 -p：{calls}");
+    // 生命週期走容器指令
+    let (ok, out) = rupm_env(&d, &reg, &["docker", "ps", "nginx"], &env);
+    assert!(ok, "{out}");
+    assert!(fs::read_to_string(&log).unwrap().contains("ps -a --filter name=^/nginx$"));
+    let (ok, out) = rupm_env(&d, &reg, &["remove", "docker:nginx", "--purge"], &env);
+    assert!(ok, "{out}");
+    let calls = fs::read_to_string(&log).unwrap();
+    assert!(calls.contains("rm -f -v nginx") && calls.contains("rmi nginx:1.27"), "{calls}");
 }
 
 #[test]

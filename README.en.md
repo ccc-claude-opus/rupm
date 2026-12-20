@@ -347,6 +347,28 @@ The website's application pages show the first screenshot in the README and the 
 - Select the rucloud deployment host with `--admin <URL>` or the `RUCLOUD_ADMIN` environment variable (default: `http://127.0.0.1:8799`). Use `RUCLOUD_ADMIN_TOKEN` for the token (rucloud reads it itself). A remote host's admin port usually listens only on 127.0.0.1, so open an SSH tunnel first: `ssh -N -L 8799:127.0.0.1:8799 host`.
 - `--app` changes the deployment name (the package name is used by default), while `--to` changes the download directory. If the directory already contains a Cloudflare application, use it and redeploy it directly.
 
+### Docker Compose Projects and Single Images (2.18–2.20)
+
+```bash
+rupm install docker:<name>                        # Compose project from the index: download to ./<name>, compose up -d --build
+rupm install docker:owner/repo[/subdir]           # GitHub project not in the index (@branch or commit pins the version)
+rupm install docker:image:nginx@1.27 --port 8080:80  # Single image: pull + run -d (--app renames the container, --port is repeatable, --no-sync only pulls)
+rupm install docker:<name> --no-sync              # Download only, do not start
+rupm docker up|down|ps|logs|restart|pull [name]   # Lifecycle (no name = the compose project in the current directory)
+rupm update docker:<name>                         # Download the new version and re-up; volumes are kept
+rupm remove docker:<name> [--purge]               # compose down; --purge also deletes volumes and the folder
+rupm publish docker                               # Add your own compose project to the index
+rupm search <keyword> -e docker                   # Search the index for docker projects
+```
+
+- A project needs `compose.yaml` / `docker-compose.yml` (variant names like `docker-compose.vm.yml` are recognized and passed with `-f`); a lone `Dockerfile` gets a minimal generated `compose.yaml` (build: . — add ports/volumes yourself).
+- Engines are tried in order: `docker compose`, `docker-compose`, `podman compose`, `podman-compose`; the compose project name is fixed to the package name.
+- Variables listed in `.env.example` are prompted for like Cloudflare apps (or `RUPM_SECRET_<name>`) and written to the project's `.env` without overwriting existing values.
+- Versions and commits are recorded in `rupm.lock`; `rupm list` shows container status. Design: [doc/docker.md](doc/docker.md) (Chinese).
+- An overlay file meant to stack on another compose file (a service with neither image nor build) cannot run standalone; rupm explains this up front, and also warns when the Docker daemon is not running (2.18.1).
+- Mixed projects can declare compose dependencies in a `[docker]` section of `rupm.toml`; `rupm sync` downloads and `up -d`s them too (2.19, format in [doc/rupm-toml.md](doc/rupm-toml.md)).
+- Single images (2.20): `docker:image:<image>[@tag]` pulls and runs with `--restart unless-stopped`; lifecycle (up/down/ps/logs/restart/pull), `update` (pull + recreate), and `remove` (`--purge` also deletes the image) use container commands, and `--port` mappings are recorded in `rupm.lock` and reused on recreate.
+
 - `<package>` can be `language:name`, just `name` (the language is inferred from the lakefile / conanfile / CMakeLists.txt / Cargo.toml / package.json / requirements.txt in the current directory), `github:owner/repo`, or Lean's `lean:owner/name` (queried directly from Reservoir).
 - `--no-sync`: Only update manifests; do not run `lake update` / `conan install`.
 - `RUPM_REGISTRY`: The rupm index website. Defaults to `https://rupm.rucloud.cc`; set it to `http://localhost:8787` for local development.

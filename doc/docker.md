@@ -1,6 +1,6 @@
 # rupm 的 Docker / Docker Compose 專案套件（設計）
 
-狀態：已實作（2.18.0，2026-12-20，決策 1A 2A 3A 4A）。
+狀態：已實作（2.18.0，2026-12-20，決策 1A 2A 3A 4A；2.18.1 overlay 偵測與 daemon 預檢；2.19.0 補上 `rupm.toml` 的 `[docker]` 段；2.20.0 補上單一 image；2.21.0 補 --volume/--env、[docker] image 寫法、doctor 檢查與 install 健康等待，見下）。
 
 ## 目標
 
@@ -33,8 +33,15 @@ rupm search <關鍵字> -e docker                # 搜尋索引裡的 docker 專
 ## 專案認定
 
 專案資料夾（或子資料夾）要有下列任一檔案：`compose.yaml`、`compose.yml`、
-`docker-compose.yaml`、`docker-compose.yml`。只有 `Dockerfile` 沒有 compose 的專案：
-產生一份最小 compose（build: .）？或直接 `docker build` + `docker run`？——待決（見下）。
+`docker-compose.yaml`、`docker-compose.yml`，或 `docker-compose.<變體>.yml`
+這類變體檔名（執行時自動加 `-f`）。只有 `Dockerfile` 沒有 compose 的專案：
+產生一份最小 `compose.yaml`（build: .，port / volume 自己補）後照常管理（決策 1A）。
+
+注意 overlay 檔：疊在別的 compose 檔上、service 只有 volumes / healthcheck
+而沒有 image 也沒有 build 的檔案（例如 rusearch 的 `deploy/vm/docker-compose.vm.yml`）
+不能獨立啟動。2.18.1 起，up / ps / install 前會檢查每個 service 有
+image / build / extends，沒有就直接說明這看起來是 overlay，不丟 compose 的原始錯誤；
+daemon 沒在跑也會先給清楚提示（請先啟動 Docker Desktop）。
 
 安裝時自動準備資源（比照 `app:`）：`.env.example` 列出的變數逐一詢問
 （或用環境變數 `RUPM_SECRET_<名稱>`），寫進專案的 `.env`（不覆蓋已存在的）。
@@ -59,18 +66,35 @@ compose 的 project name 固定用套件名稱（`--project-name <名稱>`），
 更新要保留 volume、生命週期指令都要程式邏輯，所以 install/remove 走 `src/docker.rs`，
 描述檔只負責索引、搜尋、收錄的認定。
 
-## 待決事項
+## `rupm.toml` 的 `[docker]` 段（2.19.0）
 
-1. 只有 Dockerfile 的專案：A. 產生最小 compose 後照常管理（推薦，生命週期一致）
-   B. 只支援 compose 專案，Dockerfile-only 直接說明不支援
-2. 單一 image（`docker:nginx` 這種 Docker Hub image）：A. 第一版不做，只做 compose 專案（推薦）
-   B. 一起做 pull + run（要設計 port/volume 參數怎麼給）
-3. `rupm.toml` 宣告：A. 第一版不做，lock 記錄即可 B. `[docker]` 段讓 `rupm sync` 一併啟動專案依賴的服務（例如資料庫）
-4. 啟動時機：A. install 完直接 `up -d --build`（推薦，比照 app: 直接部署） B. 只下載，印出 up 指令讓使用者自己跑
+混合型專案可以在 `rupm.toml` 宣告 compose 專案依賴，`rupm sync` 一併下載並啟動：
 
-## 驗收方式（實作時）
+```toml
+[docker]
+db = { source = "github:owner/repo/compose/db" }   # 下載到 ./db 並 up -d
+cache = "*"                                         # 索引裡的 docker 專案
+```
 
-- 單元測試：compose 檔認定、引擎偵測順序、指令組裝、lock 記錄。
-- e2e：用一個最小 compose 專案（例如 busybox/httpd）走 install → ps → logs → down → remove；
-  VM 沒有真 Docker 時以 podman 等價驗證並註明，Mac 上用 Docker Desktop 驗收。
-- 範例：把 rusearch 或 rucloud.cc 的 compose 專案收錄成 `docker:` 套件實測安裝。
+名稱就是下載資料夾與 compose project name（覆蓋來源名稱）；已裝的跳過，
+資料夾被刪時 sync 照 lock 補回，`rupm sync --frozen` 缺項會失敗，
+`rupm init` 會從 lock 產生 `[docker]` 段。格式見 [rupm-toml.md](rupm-toml.md)。
+
+## 決策結果
+
+1. 只有 Dockerfile 的專案：A. 產生最小 compose 後照常管理（已實作）
+2. 單一 image：第一版 A. 不做；2.20.0 補上 B. `docker:image:<image>[@tag]`（pull + run -d，`--app` 名稱、`--port 8080:80` 可重複；生命週期與 remove/update 走容器指令，lock 記 source = image 與 ports/volumes/envs，up/pull/update/還原重建時沿用；[docker] 段支援 { image = "redis@7", ports/volumes/envs }，sync 安裝、init 還原）
+3. `rupm.toml` 宣告：第一版 A. 不做；2.19.0 補上 B. `[docker]` 段（見上）
+4. 啟動時機：A. install 完直接 `up -d --build`（`--no-sync` 只下載）
+
+## 驗收紀錄（2026-12-20）
+
+- VM：單元 + CLI 測試全過（2.19.0 為 52 + 18，含 `[docker]` 段的
+  sync 安裝+up、lock、重跑不重裝、frozen、刪資料夾補回、init 產生；
+  2.20.0 單一 image 的 pull/run/lock/remove，及 port 對應記入 lock 後
+  pull/up 重建沿用）；VM 沒有 docker/podman，e2e 以假引擎驗證指令組裝。
+- Mac 真 Docker：busybox 最小專案 `rupm docker up/ps/logs/down` 通過
+  （容器 Up、down 後乾淨移除）；overlay 範例（rusearch `deploy/vm`）
+  在 2.18.1 得到清楚的 overlay 錯誤訊息。
+- 索引 publish/search 要等 rupm 網站部署含 docker 的新版 `site/src/langs.js`
+  後才生效；本機 install / 生命週期不受影響。

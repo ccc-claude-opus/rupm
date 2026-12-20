@@ -41,6 +41,15 @@ pub struct Locked {
     /// Lean 的執行檔安裝（rupm install lean:<套件> --bin）：裝了哪些 lean_exe
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bins: Option<Vec<String>>,
+    /// Docker 單一 image（2.20）：--port 對應（"8080:80"），up/pull/update 重建容器時沿用
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ports: Option<Vec<String>>,
+    /// docker image 的 volume（--volume），重建時沿用
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub volumes: Option<Vec<String>>,
+    /// docker image 的環境變數（--env KEY=值），重建時沿用
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub envs: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

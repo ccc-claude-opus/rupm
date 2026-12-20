@@ -19,7 +19,7 @@ flowchart LR
 
 ## 格式
 
-每個 table 是一種語言（`rupm langs` 列出的名稱：`lean`、`cpp`、`rust`、`npm`、`pip`、`app`、`veryl`、`zig`、`verilog`、`go`、`julia`），裡面每一行是一個依賴：
+每個 table 是一種語言（`rupm langs` 列出的名稱：`lean`、`cpp`、`rust`、`npm`、`pip`、`app`、`docker`、`veryl`、`zig`、`verilog`、`go`、`julia`），裡面每一行是一個依賴：
 
 ```toml
 [lean]
@@ -34,6 +34,10 @@ hono = "^4"
 
 [app]
 friendbook = { source = "github:ccc-claude-opus/rucloud/apps/friendbook" }
+
+[docker]
+db = { source = "github:owner/repo/compose/db" }   # compose 專案：下載到 ./db 並 up -d
+cache = "*"                                         # 索引裡的 docker 專案
 ```
 
 值可以是：
@@ -46,7 +50,7 @@ friendbook = { source = "github:ccc-claude-opus/rucloud/apps/friendbook" }
 | `"~1.2"` | `>=1.2.0, <1.3.0` |
 | `">=1.2, <2"`、`"=1.2.3"`、`"1.x"` | 比較式（逗號分隔，全部都要符合） |
 | `{ version = "…", github = "owner/repo" }` | 不查 rupm 的索引，直接用 GitHub 上的 repo（C/C++ 一律用 CMake FetchContent，不走 ConanCenter） |
-| `{ source = "github:owner/repo/子資料夾" }` | Cloudflare 應用的來源 |
+| `{ source = "github:owner/repo/子資料夾" }` | Cloudflare 應用或 Docker Compose 專案的來源；`[docker]` 的名稱就是下載資料夾與 compose project name |
 
 版本範圍對 git 來源的套件（Lean、C/C++ 的 FetchContent、Veryl、Zig、Verilog）由 rupm 自己解析：在 repo 的 tag 裡挑**符合範圍的最新穩定版**，lock 記下 commit。轉接其他套件管理器的語言（npm、Rust、pip、conan）把範圍交給它們（pip 的 `^`、`~` 轉成 `~=`，conan 寫成 `name/[^1.7]`）。
 

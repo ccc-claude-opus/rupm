@@ -10,6 +10,8 @@
 //! hono = "^4"
 //! [app]
 //! friendbook = { source = "github:ccc-claude-opus/rucloud/apps/friendbook" }
+//! [docker]
+//! db = { source = "github:owner/repo/compose/db" }   # compose 專案：下載到 ./db 並 up -d
 //! ```
 //!
 //! rupm sync：有 rupm.lock 就先照 lock 補齊（版本跟 lock 一樣），再把 rupm.toml 裡還沒裝的裝上（寫進各語言的 manifest 與 rupm.lock）。
@@ -20,7 +22,7 @@ use crate::{Spec, app, langs, read};
 
 pub const FILE: &str = "rupm.toml";
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct Entry {
     pub eco: String,
     pub name: String,
@@ -30,6 +32,11 @@ pub struct Entry {
     pub github: Option<String>,
     /// 應用的來源：github:owner/repo/子資料夾 或網址
     pub source: Option<String>,
+    /// [docker] 單一 image：cache = { image = "redis@7", ports = ["6379:6379"] }
+    pub image: Option<String>,
+    pub ports: Vec<String>,
+    pub volumes: Vec<String>,
+    pub envs: Vec<String>,
 }
 
 pub fn parse(text: &str) -> Result<Vec<Entry>, String> {
@@ -42,22 +49,28 @@ pub fn parse(text: &str) -> Result<Vec<Entry>, String> {
         let eco = crate::check_eco(eco).map_err(|e| format!("{FILE}：{e}"))?;
         let deps = deps.as_table().ok_or_else(|| format!("{FILE}：[{eco}] 要是一個 table"))?;
         for (name, v) in deps {
-            let (version, github, source) = match v {
-                toml::Value::String(s) => (Some(s.clone()), None, None),
+            let (version, github, source, image, ports, volumes, envs) = match v {
+                toml::Value::String(s) => (Some(s.clone()), None, None, None, vec![], vec![], vec![]),
                 toml::Value::Table(t) => {
                     let get = |k: &str| t.get(k).and_then(|v| v.as_str()).map(String::from);
+                    let arr = |k: &str| -> Vec<String> {
+                        t.get(k)
+                            .and_then(|v| v.as_array())
+                            .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())
+                            .unwrap_or_default()
+                    };
                     for k in t.keys() {
                         // 1.x 相容：較新的 rupm 可能加了欄位，舊版只警告、不中斷
-                        if !["version", "github", "source"].contains(&k.as_str()) {
-                            esay!("警告：{FILE} 的 [{eco}] {name} 有這版 rupm 不認得的欄位 {k}，略過（可用 version、github、source；或更新 rupm）");
+                        if !["version", "github", "source", "image", "ports", "volumes", "envs"].contains(&k.as_str()) {
+                            esay!("警告：{FILE} 的 [{eco}] {name} 有這版 rupm 不認得的欄位 {k}，略過（可用 version、github、source、image、ports、volumes、envs；或更新 rupm）");
                         }
                     }
-                    (get("version"), get("github"), get("source"))
+                    (get("version"), get("github"), get("source"), get("image"), arr("ports"), arr("volumes"), arr("envs"))
                 }
                 _ => return Err(format!("{FILE}：[{eco}] {name} 要寫成版本字串或 {{ version = …, github = … }}")),
             };
             let version = version.filter(|v| !matches!(v.as_str(), "" | "*" | "latest"));
-            out.push(Entry { eco: eco.clone(), name: name.clone(), version, github, source });
+            out.push(Entry { eco: eco.clone(), name: name.clone(), version, github, source, image, ports, volumes, envs });
         }
     }
     Ok(out)
@@ -85,13 +98,21 @@ fn installed(e: &Entry, lock: Option<&Lock>) -> bool {
         "rust" => has(from("Cargo.toml", cargo_list)),
         "npm" => has(from("package.json", package_json_list)),
         "pip" => has(from("requirements.txt", requirements_list)),
-        "app" => lock.is_some_and(|l| l.packages.iter().any(|p| p.eco == "app" && (norm(&p.name) == want2 || norm(&p.name) == want))),
+        "app" | "docker" => lock.is_some_and(|l| l.packages.iter().any(|p| p.eco == e.eco && (norm(&p.name) == want2 || norm(&p.name) == want))),
         eco => langs::get(eco).is_some_and(|l| has(langs::list(l))) || lock.is_some_and(|l| l.packages.iter().any(|p| p.eco == eco && norm(&p.name) == want2)),
     }
 }
 
 /// rupm.toml 的一項 → 安裝用的寫法
 pub fn spec_of(e: &Entry) -> Result<Spec, String> {
+    if let Some(img) = &e.image {
+        // redis@7 → name image:redis、version 7（cmd_install 的 docker image 分支）
+        let (name, tag) = match img.rsplit_once('@') {
+            Some((n, t)) if !n.is_empty() && !t.contains('/') => (n.to_string(), Some(t.to_string())),
+            _ => (img.clone(), e.version.clone()),
+        };
+        return Ok(Spec { eco: e.eco.clone(), name: format!("image:{name}"), github: None, app: None, version: tag });
+    }
     if let Some(src) = &e.source {
         let s = app::parse_source(src.strip_prefix("app:").unwrap_or(src)).ok_or_else(|| format!("{FILE}：[{}] {} 的 source 看不懂：{src}", e.eco, e.name))?;
         return Ok(Spec { eco: e.eco.clone(), name: e.name.clone(), github: None, app: Some(s), version: e.version.clone() });
@@ -153,11 +174,38 @@ pub fn sync(opts: &app::AppOpts, frozen_mode: bool) -> Result<(), String> {
             continue;
         }
         say!("\x1b[1m安裝 {}:{}{}\x1b[0m", e.eco, e.name, e.version.as_deref().map(|v| format!(" {v}")).unwrap_or_default());
-        crate::cmd_install(&spec_of(e)?, opts)?;
+        // [docker] 的名稱就是資料夾與 compose project name（覆蓋索引/來源的名稱）
+        let mut o = opts.clone();
+        if e.eco == "docker" {
+            o.app = Some(e.name.clone());
+            o.ports = e.ports.clone();
+            o.volumes = e.volumes.clone();
+            o.envs = e.envs.clone();
+        }
+        crate::cmd_install(&spec_of(e)?, &o)?;
         added += 1;
     }
     // rupm.lock 有、rupm.toml 沒有的
-    if let Some(l) = Lock::load()? {
+    if let Some(mut l) = Lock::load()? {
+        // [docker] 段還在、但項目被刪掉：停掉容器（資料保留）並從 lock 移除
+        let has_docker_section = text.lines().any(|line| line.trim() == "[docker]");
+        let removed_docker: Vec<String> = if has_docker_section {
+            l.packages
+                .iter()
+                .filter(|p| p.eco == "docker" && !entries.iter().any(|e| same(e, p)))
+                .map(|p| p.name.clone())
+                .collect()
+        } else {
+            vec![]
+        };
+        for name in &removed_docker {
+            say!("{FILE} 的 [docker] 已移除 {name}：停掉容器（資料夾與 volume 保留）");
+            let _ = crate::docker::lifecycle("down", Some(name), &[]);
+            l.remove("docker", name);
+        }
+        if !removed_docker.is_empty() {
+            l.save()?;
+        }
         let extra: Vec<String> = l
             .packages
             .iter()
@@ -191,7 +239,7 @@ pub fn discover() -> Vec<Entry> {
     let mut out: Vec<Entry> = vec![];
     let mut push = |eco: &str, name: &str, version: Option<String>, github: Option<String>| {
         if !name.is_empty() && !out.iter().any(|e| e.eco == eco && norm(&e.name) == norm(name)) {
-            out.push(Entry { eco: eco.into(), name: name.into(), version, github, source: None });
+            out.push(Entry { eco: eco.into(), name: name.into(), version, github, source: None, image: None, ports: vec![], volumes: vec![], envs: vec![] });
         }
     };
     for (f, toml) in [("lakefile.toml", true), ("lakefile.lean", false)] {
@@ -249,7 +297,30 @@ pub fn discover() -> Vec<Entry> {
     if let Ok(Some(lock)) = Lock::load() {
         for p in &lock.packages {
             let gh = (p.source == "github").then(|| p.git.as_deref().and_then(github_of)).flatten();
-            push(&p.eco, &p.name, p.rev.as_deref().and_then(versionish), gh);
+            // app / docker 從 lock 還原來源（github:owner/repo/子資料夾），init 後 sync 能重裝
+            let source = if matches!(p.eco.as_str(), "app" | "docker") {
+                p.git.as_deref().and_then(github_of).map(|r| match &p.subdir {
+                    Some(s) if !s.is_empty() => format!("github:{r}/{s}"),
+                    _ => format!("github:{r}"),
+                })
+            } else {
+                None
+            };
+            if !out.iter().any(|e| e.eco == p.eco && norm(&e.name) == norm(&p.name)) {
+                // docker 單一 image：還原 image/ports/volumes/envs，init 後 sync 能重裝
+                let image = (p.eco == "docker" && p.source == "image").then(|| p.reference.clone()).flatten();
+                out.push(Entry {
+                    eco: p.eco.clone(),
+                    name: p.name.clone(),
+                    version: p.rev.as_deref().and_then(versionish),
+                    github: gh,
+                    source,
+                    image,
+                    ports: p.ports.clone().unwrap_or_default(),
+                    volumes: p.volumes.clone().unwrap_or_default(),
+                    envs: p.envs.clone().unwrap_or_default(),
+                });
+            }
         }
     }
     out
@@ -279,9 +350,25 @@ pub fn render(entries: &[Entry]) -> String {
         s.push_str(&format!("\n[{eco}]\n"));
         for e in entries.iter().filter(|e| e.eco == eco) {
             let v = toml_str(e.version.as_deref().unwrap_or("*"));
-            match &e.github {
-                Some(g) => s.push_str(&format!("{} = {{ github = {}, version = {v} }}\n", toml_key(&e.name), toml_str(g))),
-                None => s.push_str(&format!("{} = {v}\n", toml_key(&e.name))),
+            if let Some(img) = &e.image {
+                let arr = |v: &[String]| v.iter().map(|x| toml_str(x)).collect::<Vec<_>>().join(", ");
+                let mut parts = vec![format!("image = {}", toml_str(img))];
+                if !e.ports.is_empty() {
+                    parts.push(format!("ports = [{}]", arr(&e.ports)));
+                }
+                if !e.volumes.is_empty() {
+                    parts.push(format!("volumes = [{}]", arr(&e.volumes)));
+                }
+                if !e.envs.is_empty() {
+                    parts.push(format!("envs = [{}]", arr(&e.envs)));
+                }
+                s.push_str(&format!("{} = {{ {} }}\n", toml_key(&e.name), parts.join(", ")));
+                continue;
+            }
+            match (&e.source, &e.github) {
+                (Some(src), _) => s.push_str(&format!("{} = {{ source = {} }}\n", toml_key(&e.name), toml_str(src))),
+                (None, Some(g)) => s.push_str(&format!("{} = {{ github = {}, version = {v} }}\n", toml_key(&e.name), toml_str(g))),
+                (None, None) => s.push_str(&format!("{} = {v}\n", toml_key(&e.name))),
             }
         }
     }
@@ -322,7 +409,7 @@ mod tests {
         let t = "[lean]\nbatteries = \"*\"\n[c]\nfmt = \"^11\"\ncjson = { github = \"DaveGamble/cJSON\", version = \"^1.7\" }\n[app]\nfb = { source = \"github:o/r/apps/fb\" }\n";
         let e = parse(t).unwrap();
         assert_eq!(e.len(), 4);
-        assert_eq!(e[0], Entry { eco: "lean".into(), name: "batteries".into(), version: None, github: None, source: None });
+        assert_eq!(e[0], Entry { eco: "lean".into(), name: "batteries".into(), version: None, github: None, source: None, ..Default::default() });
         assert_eq!((e[1].eco.as_str(), e[1].version.as_deref()), ("cpp", Some("^11")));
         assert_eq!(e[2].github.as_deref(), Some("DaveGamble/cJSON"));
         let s = spec_of(&e[3]).unwrap();
@@ -342,9 +429,9 @@ mod tests {
         assert_eq!(versionish("^1.7").as_deref(), Some("^1.7"));
         assert_eq!(github_of("https://github.com/leanprover-community/batteries.git").as_deref(), Some("leanprover-community/batteries"));
         let e = vec![
-            Entry { eco: "lean".into(), name: "batteries".into(), version: Some("v4.37.0".into()), github: None, source: None },
-            Entry { eco: "npm".into(), name: "@scope/x".into(), version: Some("^1".into()), github: None, source: None },
-            Entry { eco: "lean".into(), name: "foo".into(), version: None, github: Some("o/foo".into()), source: None },
+            Entry { eco: "lean".into(), name: "batteries".into(), version: Some("v4.37.0".into()), github: None, source: None, ..Default::default() },
+            Entry { eco: "npm".into(), name: "@scope/x".into(), version: Some("^1".into()), github: None, source: None, ..Default::default() },
+            Entry { eco: "lean".into(), name: "foo".into(), version: None, github: Some("o/foo".into()), source: None, ..Default::default() },
         ];
         let t = render(&e);
         assert!(t.contains("\"@scope/x\" = \"^1\"") && t.contains("foo = { github = \"o/foo\", version = \"*\" }"), "{t}");
@@ -352,5 +439,28 @@ mod tests {
         assert_eq!(back.len(), 3);
         assert_eq!(back.iter().find(|x| x.name == "foo").unwrap().github.as_deref(), Some("o/foo"));
         assert!(parse(&render(&[])).unwrap().is_empty());
+    }
+
+    #[test]
+    fn docker_entries() {
+        let t = "[docker]\ndb = { source = \"github:o/r/compose/db\" }\ncache = { image = \"redis@7\", ports = [\"6379:6379\"], volumes = [\"cachedata:/data\"], envs = [\"TZ=Asia/Taipei\"] }\n";
+        let e = parse(t).unwrap();
+        assert_eq!(e.len(), 2);
+        let s = spec_of(&e[0]).unwrap();
+        assert_eq!(s.eco, "docker");
+        assert_eq!(s.app.unwrap().path, "compose/db");
+        // render 後 parse 回來，source 不遺失（rupm init 用）
+        let back = parse(&render(&e)).unwrap();
+        assert_eq!(back.iter().find(|x| x.name == "db").unwrap().source.as_deref(), Some("github:o/r/compose/db"));
+        // image 寫法：spec 是 image:redis@7，render 後不遺失
+        let cache = e.iter().find(|x| x.name == "cache").unwrap();
+        let s = spec_of(cache).unwrap();
+        assert_eq!(s.name, "image:redis");
+        assert_eq!(s.version.as_deref(), Some("7"));
+        let back_cache = back.iter().find(|x| x.name == "cache").unwrap();
+        assert_eq!(back_cache.image.as_deref(), Some("redis@7"));
+        assert_eq!(back_cache.ports, vec!["6379:6379"]);
+        assert_eq!(back_cache.volumes, vec!["cachedata:/data"]);
+        assert_eq!(back_cache.envs, vec!["TZ=Asia/Taipei"]);
     }
 }

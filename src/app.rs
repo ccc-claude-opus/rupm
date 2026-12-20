@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub struct AppOpts {
     /// false：只下載，不建置、不部署（--no-sync）
     pub sync: bool,
@@ -30,6 +30,12 @@ pub struct AppOpts {
     pub lib_modules: Vec<String>,
     /// --lib 覆蓋同名模組（--force）
     pub force: bool,
+    /// docker image 的 port 對應（--port 8080:80，可重複）
+    pub ports: Vec<String>,
+    /// docker image 的 volume（--volume 名稱:/data 或 /host:/data，可重複）
+    pub volumes: Vec<String>,
+    /// docker image 的環境變數（--env KEY=值，可重複）
+    pub envs: Vec<String>,
 }
 
 /// GitHub 上的位置：owner/repo、分支、子資料夾

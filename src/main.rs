@@ -113,7 +113,8 @@ Cloudflare 應用（Cloudflare Workers / rucloud）：
   rupm install https://github.com/ccc-claude-opus/rucloud/tree/main/apps/friendbook
   rupm remove app:friendbook                rucloud delete（--purge 連資料一起刪）
   rupm install docker:<名稱>                下載 Docker Compose 專案，compose up -d --build（docker:owner/repo[/子資料夾] 也可）
-  rupm docker up|down|ps|logs|restart|pull [名稱]
+  rupm install docker:image:<image>[@tag]   拉單一 image 並啟動容器（--app 名稱、--port 8080:80 可重複）
+  rupm docker up|down|ps|logs|restart|pull|exec|inspect [名稱]
                                             管理 compose 專案（不給名稱就用目前目錄）
   rupm remove docker:<名稱>                 compose down（--purge 連 volume 與資料夾一起刪）
   rupm update app:friendbook                下載新版、重新部署（D1、KV、R2 的資料保留）
@@ -201,6 +202,13 @@ fn run(args: &[String]) -> Result<(), String> {
         None => (&args[1..], &[]),
     };
     let flag = |f: &str| rest.iter().any(|a| a == f);
+    let multi = |rest: &[String], name: &str| -> Vec<String> {
+        rest.iter()
+            .enumerate()
+            .filter(|(_, a)| a.as_str() == name)
+            .filter_map(|(i, _)| rest.get(i + 1).cloned())
+            .collect()
+    };
     let opt = |short: &str, long: &str| {
         rest.iter().position(|a| a == short || a == long).and_then(|i| rest.get(i + 1)).cloned()
     };
@@ -234,7 +242,7 @@ fn run(args: &[String]) -> Result<(), String> {
                 skip = false;
             } else if skip {
                 skip = false;
-            } else if matches!(a.as_str(), "-e" | "--eco" | "-n" | "--limit" | "--to" | "--app" | "--admin" | "--name" | "--path" | "--branch" | "--repo" | "--token" | "--toolchain" | "--in" | "--area" | "--task" | "--quant" | "--port" | "--host" | "--manager") {
+            } else if matches!(a.as_str(), "-e" | "--eco" | "-n" | "--limit" | "--to" | "--app" | "--admin" | "--name" | "--path" | "--branch" | "--repo" | "--token" | "--toolchain" | "--in" | "--area" | "--task" | "--quant" | "--port" | "--volume" | "--env" | "--host" | "--manager") {
                 skip = true;
             } else if !a.starts_with("--") {
                 v.push(a);
@@ -256,6 +264,9 @@ fn run(args: &[String]) -> Result<(), String> {
         lib: flag("--lib"),
         lib_modules,
         force: flag("--force"),
+        ports: multi(&rest, "--port"),
+        volumes: multi(&rest, "--volume"),
+        envs: multi(&rest, "--env"),
     };
     match cmd.as_str() {
         "-h" | "--help" | "help" => {
@@ -362,7 +373,7 @@ fn run(args: &[String]) -> Result<(), String> {
         "doctor" => project::doctor(),
         "docker" | "compose" => match positional.as_slice() {
             [action, rest @ ..] => docker::lifecycle(action, rest.first().map(|s| s.as_str()), &rest.iter().skip(1).map(|s| s.to_string()).collect::<Vec<_>>()),
-            _ => Err("用法：rupm docker up|down|ps|logs|restart|pull [名稱]".into()),
+            _ => Err("用法：rupm docker up|down|ps|logs|restart|pull|exec|inspect [名稱]".into()),
         },
         "clean" | "gc" => clean::clean(&positional.iter().map(|s| s.to_string()).collect::<Vec<_>>(), flag("--dry-run"), flag("--yes")),
         "setup" | "env" => setup::setup(
@@ -821,6 +832,7 @@ pub(crate) fn cmd_install(spec: &Spec, opts: &app::AppOpts) -> Result<(), String
     }
     match spec.eco.as_str() {
         "app" => app::install(&fetch_pkg(spec)?, opts, spec.version.as_deref(), None),
+        "docker" if spec.name.starts_with("image:") => docker::install_image(&spec.name["image:".len()..], spec.version.as_deref(), opts),
         "docker" => docker::install(&fetch_pkg(spec)?, opts, spec.version.as_deref(), None),
         "hf" | "dataset" => hf::install(hf::Kind::of(&spec.eco), &spec.name, spec.version.as_deref(), opts.to.as_deref(), sync, opts.quant.as_deref()),
         "rust" if opts.bin => {
