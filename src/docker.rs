@@ -168,6 +168,9 @@ fn run_compose(dir: &Path, project: &str, action: &[&str]) -> Result<(), String>
 /// starting/created 等一下（RUPM_DOCKER_WAIT_SECS，預設 10 秒）；查不到狀態不擋
 fn wait_compose_healthy(dir: &Path, project: &str) -> Result<(), String> {
     let wait: u64 = std::env::var("RUPM_DOCKER_WAIT_SECS").ok().and_then(|v| v.parse().ok()).unwrap_or(10);
+    if wait >= 2 {
+        std::thread::sleep(std::time::Duration::from_secs(2));
+    }
     for attempt in 0..=wait {
         let states = compose_states(dir, project);
         if states.is_empty() {
@@ -228,6 +231,11 @@ fn compose_logs_tail(dir: &Path, project: &str) -> String {
 /// 單一 image run 之後確認容器還活著（exited 直接失敗並印 logs）
 fn wait_image_healthy(name: &str) -> Result<(), String> {
     let wait: u64 = std::env::var("RUPM_DOCKER_WAIT_SECS").ok().and_then(|v| v.parse().ok()).unwrap_or(10);
+    // 先等一下再查：剛 run 的容器可能還沒來得及結束（busybox 無指令立刻 exited），
+    // 立刻查會看到 running 而誤判健康
+    if wait >= 2 {
+        std::thread::sleep(std::time::Duration::from_secs(2));
+    }
     for attempt in 0..=wait {
         let Ok(eng) = container_engine() else { return Ok(()) };
         let out = Command::new(&eng)
@@ -248,6 +256,9 @@ fn wait_image_healthy(name: &str) -> Result<(), String> {
                 return Err(format!("容器 {name} 啟動後就結束了。最近的 logs：\n{tail}"));
             }
             _ if attempt < wait => std::thread::sleep(std::time::Duration::from_secs(1)),
+            "restarting" => {
+                return Err(format!("容器 {name} 一直重啟（crash loop），請看 rupm docker logs {name}"));
+            }
             _ => return Ok(()),
         }
     }
