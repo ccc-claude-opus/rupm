@@ -812,7 +812,11 @@ pub fn new_project(l: &Lang, name: &str) -> Result<(), String> {
     let cmd: Vec<String> = n.command.iter().map(|c| fill(c, &[("name", name)])).collect();
     if n.in_dir {
         std::fs::create_dir_all(name).map_err(|e| format!("建立 {name} 失敗：{e}"))?;
-        run(&cmd, Some(Path::new(name)))
+        let r = run(&cmd, Some(Path::new(name)));
+        if r.is_err() {
+            let _ = std::fs::remove_dir(name); // 只刪空目錄，不動已有檔案
+        }
+        r
     } else {
         run(&cmd, None)
     }

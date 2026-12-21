@@ -237,6 +237,9 @@ pub fn install_cpp(p: &Value, sync: bool, want: Option<&str>) -> Result<(), Stri
             say!("這個專案用 conanfile.py，請在 requirements() 裡加上：\n    self.requires(\"{reference}\")");
             return Ok(());
         }
+        if sync && version_of("conan", &["--version"]).is_none() {
+            return Err("找不到 conan，請先安裝（pip install conan，或 rupm setup cpp）；只寫設定不安裝：加 --no-sync".into());
+        }
         if apply_conan(&reference, false)? {
             say!("已加到 conanfile.txt：{reference}");
         } else {

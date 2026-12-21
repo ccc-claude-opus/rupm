@@ -645,8 +645,7 @@ pub fn setup(which: &[String], dry: bool, yes: bool, upgrade: bool, allow_sudo: 
         }
         requested.retain(|e| groups.iter().any(|g| g.eco == *e));
         if requested.is_empty() {
-            say!("沒有可以安裝的項目");
-            return Ok(());
+            return Err("沒有可以安裝的項目（見上面的說明）".into());
         }
         requested
     };

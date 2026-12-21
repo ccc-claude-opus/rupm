@@ -155,6 +155,19 @@ Cloudflare 應用（Cloudflare Workers / rucloud）：
 設 RUPM_NO_TELEMETRY=1 或 DO_NOT_TRACK=1 就不送
 ";
 
+fn edit_distance(a: &str, b: &str) -> usize {
+    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+    let mut prev: Vec<usize> = (0..=b.len()).collect();
+    for i in 1..=a.len() {
+        let mut cur = vec![i];
+        for j in 1..=b.len() {
+            cur.push((prev[j] + 1).min(cur[j - 1] + 1).min(prev[j - 1] + usize::from(a[i - 1] != b[j - 1])));
+        }
+        prev = cur;
+    }
+    prev[b.len()]
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
     match run(&args) {
@@ -168,6 +181,13 @@ fn main() -> ExitCode {
 }
 
 fn run(args: &[String]) -> Result<(), String> {
+    // 全域旗標寫在指令前也可以：rupm --no-sync install rust:itoa → 移到指令後
+    const GLOBAL: &[&str] = &["--no-sync", "--frozen", "--force", "--dry-run", "--yes", "--purge", "--wrangler"];
+    if args.len() > 1 && GLOBAL.contains(&args[0].as_str()) && !args[1].starts_with('-') {
+        let mut a = vec![args[1].clone(), args[0].clone()];
+        a.extend_from_slice(&args[2..]);
+        return run(&a);
+    }
     let Some(cmd) = args.first() else {
         print!("{}", i18n::help(HELP));
         return Ok(());
@@ -268,6 +288,19 @@ fn run(args: &[String]) -> Result<(), String> {
         volumes: multi(&rest, "--volume"),
         envs: multi(&rest, "--env"),
     };
+    if rest.iter().any(|a| a == "--help" || a == "-h") && !matches!(cmd.as_str(), "-h" | "--help" | "help") {
+        let help = i18n::help(HELP);
+        let lines: Vec<&str> = help.lines().filter(|l| l.contains(&format!("rupm {cmd}"))).collect();
+        if lines.is_empty() {
+            print!("{help}");
+        } else {
+            for l in lines {
+                say!("{l}");
+            }
+            say!("\n完整用法：rupm --help");
+        }
+        return Ok(());
+    }
     match cmd.as_str() {
         "-h" | "--help" | "help" => {
             print!("{}", i18n::help(HELP));
@@ -282,7 +315,10 @@ fn run(args: &[String]) -> Result<(), String> {
                 return Err("用法：rupm search <關鍵字> [-e 語言]".into());
             }
             let q = positional.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(" ");
-            let limit = opt("-n", "--limit").and_then(|n| n.parse().ok()).unwrap_or(10);
+            let limit = match opt("-n", "--limit") {
+                Some(n) => n.parse::<usize>().ok().filter(|v| *v > 0).ok_or_else(|| format!("-n 要是正整數，收到 {n}"))?,
+                None => 10,
+            };
             let scope = opt("--in", "--in").unwrap_or_else(|| "all".into());
             if !matches!(scope.as_str(), "all" | "name" | "desc") {
                 return Err(format!("--in 只能是 all（名稱與說明）、name（只搜名稱）或 desc（只搜說明），收到 {scope}"));
@@ -434,7 +470,14 @@ fn run(args: &[String]) -> Result<(), String> {
             let (e, n) = p.split_once(':').ok_or("要寫成 語言:名稱，例如 rupm unpublish lean:mylib")?;
             publish::unpublish(&check_eco(e)?, n)
         }
-        other => Err(format!("不認識的指令 {other}（rupm --help 看用法）")),
+        other => {
+            const CMDS: &[&str] = &["search", "info", "install", "remove", "list", "outdated", "update", "run", "x", "tree", "doctor", "clean", "setup", "new", "sync", "init", "langs", "audit", "docker", "serve", "chat", "publish", "login", "whoami"];
+            let near = CMDS.iter().min_by_key(|c| edit_distance(other, c)).filter(|c| edit_distance(other, c) <= 2);
+            match near {
+                Some(c) => Err(format!("不認識的指令 {other}，你是不是指 rupm {c}？（rupm --help 看用法）")),
+                None => Err(format!("不認識的指令 {other}（rupm --help 看用法）")),
+            }
+        }
     }
 }
 
@@ -618,10 +661,14 @@ fn cmd_search(q: &str, ecos: &[String], limit: usize, scope: &str, task: &str, s
         })
         .collect();
     let mut total = 0;
+    let mut errors = 0;
     for h in handles {
         let (eco, res) = h.join().map_err(|_| "搜尋執行緒失敗")?;
         match res {
-            Err(e) => esay!("[{eco}] 錯誤：{e}"),
+            Err(e) => {
+                errors += 1;
+                esay!("[{eco}] 錯誤：{e}");
+            }
             Ok(hits) if hits.is_empty() => {}
             Ok(hits) => {
                 say!("\x1b[1m{eco}\x1b[0m（{} 筆）", hits.len());
@@ -644,6 +691,9 @@ fn cmd_search(q: &str, ecos: &[String], limit: usize, scope: &str, task: &str, s
     }
     if total == 0 {
         say!("找不到符合「{q}」的套件");
+    }
+    if errors > 0 && (total == 0 || !task.is_empty() || ecos.len() == 1) {
+        return Err(format!("{errors} 個來源搜尋失敗（見上面的錯誤）"));
     }
     Ok(())
 }
@@ -735,7 +785,7 @@ fn cmd_info(spec: &Spec) -> Result<(), String> {
         row("任務", s("task"));
         row("函式庫", s("library"));
         row("參數量", p["params"].as_u64().map(human).unwrap_or_default());
-        row("大小", p["size"].as_u64().map(|n| if n >= 1_000_000_000 { format!("{:.1} GB", n as f64 / 1e9) } else { format!("{:.1} MB", n as f64 / 1e6) }).unwrap_or_default());
+        row("全部檔案大小", p["size"].as_u64().map(|n| if n >= 1_000_000_000 { format!("{:.1} GB", n as f64 / 1e9) } else { format!("{:.1} MB", n as f64 / 1e6) }).unwrap_or_default());
         if let Some(files) = p["gguf_files"].as_array() {
             let q: Vec<String> = files.iter().filter_map(|f| f["quant"].as_str().map(String::from)).collect();
             row("GGUF", format!("{}（預設 {}；rupm serve / rupm chat 用 llama.cpp 在本機執行）", q.join("、"), s("gguf_default")));
@@ -870,18 +920,32 @@ pub(crate) fn cmd_install(spec: &Spec, opts: &app::AppOpts) -> Result<(), String
             let a: Vec<&str> = args.iter().map(String::as_str).collect();
             tool("cargo", &a)
         }
-        "rust" => tool("cargo", &["add", &with_version(&spec.name, spec.version.as_deref(), "@")]),
-        "npm" => tool("npm", &["install", &with_version(&spec.name, spec.version.as_deref(), "@")]),
+        "rust" => {
+            if !Path::new("Cargo.toml").exists() {
+                return Err("目前目錄沒有 Cargo.toml（先 cargo init 建 Rust 專案，或 rupm new rust <名稱>）".into());
+            }
+            tool("cargo", &["add", &with_version(&spec.name, spec.version.as_deref(), "@")])?;
+            lock::record(lock::Locked { eco: "rust".into(), name: spec.name.clone(), source: "crates.io".into(), rev: spec.version.clone(), ..Default::default() })
+        }
+        "npm" => {
+            if !Path::new("package.json").exists() {
+                say!("目前目錄沒有 package.json，先 npm init -y");
+                tool("npm", &["init", "-y"])?;
+            }
+            tool("npm", &["install", &with_version(&spec.name, spec.version.as_deref(), "@")])?;
+            lock::record(lock::Locked { eco: "npm".into(), name: spec.name.clone(), source: "npm".into(), rev: spec.version.clone(), ..Default::default() })
+        }
         "pip" => {
             if sync {
                 tool(&pip_python()?, &["-m", "pip", "install", &pip_spec(&spec.name, spec.version.as_deref())])?;
             }
             let t = read("requirements.txt").unwrap_or_default();
-            if let Some(t) = requirements_add(&t, &spec.name) {
+            let pinned = spec.version.as_deref().map(|v| format!("{}=={}", spec.name, v.trim_start_matches('='))).unwrap_or_else(|| spec.name.clone());
+            if let Some(t) = requirements_add(&t, &pinned) {
                 write("requirements.txt", &t)?;
                 say!("已加到 requirements.txt：{}", spec.name);
             }
-            Ok(())
+            lock::record(lock::Locked { eco: "pip".into(), name: spec.name.clone(), source: "pypi".into(), rev: spec.version.clone(), ..Default::default() })
         }
         "lean" if opts.bin => leanbin::install(&fetch_pkg(spec)?, spec.version.as_deref(), opts.to.as_deref(), &opts.exe),
         "lean" if opts.lib => leanlib::install(&fetch_pkg(spec)?, spec.version.as_deref(), &opts.lib_modules, opts.force),
@@ -930,7 +994,7 @@ fn cmd_remove(spec: &Spec, opts: &app::AppOpts) -> Result<(), String> {
         return leanlib::remove(&spec.name);
     }
     cmd_remove_manifest(spec, opts)?;
-    if indexed_eco(&spec.eco) {
+    if indexed_eco(&spec.eco) || matches!(spec.eco.as_str(), "rust" | "npm" | "pip") {
         let name = spec.github.as_deref().or(spec.app.as_ref().map(|_| spec.name.as_str())).map(|f| f.trim_end_matches('/').rsplit('/').next().unwrap_or(f)).unwrap_or(&spec.name);
         lock::forget(&spec.eco, name)?;
     }
@@ -948,11 +1012,32 @@ fn cmd_remove_manifest(spec: &Spec, opts: &app::AppOpts) -> Result<(), String> {
     match spec.eco.as_str() {
         "app" => app::remove(&name.to_lowercase(), opts),
         "docker" => docker::remove(&name.to_lowercase(), opts),
-        "rust" => tool("cargo", &["remove", name]),
-        "npm" => tool("npm", &["uninstall", name]),
+        "rust" => {
+            let Some(t) = read("Cargo.toml") else {
+                return Err("目前目錄沒有 Cargo.toml（先 cargo init 建 Rust 專案，或 rupm new rust <名稱>）".into());
+            };
+            if cargo_list(&t).iter().any(|d| d == name || d.replace('-', "_") == name.replace('-', "_")) {
+                tool("cargo", &["remove", name])
+            } else {
+                Ok(say!("Cargo.toml 裡沒有 {name}，無需移除"))
+            }
+        }
+        "npm" => {
+            let present = read("package.json").is_some_and(|t| package_json_list(&t).iter().any(|d| d == name));
+            if present {
+                tool("npm", &["uninstall", name])
+            } else {
+                Ok(say!("package.json 裡沒有 {name}，無需移除"))
+            }
+        }
         "pip" => {
             if sync {
-                tool(&python(), &["-m", "pip", "uninstall", "-y", name])?;
+                let py = python();
+                if py == "python3" {
+                    say!("沒有 venv，略過 pip uninstall（只移除 requirements.txt 記錄）");
+                } else {
+                    tool(&py, &["-m", "pip", "uninstall", "-y", name])?;
+                }
             }
             if let Some(t) = read("requirements.txt").and_then(|t| requirements_remove(&t, name)) {
                 write("requirements.txt", &t)?;

@@ -169,6 +169,7 @@ pub fn sync(opts: &app::AppOpts, frozen_mode: bool) -> Result<(), String> {
     }
     let lock = Lock::load()?;
     let mut added = 0;
+    let mut failed: Vec<String> = vec![];
     for e in &entries {
         if installed(e, lock.as_ref()) {
             continue;
@@ -182,8 +183,13 @@ pub fn sync(opts: &app::AppOpts, frozen_mode: bool) -> Result<(), String> {
             o.volumes = e.volumes.clone();
             o.envs = e.envs.clone();
         }
-        crate::cmd_install(&spec_of(e)?, &o)?;
-        added += 1;
+        match spec_of(e).and_then(|spec| crate::cmd_install(&spec, &o)) {
+            Ok(()) => added += 1,
+            Err(err) => {
+                esay!("{}:{} 安裝失敗：{err}", e.eco, e.name);
+                failed.push(format!("{}:{}", e.eco, e.name));
+            }
+        }
     }
     // rupm.lock 有、rupm.toml 沒有的
     if let Some(mut l) = Lock::load()? {
@@ -216,8 +222,26 @@ pub fn sync(opts: &app::AppOpts, frozen_mode: bool) -> Result<(), String> {
             say!("rupm.lock 裡有、{FILE} 沒有的依賴（要移除請用 rupm remove）：{}", extra.join("、"));
         }
     }
+    // manifest 裡有、rupm.toml 沒有的（從 toml 移除項目後殘留）
+    for (eco, file, list) in [("rust", "Cargo.toml", cargo_list as fn(&str) -> Vec<String>), ("npm", "package.json", package_json_list), ("pip", "requirements.txt", requirements_list)] {
+        if entries.iter().any(|e| e.eco == eco)
+            && let Some(t) = read(file)
+        {
+            let extra: Vec<String> = list(&t).into_iter().filter(|d| {
+                let name = d.split(['@', '=', '<', '>', ' ', '[']).next().unwrap_or(d);
+                !entries.iter().any(|e| e.eco == eco && norm(&e.name) == norm(name))
+            }).collect();
+            if !extra.is_empty() {
+                say!("注意：{file} 裡有、{FILE} 沒有的依賴（要移除請用 rupm remove）：{}", extra.join("、"));
+            }
+        }
+    }
     say!("{FILE} 有 {} 個依賴：新裝 {added} 個，其餘已經裝好", entries.len());
-    Ok(())
+    if failed.is_empty() {
+        Ok(())
+    } else {
+        Err(format!("{} 個安裝失敗：{}（其餘已完成，修好後再跑 rupm sync）", failed.len(), failed.join("、")))
+    }
 }
 
 // ---------------------------------------------------------------- rupm init
